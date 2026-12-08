@@ -23,7 +23,7 @@ STAFF = [
 ]
 
 FIRST = ["איתי", "נועם", "יואב", "אורי", "עומר", "אלון", "תמר", "מאיה", "יעל", "רוני", "ליה", "אביגיל"]
-LAST = ["מזרחי", "פרץ", "ביטון", "דהן", "אברהם", "פרידמן"]
+LAST = ["מזרחי", "פרץ", "ביטון", "דהן", "פרידמן"]
 CLASSES = ["ז1", "ז2", "ח1", "ח2"]
 DEMO_PASSWORD = "demo1234"
 
@@ -44,7 +44,7 @@ def run(session: Session) -> None:
             session.add(models.Staff(email=email, name=name, password_hash=pw, role_id=roles[role].id))
     if not session.scalar(select(models.Student).limit(1)):
         for i in range(24):
-            session.add(models.Student(name=f"{FIRST[i % 12]} {LAST[i % 6]}", class_name=CLASSES[i % 4]))
+            session.add(models.Student(name=f"{FIRST[i % 12]} {LAST[i % 5]}", class_name=CLASSES[i % 4]))
     session.commit()
 
 
