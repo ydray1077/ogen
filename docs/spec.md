@@ -16,7 +16,7 @@ Case management for a school's management team: log unusual incidents, get an ac
 | Log an incident: date, time, students (from a list), one or more types, description; it lands on every involved student's profile | Access for parents or students |
 | **Risk agent:** after each incident, rates each involved student on our scale and decides whether to raise the file to management | Several schools per deployment |
 | A professional reviews every assessment | Real identity provider (simple login for now) |
-| **Action plan:** must / must not / recommended, each line citing a circular section | Chat with the circulars |
+| **Action plan:** must / must not / recommended; each line shows the exact paragraph and which circular and section it comes from | Chat with the circulars |
 | Emotion dial: steers only the *recommended* part of the plan | The dial changing the risk level |
 | Red-flag rule (no AI): self-harm or abuse words alert at once | Importing students (seed data) |
 | Personal alert rules; editable roles and permissions | |
@@ -107,16 +107,17 @@ FastAPI + `uv` backends, Next.js frontend, HTTP between services, a DB per servi
 | FR1 | Log an incident: date, time, ≥ 1 student, ≥ 1 type picked together (violence, harassment, threat, verbal abuse, self-harm concern, other), description |
 | FR2 | The incident shows on every involved student's profile, newest first |
 | FR3 | Red-flag alert at once to everyone with `alerts.red_flag` |
-| FR4 | Agent assesses each involved student: role, dimensions with quotes, level, escalate, suggested emotion |
+| FR4 | Agent assesses each involved student: role, dimensions with quotes, level, escalate, suggested emotion, and a "why flagged" block: the 2–3 biggest reasons, each with its numbers or quote |
 | FR5 | Reviewers confirm or change assessments; changes need a reason; the agent's version is kept |
-| FR6 | Action plan: must / must not / recommended, each line cites circular + section; the dial affects only "recommended" |
+| FR6 | Action plan: must / must not / recommended. Each line carries the verbatim paragraph, circular number and title, and section; the dial affects only "recommended" |
 | FR7 | Personal alert rules; alerts in the app and by email |
 | FR8 | Admin creates roles, gives them permissions from a fixed list, assigns staff |
 | FR9 | Every view of a student's file is written to the access log |
 
 | # | Non-functional |
 |---|---|
-| NFR1 | Fictitious data only. The browser talks only to the frontend server; services listen on localhost |
+| NFR1 | Synthetic data only: seed and a generator script, a fixed "demo system, all data is synthetic" bar on every screen, and a line on the login page asking not to enter real details. The browser talks only to the frontend server; services listen on localhost |
+| NFR1b | The model never sees names or classes: the agent sends the file with students replaced by "תלמיד א'", "תלמיד ב'" |
 | NFR2 | Every endpoint checks a permission: `incident.create`, `incident.edit`, `student.view` (file, plans, dial), `emotion.set`, `assessment.review` (queue, retry, close red flag), `plan.create`, `alerts.receive`, `alerts.red_flag`, `roles.manage`. Services use per-service tokens; on plans the agent forwards the staff id and the access log records both |
 | NFR3 | Errors are JSON `{error: {code, message, details}}` |
 | NFR4 | Timeouts: 5 s between services, 60 s for Bedrock; 1 retry |
@@ -133,7 +134,7 @@ FastAPI + `uv` backends, Next.js frontend, HTTP between services, a DB per servi
 | A quote is not in the file | Quote dropped; a dimension left without quotes scores 0, marked "unsupported" |
 | Red flag fired, agent says low | Both stay visible to the reviewer |
 | knowledge down during a plan | `503 KNOWLEDGE_UNAVAILABLE`; no plan without sources |
-| A plan line cites a section that wasn't retrieved | Line dropped; the plan shows "N lines removed: no source" |
+| A plan line cites a section that wasn't retrieved, or whose tags match none of the file's incident types (nor `general`) | Line dropped; the plan shows "N lines removed: no matching source" |
 | No section for an incident type | Plan says "No circular found for: T" |
 | Missing permission | `403 FORBIDDEN` |
 | SNS email fails | The in-app alert still exists |
@@ -149,26 +150,28 @@ FastAPI + `uv` backends, Next.js frontend, HTTP between services, a DB per servi
 | 3 | בסיכון (at risk) |
 | 4 | חייב התערבות (must intervene) |
 
-**Risk assessment (LangGraph).**
+**Risk assessment (LangGraph).** Flags rest on clear patterns, and every flag explains itself.
 1. Load the file (tool): incidents, reviewed assessments only, and the confirmed dial.
-2. One Bedrock call fills the rubric. Each dimension gets a rating 0–3 and quotes from the file: severity, frequency, escalation trend, role in incidents, red-flag signs, protective factors.
-3. Code checks the quotes.
-4. Code computes a weighted sum (protective factors subtract) and maps it to a level by the thresholds in `scale.yaml`. `escalate` = level 4, or red-flag signs rated 3. *(The escalation level is our call; it lives in the file.)*
-5. Write back (tool).
+2. **Patterns, in code (no AI):** incidents in the last 30 and 90 days, change against the previous 30 days, which incident types repeat, whether red flags occurred. These score the frequency and escalation-trend dimensions.
+3. **Anonymize:** names and classes are replaced by "תלמיד א'", "תלמיד ב'".
+4. One Bedrock call rates only what needs reading the text, 0–3 each with quotes: severity, role in incidents, red-flag signs, protective factors.
+5. Code checks the quotes, computes a weighted sum (protective factors subtract) and maps it to a level by the thresholds in `scale.yaml`. `escalate` = level 4, or red-flag signs rated 3. *(The escalation level is our call; it lives in the file.)*
+6. **"Why flagged", in code:** the 2–3 dimensions that added most to the score, each with its numbers ("3 violence incidents in 30 days, 0 in the 30 before") or its quote. Shown to reviewers next to the level.
+7. Write back (tool).
 
 Weights, thresholds and the rubric text are tuned by us in `agent/skills/`.
 
 **Action plan.**
 1. Load the file and the confirmed dial.
 2. Search knowledge for the file's incident types plus `general`, ranked by similarity; take the top 8 sections.
-3. One Bedrock call writes the plan. "Recommended" leans to the approach `emotion-approaches.md` gives for the dial.
-4. Code checks the citations.
+3. One Bedrock call writes the plan. Each line names the chunk id it rests on; it does not copy text. "Recommended" leans to the approach `emotion-approaches.md` gives for the dial.
+4. Code checks each line: the chunk was retrieved, and its tags match the file's types or `general`. Code then attaches the **verbatim paragraph**, circular number and title, and section from knowledge, so the quote shown to management can never be invented by the model.
 
 **Emotion dial.** States: anger, fear/anxiety, sadness/withdrawal, shame, unclear; intensity 1–3. The agent suggests a state, and staff with `emotion.set` confirm or change it.
 
 **Red-flag rule** (records, no AI): word list in `records/red_flags.yaml`, matched with optional Hebrew prefixes (ו ה ש ב ל כ מ). Negation is ignored, so when in doubt it fires. We draft the first list; a professional must check it.
 
-**Circulars.** Plain text, split at circular / chapter / section boundaries, keeping number, section and title. One Claude Haiku call per chunk at load time adds incident-type tags (editable). A chunk with no tag is `general`.
+**Circulars.** Plain text with clear headings, split at circular / chapter / section boundaries, keeping circular number and title, section number and title, and the paragraph text as is. One Claude Haiku call per chunk at load time adds incident-type tags (editable). A chunk with no tag is `general`.
 
 **Models.** Claude on Bedrock (us-east-1) for assessment and plans; a Bedrock multilingual embedding model for Hebrew search.
 
@@ -195,10 +198,10 @@ erDiagram
 | student | id, name, class, level (1–4), level_since |
 | incident | id, version, occurred_at, types (one or more), description, created_by, red_flag |
 | participant | incident_id, incident_version, student_id, inferred_role |
-| assessment | id, incident_id, incident_version, student_id, dimensions (json + quotes), level, escalate, suggested_emotion, skill_version, model, status (`pending`, `pending_review`, `confirmed`, `changed`, `superseded`, `failed`) |
+| assessment | id, incident_id, incident_version, student_id, patterns (json), dimensions (json + quotes), why (json), level, escalate, suggested_emotion, skill_version, model, status (`pending`, `pending_review`, `confirmed`, `changed`, `superseded`, `failed`) |
 | review | assessment_id, reviewer_id, final_level, final_escalate, reason |
 | emotion_state | student_id, state, intensity, source (`agent`, `staff`), set_by, set_at |
-| plan | id, student_id, version, lines (json: kind, text, circular, section), removed_lines, skill_version |
+| plan | id, student_id, version, lines (json: kind, text, chunk_id, circular_number, circular_title, section, quote), removed_lines, skill_version |
 | alert_rule | id, staff_id, kind (`count`, `type`, `level`), params |
 | alert | id, staff_id, student_id, kind (`red_flag`, `escalation`, `rule`), assessment_id, reason, status (`open`, `overridden`, `closed`), note, created_at, read_at |
 | access_log | staff_id, on_behalf_of, student_id, action, at |
@@ -227,12 +230,14 @@ Only the frontend port is public. IAM instance profile, no keys on the box. If R
 
 | Level | What | Tools |
 |---|---|---|
-| Unit | Red-flag matcher, alert rules, score → level, quote and citation checks, circular splitter | pytest |
+| Unit | Red-flag matcher, alert rules, pattern counts, score → level, "why flagged", quote and citation checks, circular splitter | pytest |
+| Fairness | The same file under different names and classes gets the same level and reasons | pytest (recorded model answers) |
 | API | Every endpoint, every permission, every row of "outside the happy path" | pytest + TestClient |
 | Between services | Agent tools against mocked records and knowledge | respx |
 | AWS | SQS, SNS | moto |
 | AI | Bedrock mocked with recorded answers; each graph node | pytest |
-| AI quality | 6 fictitious files with an expected level, run on the real model on demand (not in CI); results in Langfuse | script |
+| AI quality: risk | The generator's pattern students (worsening, quiet with one red flag, one-off) with an expected level, on the real model on demand; results in Langfuse | script |
+| AI quality: citations | Golden set of ~10 synthetic cases with the right circular sections, fixed by us: the right section is in the top 8, the plan cites at least one right section and none unrelated. On demand on the real model (results in Langfuse); in CI with recorded answers | pytest + script |
 | UI | Log → assess → review → alert → plan | Manual demo script |
 
 CI runs everything but AI quality on every PR; CD deploys to EC2 on merge to `main`.
