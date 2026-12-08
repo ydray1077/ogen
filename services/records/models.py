@@ -117,6 +117,7 @@ class Alert(Base):
     staff_id: Mapped[int] = mapped_column(ForeignKey("staff.id"))
     student_id: Mapped[int | None] = mapped_column(ForeignKey("students.id"))
     incident_id: Mapped[int | None] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"))
+    incident_version: Mapped[int | None]
     kind: Mapped[str] = mapped_column(String(20))
     assessment_id: Mapped[int | None] = mapped_column(ForeignKey("assessments.id"))
     reason: Mapped[str] = mapped_column(Text)

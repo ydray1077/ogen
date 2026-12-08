@@ -36,3 +36,12 @@ def test_type_always_flags():
 
 def test_clean_text_no_flag():
     assert check("דחף ילד בהפסקה", "violence") == []
+
+
+def test_maqaf_separates_words():
+    assert check("לא־רוצה לחיות", "other") == ["לא רוצה לחיות"]
+
+
+def test_invisible_marks_inside_word_ignored():
+    assert check("ל‏מות", "other") == ["למות"]
+    assert check("ל­mות".replace("m", "מ"), "other") == ["למות"]

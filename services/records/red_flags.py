@@ -5,9 +5,14 @@ from pathlib import Path
 
 import yaml
 
-_HEB = "א-ת"
+_HEB = "\u05D0-\u05EA"
 _PREFIXES = "והשבלכמ"
-_NIQQUD = re.compile("[֑-ׇ]")
+# Hebrew punctuation that separates words: maqaf, paseq, sof pasuq, nun hafukha.
+_HEB_PUNCT = re.compile("[\u05BE\u05C0\u05C3\u05C6]")
+# Combining marks only (niqqud and cantillation), not the punctuation above.
+_NIQQUD = re.compile("[\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]")
+# Invisible characters that can sit inside a word: zero-width, bidi marks, soft hyphen.
+_INVISIBLE = re.compile("[\u200B-\u200F\u00AD\u2060\uFEFF]")
 _PUNCT = re.compile(rf"[^\w\s{_HEB}]")
 
 _FILE = Path(os.environ.get("RED_FLAGS_FILE", Path(__file__).with_name("red_flags.yaml")))
@@ -24,6 +29,7 @@ _ALWAYS: frozenset[str] = frozenset(_CONFIG.get("always_flag_types", []))
 
 
 def normalize(text: str) -> str:
+    text = _INVISIBLE.sub("", _HEB_PUNCT.sub(" ", text))
     return _PUNCT.sub(" ", _NIQQUD.sub("", text))
 
 

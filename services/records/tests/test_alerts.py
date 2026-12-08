@@ -45,3 +45,15 @@ def test_close_red_flag_needs_note_and_permission(client):
     assert r.status_code == 200
     assert {a.status for a in rows(models.Alert)} == {"closed"}
     assert client.get("/alerts?status=open", headers=as_staff(PRINCIPAL)).json() == []
+
+
+def test_close_old_red_flag_keeps_newer_version_open(client):
+    inc = red_flag_incident(client)
+    old = client.get("/alerts", headers=as_staff(COUNSELOR)).json()[0]
+    client.put(f"/incidents/{inc['id']}", json=incident_body(description="אמר שהוא רוצה למות, ואבא מרביץ לי בבית"),
+               headers=as_staff(COUNSELOR))
+    r = client.post(f"/alerts/{old['id']}/close", json={"note": "טופל"}, headers=as_staff(COUNSELOR))
+    assert r.status_code == 200
+    open_now = client.get("/alerts?status=open", headers=as_staff(PRINCIPAL)).json()
+    assert len(open_now) == 1
+    assert "מרביץ לי בבית" in open_now[0]["reason"]

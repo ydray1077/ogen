@@ -90,7 +90,8 @@ def _write_version(session: Session, actor: Actor, incident: models.Incident, ve
     if terms:
         reason = "Red flag: " + ", ".join(terms)
         for staff_id in _red_flag_recipients(session):
-            session.add(models.Alert(staff_id=staff_id, incident_id=incident.id, kind="red_flag", reason=reason))
+            session.add(models.Alert(staff_id=staff_id, incident_id=incident.id, incident_version=version,
+                                     kind="red_flag", reason=reason))
     session.add(models.Outbox(event_type="IncidentLogged", payload={
         "incident_id": incident.id, "version": version, "student_ids": [s.id for s in students]}))
     return v

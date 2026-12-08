@@ -74,6 +74,7 @@ def close_red_flag(alert_id: int, body: CloseIn, a: Actor = Depends(require("ass
     note = f"{body.note.strip()} — {a.name}"
     session.execute(update(models.Alert).where(models.Alert.kind == "red_flag",
                                                models.Alert.incident_id == alert.incident_id,
+                                               models.Alert.incident_version == alert.incident_version,
                                                models.Alert.status == "open")
                     .values(status="closed", note=note))
     session.commit()

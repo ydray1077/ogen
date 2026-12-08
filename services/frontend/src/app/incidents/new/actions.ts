@@ -2,6 +2,7 @@
 import { call, RecordsError, type IncidentOut } from "@/lib/records";
 import { errorText } from "@/lib/labels";
 import { requireStaff } from "@/lib/session";
+import { jerusalemToIso } from "@/lib/time";
 
 export type IncidentState = {
   ok?: IncidentOut;
@@ -20,9 +21,9 @@ export async function createIncident(_: IncidentState, form: FormData): Promise<
   const staffId = await requireStaff();
   const date = String(form.get("date") ?? "");
   const time = String(form.get("time") ?? "");
-  const occurred = date && time ? new Date(`${date}T${time}:00`) : null;
   const body = {
-    occurred_at: occurred && !isNaN(occurred.getTime()) ? occurred.toISOString() : "",
+    // The form's date and time are Israel wall-clock time, whatever the server's time zone is.
+    occurred_at: jerusalemToIso(date, time) ?? "",
     type: String(form.get("type") ?? ""),
     student_ids: form.getAll("student_ids").map(Number),
     description: String(form.get("description") ?? ""),
