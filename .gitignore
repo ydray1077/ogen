@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.env
+.env.local
+node_modules/
+.next/
+*.pem
+.superpowers/
+.pytest_cache/
