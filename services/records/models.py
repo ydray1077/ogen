@@ -1,6 +1,16 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, func
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 import permissions
@@ -48,3 +58,89 @@ class Student(Base):
 
 def now_column():
     return mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Incident(Base):
+    __tablename__ = "incidents"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_by: Mapped[int] = mapped_column(ForeignKey("staff.id"))
+    created_at: Mapped[datetime] = now_column()
+    current_version: Mapped[int] = mapped_column(default=1)
+
+
+class IncidentVersion(Base):
+    __tablename__ = "incident_versions"
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), primary_key=True)
+    version: Mapped[int] = mapped_column(primary_key=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    type: Mapped[str] = mapped_column(String(40))
+    description: Mapped[str] = mapped_column(Text)
+    red_flag: Mapped[bool]
+    red_flag_terms: Mapped[list] = mapped_column(JSON, default=list)
+    edited_by: Mapped[int] = mapped_column(ForeignKey("staff.id"))
+    created_at: Mapped[datetime] = now_column()
+
+
+class Participant(Base):
+    __tablename__ = "participants"
+    incident_id: Mapped[int] = mapped_column(primary_key=True)
+    incident_version: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"), primary_key=True)
+    inferred_role: Mapped[str | None] = mapped_column(String(20))
+    __table_args__ = (ForeignKeyConstraint(["incident_id", "incident_version"],
+                                           ["incident_versions.incident_id", "incident_versions.version"],
+                                           ondelete="CASCADE"),)
+
+
+class Assessment(Base):
+    __tablename__ = "assessments"
+    __table_args__ = (UniqueConstraint("incident_id", "incident_version", "student_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"))
+    incident_version: Mapped[int]
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    dimensions: Mapped[dict | None] = mapped_column(JSON)
+    level: Mapped[int | None]
+    escalate: Mapped[bool | None]
+    suggested_emotion: Mapped[str | None] = mapped_column(String(40))
+    skill_version: Mapped[str | None] = mapped_column(String(64))
+    model: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = now_column()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
+                                                 onupdate=func.now())
+
+
+class Alert(Base):
+    __tablename__ = "alerts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    staff_id: Mapped[int] = mapped_column(ForeignKey("staff.id"))
+    student_id: Mapped[int | None] = mapped_column(ForeignKey("students.id"))
+    incident_id: Mapped[int | None] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(20))
+    assessment_id: Mapped[int | None] = mapped_column(ForeignKey("assessments.id"))
+    reason: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = now_column()
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AccessLog(Base):
+    __tablename__ = "access_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    staff_id: Mapped[int | None] = mapped_column(ForeignKey("staff.id"))
+    on_behalf_of: Mapped[int | None] = mapped_column(ForeignKey("staff.id"))
+    service: Mapped[str] = mapped_column(String(40))
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    action: Mapped[str] = mapped_column(String(40))
+    at: Mapped[datetime] = now_column()
+
+
+class Outbox(Base):
+    __tablename__ = "outbox"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_type: Mapped[str] = mapped_column(String(60))
+    payload: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = now_column()
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -1,0 +1,73 @@
+from datetime import datetime
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+import models
+from auth import Actor, require
+from db import get_session
+from errors import ApiError
+
+router = APIRouter()
+
+
+class StudentOut(BaseModel):
+    id: int
+    name: str
+    class_name: str
+    level: int | None
+
+
+class FileIncident(BaseModel):
+    id: int
+    version: int
+    occurred_at: datetime
+    type: str
+    description: str
+    red_flag: bool
+    my_role: str | None
+
+
+class FileOut(BaseModel):
+    student: StudentOut
+    incidents: list[FileIncident]
+    assessments: list[dict]
+    alerts: list[dict]
+
+
+@router.get("/students", response_model=list[StudentOut])
+def list_students(q: str | None = None, class_name: str | None = None,
+                  _: Actor = Depends(require("student.view")), session: Session = Depends(get_session)):
+    stmt = select(models.Student).order_by(models.Student.class_name, models.Student.name)
+    if q:
+        stmt = stmt.where(models.Student.name.contains(q.strip()))
+    if class_name:
+        stmt = stmt.where(models.Student.class_name == class_name)
+    return [StudentOut.model_validate(s, from_attributes=True) for s in session.scalars(stmt)]
+
+
+@router.get("/students/{student_id}/file", response_model=FileOut)
+def student_file(student_id: int, a: Actor = Depends(require("student.view")),
+                 session: Session = Depends(get_session)):
+    student = session.get(models.Student, student_id)
+    if not student:
+        raise ApiError(404, "STUDENT_NOT_FOUND", "Unknown student", {"student_ids": [student_id]})
+    I, V, P = models.Incident, models.IncidentVersion, models.Participant
+    rows = session.execute(
+        select(V, P.inferred_role)
+        .join(I, (I.id == V.incident_id) & (I.current_version == V.version))
+        .join(P, (P.incident_id == V.incident_id) & (P.incident_version == V.version))
+        .where(P.student_id == student_id)
+        .order_by(V.occurred_at.desc(), V.incident_id.desc())
+    ).all()
+    session.add(models.AccessLog(staff_id=a.staff_id, service=a.service, student_id=student_id,
+                                 action="view_file"))
+    session.commit()
+    return FileOut(
+        student=StudentOut.model_validate(student, from_attributes=True),
+        incidents=[FileIncident(id=v.incident_id, version=v.version, occurred_at=v.occurred_at, type=v.type,
+                                description=v.description, red_flag=v.red_flag, my_role=role)
+                   for v, role in rows],
+        assessments=[], alerts=[])

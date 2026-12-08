@@ -1,11 +1,12 @@
 from fastapi import FastAPI
 
 import errors
-from routes import auth
+from routes import alerts, auth, incidents, students
 
 app = FastAPI(title="records", version="0.1.0")
 errors.install(app)
-app.include_router(auth.router)
+for r in (auth, incidents, students, alerts):
+    app.include_router(r.router)
 
 
 @app.get("/health")

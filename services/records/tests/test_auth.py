@@ -1,4 +1,3 @@
-import pytest
 from sqlalchemy import delete, select, update
 
 import db
@@ -49,7 +48,6 @@ def test_inactive_staff_401(client):
     assert r.status_code == 401
 
 
-@pytest.mark.xfail(reason="GET /students arrives in Task 3", strict=True)
 def test_permission_removed_takes_effect_next_request(client):
     headers = as_staff(COORDINATOR)
     assert client.get("/students", headers=headers).status_code == 200
