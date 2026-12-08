@@ -1,0 +1,76 @@
+from datetime import datetime
+from typing import Literal
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+import models
+from auth import Actor, require
+from db import get_session
+from errors import ApiError
+
+router = APIRouter()
+
+
+class PlanLine(BaseModel):
+    kind: Literal["must", "must_not", "recommended"]
+    text: str = Field(min_length=1)
+    chunk_id: int
+    circular_number: str
+    circular_title: str
+    section: str
+    section_title: str
+    quote: str = Field(min_length=1)
+
+
+class PlanIn(BaseModel):
+    lines: list[PlanLine]
+    removed_lines: int = Field(ge=0)
+    not_found_types: list[str] = []
+    skill_version: str
+    model: str
+
+
+class PlanOut(PlanIn):
+    id: int
+    student_id: int
+    version: int
+    created_by: int
+    created_at: datetime
+
+
+def _student(session: Session, student_id: int) -> models.Student:
+    s = session.get(models.Student, student_id)
+    if not s:
+        raise ApiError(404, "STUDENT_NOT_FOUND", "Unknown student", {"student_ids": [student_id]})
+    return s
+
+
+@router.post("/students/{student_id}/plans", response_model=PlanOut, status_code=201)
+def create_plan(student_id: int, body: PlanIn, a: Actor = Depends(require("plan.create")),
+                session: Session = Depends(get_session)):
+    _student(session, student_id)
+    session.execute(select(models.Student.id).where(models.Student.id == student_id).with_for_update())
+    version = (session.scalar(select(func.max(models.Plan.version)).where(models.Plan.student_id == student_id))
+               or 0) + 1
+    p = models.Plan(student_id=student_id, version=version, lines=[x.model_dump() for x in body.lines],
+                    removed_lines=body.removed_lines, not_found_types=body.not_found_types,
+                    skill_version=body.skill_version, model=body.model, created_by=a.staff_id)
+    session.add(p)
+    session.add(models.AccessLog(staff_id=a.staff_id, service=a.service, student_id=student_id,
+                                 action="create_plan"))
+    session.commit()
+    return PlanOut.model_validate(p, from_attributes=True)
+
+
+@router.get("/students/{student_id}/plans/latest", response_model=PlanOut)
+def latest_plan(student_id: int, _: Actor = Depends(require("student.view")),
+                session: Session = Depends(get_session)):
+    _student(session, student_id)
+    p = session.scalar(select(models.Plan).where(models.Plan.student_id == student_id)
+                       .order_by(models.Plan.version.desc()).limit(1))
+    if not p:
+        raise ApiError(404, "PLAN_NOT_FOUND", "No plan for this student yet")
+    return PlanOut.model_validate(p, from_attributes=True)
