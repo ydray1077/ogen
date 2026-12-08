@@ -233,6 +233,51 @@
         "summary": "Chunks"
       }
     },
+    "/coverage": {
+      "get": {
+        "description": "How many chunks are tagged with each type — 0 means the circulars say nothing about it.",
+        "operationId": "coverage_coverage_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "types",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z_]+(,[a-z_]+)*$",
+              "title": "Types",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Coverage Coverage Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Coverage"
+      }
+    },
     "/health": {
       "get": {
         "operationId": "health_health_get",

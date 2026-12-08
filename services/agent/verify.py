@@ -7,8 +7,11 @@ def check(lines: list[dict], retrieved: dict[int, dict], file_types: set[str]) -
     kept: list[dict] = []
     seen: set[tuple[str, int]] = set()
     for line in lines:
-        kind, cid, text = line.get("kind"), line.get("chunk_id"), (line.get("text") or "").strip()
-        chunk = retrieved.get(cid) if isinstance(cid, int) else None
+        if not isinstance(line, dict):
+            continue
+        kind, cid, raw = line.get("kind"), line.get("chunk_id"), line.get("text")
+        text = raw.strip() if isinstance(raw, str) else ""
+        chunk = retrieved.get(cid) if type(cid) is int else None  # noqa: E721 — bool is not an id
         if (kind not in KINDS or not text or chunk is None or not (set(chunk["tags"]) & allowed_tags)
                 or (kind, cid) in seen):
             continue

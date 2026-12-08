@@ -34,3 +34,11 @@ def test_verify_drops_unknown_duplicate_badkind_and_offtype():
 def test_verify_empty_text_dropped():
     kept, dropped = check([{"kind": "must", "text": "  ", "chunk_id": 101}], RETRIEVED, TYPES)
     assert kept == [] and dropped == 1
+
+
+def test_verify_survives_malformed_lines():
+    lines = ["not a dict", None, {"kind": "must", "text": 5, "chunk_id": 101},
+             {"kind": "must", "text": "bool id", "chunk_id": True}, {"kind": "must", "text": "ok", "chunk_id": 101}]
+    kept, dropped = check(lines, RETRIEVED, TYPES)
+    assert [x["text"] for x in kept] == ["ok"]
+    assert dropped == 4
