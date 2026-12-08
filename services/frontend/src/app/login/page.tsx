@@ -13,7 +13,7 @@ export default function LoginPage() {
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <button type="submit" disabled={pending}>{pending ? "נכנס…" : "כניסה"}</button>
       </form>
-      <p className="muted">נתוני הדגמה בלבד. כל השמות במערכת בדויים.</p>
+      <p className="muted">זו מערכת הדגמה. כל השמות והאירועים בדויים. אין להזין למערכת פרטים אמיתיים של תלמידים או של צוות.</p>
     </main>
   );
 }

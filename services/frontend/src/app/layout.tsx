@@ -6,7 +6,10 @@ export const metadata: Metadata = { title: "עוגן", description: "ניהול 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="he" dir="rtl">
-      <body>{children}</body>
+      <body>
+        <div className="demo-bar" role="note">מערכת הדגמה: כל הנתונים סינתטיים. אין להזין פרטים של תלמידים אמיתיים.</div>
+        {children}
+      </body>
     </html>
   );
 }

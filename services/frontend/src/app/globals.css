@@ -44,3 +44,4 @@ th, td { text-align: start; padding: 8px; border-bottom: 1px solid var(--line); 
 .ms-panel { position: absolute; top: 100%; inset-inline: 0; z-index: 10; margin-top: 4px; background: var(--surface);
   border: 1px solid var(--line); border-radius: 6px; padding: 4px 0; box-shadow: 0 6px 18px rgb(0 0 0 / .12); }
 .ms-panel label { display: flex; gap: 8px; align-items: center; font-weight: 400; padding: 6px 10px; cursor: pointer; }
+.demo-bar { background: var(--danger-bg); color: var(--danger); text-align: center; padding: 6px 12px; font-size: .9rem; font-weight: 500; }
