@@ -11,4 +11,7 @@ export const config = {
   recordsToken: need("RECORDS_SERVICE_TOKEN", 8),
   sessionSecret: need("SESSION_SECRET", 32),
   timeoutMs: 5000,
+  agentUrl: need("AGENT_URL"),
+  agentToken: need("AGENT_SERVICE_TOKEN", 8),
+  planTimeoutMs: 90000,
 };
