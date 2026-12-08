@@ -32,6 +32,7 @@ def parse_toc_title(raw: str | None) -> tuple[str, str]:
     if not raw:
         return "", ""
     raw = raw.strip()
+    raw = re.sub(r"^(\d) \.(\d)", r"\1\2", raw)  # "1 .0.1x" (RTL-mangled "10.1") → "10.1x"
     m = _TOC.match(raw)
     if not m:
         return "", raw

@@ -59,3 +59,10 @@ def test_split_never_loses_text():
     got = "".join(ch.text for ch in chunks if ch.section == "1.2")
     squash = lambda s: re.sub(r"\s+", "", s)
     assert squash(got) == squash(src)
+
+
+def test_parse_toc_title_two_digit_section_split_by_rtl():
+    # The export renders section 10 / 10.1 / 11 as "1 .0", "1 .0.1", "1 .1".
+    assert corpus.parse_toc_title("1 .0בעלי התפקידים") == ("10", "בעלי התפקידים")
+    assert corpus.parse_toc_title("1 .0.1מטה המשרד") == ("10.1", "מטה המשרד")
+    assert corpus.parse_toc_title("1 .1נספחים") == ("11", "נספחים")
