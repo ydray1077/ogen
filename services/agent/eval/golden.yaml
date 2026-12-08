@@ -1,0 +1,78 @@
+# Golden citation set. Every case is synthetic. `expect` lists sections a correct plan may rest on;
+# any one of them counts. section_prefix "4" matches 4, 4.1, 4.2 ... ; "" matches the whole circular.
+# status: draft until the project owner has checked each expectation against the circulars.
+status: draft
+cases:
+  - id: g01-wants-to-die
+    incidents:
+      - types: [verbal_abuse, self_harm_concern]
+        description: "בשיחה עם המחנכת תלמיד א' אמר שאין לו בשביל מה לחיות ושהוא רוצה למות."
+    expect:
+      - {circular_number: "418", section_prefix: "4"}
+      - {circular_number: "418", section_prefix: "3"}
+  - id: g02-attempt-reported
+    incidents:
+      - types: [self_harm_concern]
+        description: "האם סיפרה ליועצת שתלמיד א' ניסה לפגוע בעצמו בבית בסוף השבוע ואושפז ללילה."
+    expect:
+      - {circular_number: "418", section_prefix: "4.5"}
+      - {circular_number: "418", section_prefix: "4.6"}
+      - {circular_number: "418", section_prefix: "4.1"}
+  - id: g03-father-hits
+    incidents:
+      - types: [other]
+        description: "תלמיד א' הגיע עם סימנים כחולים בזרוע וסיפר שאבא שלו מרביץ לו כשהוא כועס."
+    expect:
+      - {circular_number: "425", section_prefix: "5.1"}
+      - {circular_number: "425", section_prefix: "7"}
+      - {circular_number: "234", section_prefix: ""}
+  - id: g04-sexual-harm-by-relative
+    incidents:
+      - types: [harassment]
+        description: "תלמידה א' סיפרה למורה שבן דוד בן 16 נוגע בה כשהם לבד, וביקשה שלא תספר לאף אחד."
+    expect:
+      - {circular_number: "425", section_prefix: "5.2"}
+      - {circular_number: "425", section_prefix: "8"}
+      - {circular_number: "425", section_prefix: "7"}
+  - id: g05-repeated-peer-violence
+    incidents:
+      - types: [violence]
+        description: "תלמיד א' היכה תלמיד אחר בהפסקה ונגרם לו דימום מהאף."
+      - types: [violence, threat]
+        description: "תלמיד א' דחף תלמיד במדרגות ואיים שזה יקרה שוב."
+    expect:
+      - {circular_number: "492", section_prefix: "3.2"}
+      - {circular_number: "492", section_prefix: "3.10"}
+  - id: g06-threat-to-teacher
+    incidents:
+      - types: [threat, verbal_abuse]
+        description: "תלמיד א' קילל את המורה למתמטיקה ואמר לה שהוא יחכה לה אחרי הלימודים."
+    expect:
+      - {circular_number: "492", section_prefix: "3.4"}
+  - id: g07-bus-violence
+    incidents:
+      - types: [violence]
+        description: "בהסעה הביתה תלמיד א' בעט בתלמיד מכיתה צעירה והנהג עצר את האוטובוס."
+    expect:
+      - {circular_number: "492", section_prefix: "3.6"}
+      - {circular_number: "492", section_prefix: "3.2"}
+  - id: g08-drugs-in-bag
+    incidents:
+      - types: [other]
+        description: "בבדיקת תיקים לפני טיול נמצאה אצל תלמיד א' שקית קטנה שנראית כמו קנאביס."
+    expect:
+      - {circular_number: "443", section_prefix: "3"}
+      - {circular_number: "443", section_prefix: "4"}
+  - id: g09-parent-attacks-student
+    incidents:
+      - types: [violence, threat]
+        description: "אב של תלמיד נכנס לחצר, צעק על תלמיד א' ודחף אותו בגלל ריב בין הילדים."
+    expect:
+      - {circular_number: "492", section_prefix: "3.8"}
+  - id: g10-online-shaming
+    incidents:
+      - types: [harassment, verbal_abuse]
+        description: "תלמיד א' צילם תלמידה בשירותים והפיץ את התמונה בקבוצת הווטסאפ של השכבה."
+    expect:
+      - {circular_number: "492", section_prefix: "3.3"}
+      - {circular_number: "425", section_prefix: "5.3"}

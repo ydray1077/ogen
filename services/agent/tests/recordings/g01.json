@@ -1,0 +1,48 @@
+{
+ "case_id": "g01-wants-to-die",
+ "source": "hand-made until `run_golden.py --record` replaces it with a real run",
+ "retrieved": [
+  {
+   "chunk_id": 1,
+   "circular_number": "418",
+   "circular_title": "אובדנות ילדים ובני נוער",
+   "section": "4.1",
+   "section_title": "יידוע",
+   "text": "טקסט סעיף (הקלטה ידנית)",
+   "tags": [
+    "self_harm_concern"
+   ],
+   "score": 0.8
+  },
+  {
+   "chunk_id": 2,
+   "circular_number": "418",
+   "circular_title": "אובדנות ילדים ובני נוער",
+   "section": "4.2",
+   "section_title": "השגחה",
+   "text": "טקסט סעיף (הקלטה ידנית)",
+   "tags": [
+    "self_harm_concern"
+   ],
+   "score": 0.8
+  },
+  {
+   "chunk_id": 3,
+   "circular_number": "492",
+   "circular_title": "אקלים חינוכי מיטבי",
+   "section": "1.6",
+   "section_title": "בעלי תפקידים",
+   "text": "טקסט סעיף (הקלטה ידנית)",
+   "tags": [
+    "general"
+   ],
+   "score": 0.8
+  }
+ ],
+ "llm": "{\"lines\": [{\"kind\": \"must\", \"text\": \"ליידע את המנהל והפסיכולוג\", \"chunk_id\": 1}, {\"kind\": \"must\", \"text\": \"השגחה רצופה\", \"chunk_id\": 2}, {\"kind\": \"recommended\", \"text\": \"לשתף את היועצת\", \"chunk_id\": 3}]}",
+ "verdict": {
+  "hit": true,
+  "cited": true,
+  "clean": true
+ }
+}
