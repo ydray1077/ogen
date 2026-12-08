@@ -1,0 +1,31 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    records_url: str
+    knowledge_url: str
+    records_token: str      # the agent's token at records
+    knowledge_token: str    # the agent's token at knowledge
+    service_tokens: str     # who may call the agent: "frontend:<secret>"
+    plan_model: str = "us.anthropic.claude-sonnet-5-5"
+    aws_region: str = "us-east-1"
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_host: str | None = None
+
+    @property
+    def tokens(self) -> dict[str, str]:
+        out = {}
+        for part in self.service_tokens.split(","):
+            name, _, secret = part.strip().partition(":")
+            if name and len(secret) >= 8:
+                out[secret] = name
+        return out
+
+
+@lru_cache
+def settings() -> Settings:
+    return Settings()

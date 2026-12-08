@@ -1,0 +1,37 @@
+"""Synthetic test data. Every person here is invented."""
+STUDENTS = [
+    {"id": 3, "name": "אורי ביטון", "class_name": "ח1", "level": None},
+    {"id": 7, "name": "נועם פרץ", "class_name": "ח1", "level": None},
+    {"id": 9, "name": "תמר דהן", "class_name": "ז2", "level": None},
+]
+
+
+def file_for(student_id=3, incidents=None):
+    s = next(x for x in STUDENTS if x["id"] == student_id)
+    return {
+        "student": s,
+        "incidents": incidents if incidents is not None else [
+            {"id": 11, "version": 1, "occurred_at": "2026-12-01T09:00:00+00:00", "types": ["violence"],
+             "description": "אורי ביטון דחף את נועם בהפסקה בכיתה ח1.", "red_flag": False, "my_role": None},
+            {"id": 12, "version": 1, "occurred_at": "2026-12-06T10:00:00+00:00",
+             "types": ["verbal_abuse", "self_harm_concern"],
+             "description": "אורי קילל את תמר דהן ואחר כך אמר שהוא רוצה למות.", "red_flag": True, "my_role": None},
+        ],
+        "assessments": [], "alerts": [],
+    }
+
+
+CHUNKS = [
+    {"chunk_id": 101, "circular_number": "418", "circular_title": "אובדנות ילדים ובני נוער - מניעה והתערבות",
+     "section": "4.1", "section_title": "יידוע", "text": "א. יש ליידע את מנהל בית הספר, ובהיעדרו - נציג מטעמו.",
+     "tags": ["self_harm_concern"], "score": 0.9},
+    {"chunk_id": 102, "circular_number": "492", "circular_title": "אקלים חינוכי מיטבי",
+     "section": "3.2", "section_title": "טיפול באירועי אלימות", "text": "יש לטפל בכל אירוע אלימות באופן מיידי.",
+     "tags": ["violence"], "score": 0.8},
+    {"chunk_id": 103, "circular_number": "492", "circular_title": "אקלים חינוכי מיטבי",
+     "section": "1.6", "section_title": "בעלי תפקידים", "text": "היועץ החינוכי שותף לתכנית.",
+     "tags": ["general"], "score": 0.7},
+    {"chunk_id": 104, "circular_number": "443", "circular_title": "שימוש בסמים",
+     "section": "2.1", "section_title": "כללי", "text": "סעיף על שימוש בחומרים.",
+     "tags": ["other"], "score": 0.6},
+]
