@@ -1,0 +1,13 @@
+[Unit]
+Description=Ogen frontend (Next.js)
+After=network.target ogen-records.service
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/ogen/services/frontend
+EnvironmentFile=/etc/ogen/frontend.env
+ExecStart=/usr/bin/npx next start -H 127.0.0.1 -p 3000
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
