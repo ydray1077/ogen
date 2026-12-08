@@ -33,10 +33,9 @@ def normalize(text: str) -> str:
     return _PUNCT.sub(" ", _NIQQUD.sub("", text))
 
 
-def check(text: str, incident_type: str) -> list[str]:
-    """Matched terms, plus 'type:<type>' for types that always flag. Empty list = no flag."""
+def check(text: str, incident_types: list[str]) -> list[str]:
+    """Matched terms, plus 'type:<type>' for each given type that always flags. Empty list = no flag."""
     clean = normalize(text)
     found = [term for term, pat in _TERMS if pat.search(clean)]
-    if incident_type in _ALWAYS:
-        found.append(f"type:{incident_type}")
+    found += [f"type:{t}" for t in incident_types if t in _ALWAYS]
     return found

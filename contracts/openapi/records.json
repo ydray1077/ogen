@@ -128,9 +128,12 @@
             "title": "Red Flag",
             "type": "boolean"
           },
-          "type": {
-            "title": "Type",
-            "type": "string"
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Types",
+            "type": "array"
           },
           "version": {
             "title": "Version",
@@ -141,7 +144,7 @@
           "id",
           "version",
           "occurred_at",
-          "type",
+          "types",
           "description",
           "red_flag",
           "my_role"
@@ -219,22 +222,26 @@
             "title": "Student Ids",
             "type": "array"
           },
-          "type": {
-            "enum": [
-              "violence",
-              "harassment",
-              "threat",
-              "verbal_abuse",
-              "self_harm_concern",
-              "other"
-            ],
-            "title": "Type",
-            "type": "string"
+          "types": {
+            "items": {
+              "enum": [
+                "violence",
+                "harassment",
+                "threat",
+                "verbal_abuse",
+                "self_harm_concern",
+                "other"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Types",
+            "type": "array"
           }
         },
         "required": [
           "occurred_at",
-          "type",
+          "types",
           "student_ids",
           "description"
         ],
@@ -271,9 +278,12 @@
             "title": "Students",
             "type": "array"
           },
-          "type": {
-            "title": "Type",
-            "type": "string"
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Types",
+            "type": "array"
           },
           "version": {
             "title": "Version",
@@ -284,7 +294,7 @@
           "id",
           "version",
           "occurred_at",
-          "type",
+          "types",
           "description",
           "students",
           "red_flag",

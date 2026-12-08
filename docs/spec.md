@@ -13,7 +13,7 @@ Case management for a school's management team: log unusual incidents, get an ac
 
 | In scope | Out of scope |
 |---|---|
-| Log an incident: date, time, students (from a list), type, description; it lands on every involved student's profile | Access for parents or students |
+| Log an incident: date, time, students (from a list), one or more types, description; it lands on every involved student's profile | Access for parents or students |
 | **Risk agent:** after each incident, rates each involved student on our scale and decides whether to raise the file to management | Several schools per deployment |
 | A professional reviews every assessment | Real identity provider (simple login for now) |
 | **Action plan:** must / must not / recommended, each line citing a circular section | Chat with the circulars |
@@ -40,7 +40,7 @@ sequenceDiagram
   participant R as records
   participant Q as SQS
   participant A as agent
-  C->>FE: date, time, students, type, description
+  C->>FE: date, time, students, types, description
   FE->>R: POST /incidents
   R->>R: save, pending assessment per student, red-flag check, outbox
   R-->>FE: 201
@@ -52,7 +52,7 @@ sequenceDiagram
   R->>R: escalation alert, alert rules → in-app + SNS email
 ```
 
-1. **Save.** The incident lands on each involved student's profile, with one `pending` assessment per student. A red-flag word or the type "self-harm concern" creates a `red_flag` alert at once.
+1. **Save.** The incident lands on each involved student's profile, with one `pending` assessment per student. A red-flag word, or "self-harm concern" among the types, creates a `red_flag` alert at once.
 2. **Assess.** Per student, the agent:
    - infers their part (initiator, target, witness, involved),
    - rates the rubric dimensions with quotes,
@@ -73,7 +73,7 @@ sequenceDiagram
 
 **Action plan** ("Build plan" on a student, `plan.create`): the agent reads the file and the confirmed dial, searches knowledge, writes the plan, checks the citations in code, and saves a new plan version.
 
-**Alerts.** Escalation and red-flag alerts always go out. Each staff member with `alerts.receive` also manages their own rules: "≥ N incidents of type T in 30 days", "any incident of type T", "level changed to ≥ L". Alerts appear in the app and by email (SNS). Only `assessment.review` closes a red flag, with a note.
+**Alerts.** Escalation and red-flag alerts always go out. Each staff member with `alerts.receive` also manages their own rules: "≥ N incidents that include type T in 30 days", "any incident that includes type T", "level changed to ≥ L". Alerts appear in the app and by email (SNS). Only `assessment.review` closes a red flag, with a note.
 
 ## 4. Service architecture
 
@@ -104,7 +104,7 @@ FastAPI + `uv` backends, Next.js frontend, HTTP between services, a DB per servi
 
 | # | Functional |
 |---|---|
-| FR1 | Log an incident: date, time, ≥ 1 student, type (violence, harassment, threat, verbal abuse, self-harm concern, other), description |
+| FR1 | Log an incident: date, time, ≥ 1 student, ≥ 1 type picked together (violence, harassment, threat, verbal abuse, self-harm concern, other), description |
 | FR2 | The incident shows on every involved student's profile, newest first |
 | FR3 | Red-flag alert at once to everyone with `alerts.red_flag` |
 | FR4 | Agent assesses each involved student: role, dimensions with quotes, level, escalate, suggested emotion |
@@ -193,7 +193,7 @@ erDiagram
 |---|---|
 | role, role_permission, staff | role: id, name · role_permission: role_id, permission · staff: id, name, email, password_hash, role_id, active |
 | student | id, name, class, level (1–4), level_since |
-| incident | id, version, occurred_at, type, description, created_by, red_flag |
+| incident | id, version, occurred_at, types (one or more), description, created_by, red_flag |
 | participant | incident_id, incident_version, student_id, inferred_role |
 | assessment | id, incident_id, incident_version, student_id, dimensions (json + quotes), level, escalate, suggested_emotion, skill_version, model, status (`pending`, `pending_review`, `confirmed`, `changed`, `superseded`, `failed`) |
 | review | assessment_id, reviewer_id, final_level, final_escalate, reason |

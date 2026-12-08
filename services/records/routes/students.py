@@ -24,7 +24,7 @@ class FileIncident(BaseModel):
     id: int
     version: int
     occurred_at: datetime
-    type: str
+    types: list[str]
     description: str
     red_flag: bool
     my_role: str | None
@@ -67,7 +67,7 @@ def student_file(student_id: int, a: Actor = Depends(require("student.view")),
     session.commit()
     return FileOut(
         student=StudentOut.model_validate(student, from_attributes=True),
-        incidents=[FileIncident(id=v.incident_id, version=v.version, occurred_at=v.occurred_at, type=v.type,
+        incidents=[FileIncident(id=v.incident_id, version=v.version, occurred_at=v.occurred_at, types=v.types,
                                 description=v.description, red_flag=v.red_flag, my_role=role)
                    for v, role in rows],
         assessments=[], alerts=[])

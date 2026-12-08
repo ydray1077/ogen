@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { INCIDENT_TYPES } from "@/lib/labels";
 import type { Student } from "@/lib/records";
+import MultiSelect from "@/components/MultiSelect";
 import { createIncident, type IncidentState } from "./actions";
 
 export default function IncidentForm({ students }: { students: Student[] }) {
@@ -36,14 +37,10 @@ export default function IncidentForm({ students }: { students: Student[] }) {
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <label>תאריך<input id="date" name="date" type="date" defaultValue={today} max={today} required /></label>
         <label>שעה<input id="time" name="time" type="time" defaultValue={hhmm} required /></label>
-        <label>סוג האירוע
-          <select id="type" name="type" required defaultValue="">
-            <option value="" disabled>בחרו…</option>
-            {Object.entries(INCIDENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </label>
+        <MultiSelect name="types" label="סוגי האירוע" options={INCIDENT_TYPES} placeholder="אפשר לבחור כמה סוגים" />
       </div>
       {state.fields?.occurred_at && <p className="err">{state.fields.occurred_at}</p>}
+      {state.fields?.types && <p className="err">{state.fields.types}</p>}
       <fieldset style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 6 }}>
         <legend style={{ fontWeight: 500 }}>תלמידים מעורבים</legend>
         {picked.length > 0 && (

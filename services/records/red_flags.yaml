@@ -28,5 +28,6 @@ terms:
   - נוגעת בי
   - פגיעה מינית
   - הטרדה מינית
+# A type here flags the incident when it is among the incident's types, whatever the text says.
 always_flag_types:
   - self_harm_concern

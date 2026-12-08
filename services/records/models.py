@@ -73,7 +73,7 @@ class IncidentVersion(Base):
     incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), primary_key=True)
     version: Mapped[int] = mapped_column(primary_key=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    type: Mapped[str] = mapped_column(String(40))
+    types: Mapped[list] = mapped_column(JSON)
     description: Mapped[str] = mapped_column(Text)
     red_flag: Mapped[bool]
     red_flag_terms: Mapped[list] = mapped_column(JSON, default=list)

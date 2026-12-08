@@ -14,7 +14,7 @@ const FIELD_TEXT: Record<string, string> = {
   occurred_at: "התאריך לא תקין או בעתיד",
   description: "צריך לתאר את האירוע",
   student_ids: "צריך לבחור לפחות תלמיד אחד",
-  type: "צריך לבחור סוג אירוע",
+  types: "צריך לבחור לפחות סוג אירוע אחד",
 };
 
 export async function createIncident(_: IncidentState, form: FormData): Promise<IncidentState> {
@@ -24,7 +24,7 @@ export async function createIncident(_: IncidentState, form: FormData): Promise<
   const body = {
     // The form's date and time are Israel wall-clock time, whatever the server's time zone is.
     occurred_at: jerusalemToIso(date, time) ?? "",
-    type: String(form.get("type") ?? ""),
+    types: form.getAll("types").map(String),
     student_ids: form.getAll("student_ids").map(Number),
     description: String(form.get("description") ?? ""),
   };

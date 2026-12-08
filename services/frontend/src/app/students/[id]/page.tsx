@@ -26,12 +26,12 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           <h2 style={{ marginTop: 0 }}>אירועים</h2>
           {incidents.length === 0 ? <p className="muted">אין אירועים מתועדים.</p> : (
             <table>
-              <thead><tr><th>מתי</th><th>סוג</th><th>תיאור</th></tr></thead>
+              <thead><tr><th>מתי</th><th>סוגים</th><th>תיאור</th></tr></thead>
               <tbody>
                 {incidents.map((i) => (
                   <tr key={`${i.id}-${i.version}`}>
                     <td>{fmtDate(i.occurred_at)}</td>
-                    <td>{INCIDENT_TYPES[i.type] ?? i.type}{i.red_flag && <div className="flag">דגל אדום</div>}</td>
+                    <td>{i.types.map((t) => INCIDENT_TYPES[t] ?? t).join(", ")}{i.red_flag && <div className="flag">דגל אדום</div>}</td>
                     <td style={{ whiteSpace: "pre-wrap" }}>{i.description}</td>
                   </tr>
                 ))}

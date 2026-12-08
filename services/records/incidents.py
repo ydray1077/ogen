@@ -1,6 +1,6 @@
 """Writing incidents: versions, participants, pending assessments, red-flag alerts, outbox."""
 from datetime import datetime, timedelta, timezone
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, update
@@ -12,13 +12,14 @@ from auth import Actor
 from errors import ApiError
 
 IncidentType = Literal["violence", "harassment", "threat", "verbal_abuse", "self_harm_concern", "other"]
+TYPE_ORDER: tuple[str, ...] = get_args(IncidentType)
 FUTURE_TOLERANCE = timedelta(minutes=5)
 EDITED_MARK = " (incident edited)"
 
 
 class IncidentIn(BaseModel):
     occurred_at: datetime
-    type: IncidentType
+    types: list[IncidentType] = Field(min_length=1)
     student_ids: list[int] = Field(min_length=1)
     description: str
 
@@ -38,6 +39,12 @@ class IncidentIn(BaseModel):
             raise ValueError("description is empty")
         return v.strip()
 
+    @field_validator("types")
+    @classmethod
+    def _canonical_types(cls, v: list[str]) -> list[str]:
+        """Unique, in the fixed order of IncidentType, so the same set always compares equal."""
+        return [t for t in TYPE_ORDER if t in v]
+
     @field_validator("student_ids")
     @classmethod
     def _dedupe(cls, v: list[int]) -> list[int]:
@@ -53,7 +60,7 @@ class IncidentOut(BaseModel):
     id: int
     version: int
     occurred_at: datetime
-    type: str
+    types: list[str]
     description: str
     students: list[StudentRef]
     red_flag: bool
@@ -78,9 +85,9 @@ def _red_flag_recipients(session: Session) -> list[int]:
 
 def _write_version(session: Session, actor: Actor, incident: models.Incident, version: int,
                    body: IncidentIn, students: list[models.Student]) -> models.IncidentVersion:
-    terms = red_flags.check(body.description, body.type)
+    terms = red_flags.check(body.description, body.types)
     v = models.IncidentVersion(incident_id=incident.id, version=version, occurred_at=body.occurred_at,
-                               type=body.type, description=body.description, red_flag=bool(terms),
+                               types=body.types, description=body.description, red_flag=bool(terms),
                                red_flag_terms=terms, edited_by=actor.staff_id)
     session.add(v)
     session.flush()
@@ -98,7 +105,7 @@ def _write_version(session: Session, actor: Actor, incident: models.Incident, ve
 
 
 def _out(incident: models.Incident, v: models.IncidentVersion, students: list[models.Student]) -> IncidentOut:
-    return IncidentOut(id=incident.id, version=v.version, occurred_at=v.occurred_at, type=v.type,
+    return IncidentOut(id=incident.id, version=v.version, occurred_at=v.occurred_at, types=v.types,
                        description=v.description, students=[StudentRef(id=s.id, name=s.name) for s in students],
                        red_flag=v.red_flag, assessment_status="pending")
 
@@ -114,7 +121,7 @@ def create(session: Session, actor: Actor, body: IncidentIn) -> IncidentOut:
 
 
 def _same(v: models.IncidentVersion, student_ids: list[int], body: IncidentIn) -> bool:
-    return (v.occurred_at == body.occurred_at and v.type == body.type and v.description == body.description
+    return (v.occurred_at == body.occurred_at and v.types == body.types and v.description == body.description
             and student_ids == body.student_ids)
 
 

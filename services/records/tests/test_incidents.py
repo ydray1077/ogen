@@ -41,7 +41,7 @@ def test_blank_description_422(client):
 
 
 def test_unknown_type_422(client):
-    r = create(client, type_="fight")
+    r = create(client, types=["fight"])
     assert r.status_code == 422
 
 
@@ -65,7 +65,7 @@ def test_red_flag_alerts_right_staff(client):
 
 
 def test_type_self_harm_flags(client):
-    r = create(client, type_="self_harm_concern", description="נראה מסוגר מאוד")
+    r = create(client, types=["violence", "self_harm_concern"], description="נראה מסוגר מאוד")
     assert r.json()["red_flag"] is True
     assert count(models.Alert, models.Alert.kind == "red_flag") == 3
 
@@ -136,3 +136,32 @@ def test_edit_by_creator_without_edit_permission_ok(client):
 def test_edit_unknown_404(client):
     r = client.put("/incidents/999", json=incident_body(), headers=as_staff(COUNSELOR))
     assert r.status_code == 404
+
+
+def test_several_types_saved_in_order_without_duplicates(client):
+    r = create(client, types=["threat", "violence", "threat"])
+    assert r.status_code == 201
+    assert r.json()["types"] == ["violence", "threat"]
+    f = client.get("/students/1/file", headers=as_staff(COUNSELOR)).json()
+    assert f["incidents"][0]["types"] == ["violence", "threat"]
+
+
+def test_no_types_422(client):
+    r = create(client, types=[])
+    assert r.status_code == 422
+
+
+def test_edit_changing_only_types_creates_version(client):
+    body = incident_body(types=["violence"])
+    inc = client.post("/incidents", json=body, headers=as_staff(COUNSELOR)).json()
+    r = client.put(f"/incidents/{inc['id']}", json={**body, "types": ["violence", "threat"]},
+                   headers=as_staff(COUNSELOR))
+    assert r.json()["version"] == 2
+
+
+def test_edit_same_types_other_order_keeps_version(client):
+    body = incident_body(types=["violence", "threat"])
+    inc = client.post("/incidents", json=body, headers=as_staff(COUNSELOR)).json()
+    r = client.put(f"/incidents/{inc['id']}", json={**body, "types": ["threat", "violence"]},
+                   headers=as_staff(COUNSELOR))
+    assert r.json()["version"] == 1
