@@ -48,3 +48,20 @@ def test_tagger_uses_haiku_model():
     rt = FakeRuntime('{"tags": []}')
     HaikuTagger(rt).tags("x", "y")
     assert rt.calls[0]["modelId"] == "us.anthropic.claude-haiku-5-5"
+
+
+def test_tagger_sends_no_temperature():
+    rt = FakeRuntime('{"tags": []}')
+    HaikuTagger(rt).tags("x", "y")
+    assert "temperature" not in rt.calls[0]["inferenceConfig"]
+
+
+class ReasoningRuntime(FakeRuntime):
+    def converse(self, **kw):
+        self.calls.append(kw)
+        return {"output": {"message": {"content": [{"reasoningContent": {"reasoningText": {"text": "..."}}},
+                                                   {"text": '{"tags": ["threat"]}'}]}}}
+
+
+def test_tagger_reads_text_after_reasoning_block():
+    assert HaikuTagger(ReasoningRuntime()).tags("x", "y") == ["threat"]

@@ -131,3 +131,33 @@ def test_graph_unknown_student_404(respx_mock):
     with pytest.raises(ApiError) as e:
         run(FakeLLM())
     assert e.value.status == 404
+
+
+class ListContentLLM(FakeLLM):
+    """Like Sonnet on Bedrock: a reasoning block, then the text block."""
+
+    def invoke(self, messages, config=None):
+        self.prompts.append("\n".join(m.content for m in messages))
+        content = [{"type": "reasoning_content", "reasoning_content": {"text": "thinking"}},
+                   {"type": "text", "text": self.replies.pop(0)}]
+        return type("Msg", (), {"content": content})()
+
+
+class BrokenLLM(FakeLLM):
+    def invoke(self, messages, config=None):
+        raise RuntimeError("ThrottlingException")
+
+
+@respx.mock
+def test_graph_reads_text_after_reasoning_block(respx_mock):
+    save = mock_ok(respx_mock)
+    run(ListContentLLM(GOOD))
+    assert len(json.loads(save.calls.last.request.content)["lines"]) == 3
+
+
+@respx.mock
+def test_graph_bedrock_error_is_502(respx_mock):
+    mock_ok(respx_mock)
+    with pytest.raises(ApiError) as e:
+        run(BrokenLLM())
+    assert e.value.status == 502 and e.value.code == "AI_UNAVAILABLE"

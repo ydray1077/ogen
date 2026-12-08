@@ -30,9 +30,10 @@ class HaikuTagger:
             modelId=TAG_MODEL,
             system=[{"text": PROMPT}],
             messages=[{"role": "user", "content": [{"text": f"כותרת: {title}\n\n{text}"}]}],
-            inferenceConfig={"maxTokens": 100, "temperature": 0},
+            inferenceConfig={"maxTokens": 1000},  # these models reject `temperature`
         )
-        raw = resp["output"]["message"]["content"][0]["text"]
+        # The answer may start with a reasoning block; take the text blocks only.
+        raw = "".join(b.get("text", "") for b in resp["output"]["message"]["content"] if isinstance(b, dict))
         try:
             got = json.loads(raw[raw.index("{"):raw.rindex("}") + 1]).get("tags", [])
         except (ValueError, AttributeError):

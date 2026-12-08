@@ -26,6 +26,13 @@ class State(TypedDict, total=False):
     plan: dict
 
 
+def text_of(content) -> str:
+    """Model output as text: a plain string, or the text blocks of a block list (skipping reasoning blocks)."""
+    if isinstance(content, str):
+        return content
+    return "".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type", "text") == "text")
+
+
 def _parse(raw: str) -> list[dict]:
     start, end = raw.index("{"), raw.rindex("}") + 1
     data = json.loads(raw[start:end])
@@ -50,6 +57,14 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
     def search(s: State) -> State:
         return {"chunks": knowledge.search(s["text"][:QUERY_CHARS], s["types"], K)}
 
+    def _ask(messages, config) -> str:
+        try:
+            return text_of(llm.invoke(messages, config=config).content)
+        except ApiError:
+            raise
+        except Exception as e:  # Bedrock: throttling, timeout, validation
+            raise ApiError(502, "AI_UNAVAILABLE", "The model did not answer") from e
+
     def write(s: State) -> State:
         sources = "\n\n".join(f"[{c['chunk_id']}] ({c['circular_title']}, סעיף {c['section']})\n{c['text']}"
                               for c in s["chunks"]) or "(לא נמצאו סעיפים)"
@@ -60,12 +75,12 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         messages = [SystemMessage(skills_info.read("plan-prompt.md")), HumanMessage(human)]
         config = {"callbacks": callbacks or [], "run_name": "action-plan",
                   "metadata": {"student_alias": "תלמיד א'", "skill_version": skills_info.version()}}
-        raw = llm.invoke(messages, config=config).content
+        raw = _ask(messages, config)
         try:
             return {"lines": _parse(raw)}
         except (ValueError, KeyError, TypeError) as e:
             retry = messages + [HumanMessage(f"התשובה הקודמת לא הייתה JSON תקין ({e}). החזר JSON בלבד בפורמט שהוגדר.")]
-            raw = llm.invoke(retry, config=config).content
+            raw = _ask(retry, config)
             try:
                 return {"lines": _parse(raw)}
             except (ValueError, KeyError, TypeError) as e2:
