@@ -916,6 +916,29 @@
         "summary": "Me"
       }
     },
+    "/staff/names": {
+      "get": {
+        "description": "Names only, so the agent can remove them before text goes to a model.",
+        "operationId": "staff_names_staff_names_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Staff Names Staff Names Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Staff Names"
+      }
+    },
     "/students": {
       "get": {
         "operationId": "list_students_students_get",

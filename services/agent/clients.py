@@ -47,8 +47,11 @@ class RecordsClient:
     def file(self, student_id: int) -> dict:
         return self._req("GET", f"/students/{student_id}/file")
 
-    def student_names(self) -> list[str]:
-        return [s["name"] for s in self._req("GET", "/students")]
+    def students(self) -> list[dict]:
+        return self._req("GET", "/students")
+
+    def staff_names(self) -> list[str]:
+        return self._req("GET", "/staff/names")
 
     def save_plan(self, student_id: int, plan: dict) -> dict:
         return self._req("POST", f"/students/{student_id}/plans", json=plan)

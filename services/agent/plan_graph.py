@@ -51,7 +51,7 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         return {"file": f, "types": types}
 
     def anon(s: State) -> State:
-        text, _ = anonymize(s["file"], records.student_names())
+        text, _ = anonymize(s["file"], records.students(), records.staff_names())
         return {"text": text}
 
     def search(s: State) -> State:

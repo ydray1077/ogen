@@ -5,7 +5,7 @@ import respx
 from fastapi.testclient import TestClient
 
 import main
-from data import CHUNKS, STUDENTS, file_for
+from data import CHUNKS, STAFF, STUDENTS, file_for
 from test_plan_graph import GOOD, FakeLLM, K, R
 
 FE = {"X-Service-Token": "frontend-at-agent-token", "X-Staff-Id": "5"}
@@ -22,6 +22,7 @@ def test_api_builds_plan(respx_mock):
     respx_mock.get(f"{R}/me").mock(return_value=httpx.Response(200, json=ME))
     respx_mock.get(f"{R}/students/3/file").mock(return_value=httpx.Response(200, json=file_for(3)))
     respx_mock.get(f"{R}/students").mock(return_value=httpx.Response(200, json=STUDENTS))
+    respx_mock.get(f"{R}/staff/names").mock(return_value=httpx.Response(200, json=STAFF))
     respx_mock.post(f"{K}/search").mock(return_value=httpx.Response(200, json=CHUNKS))
     save = respx_mock.post(f"{R}/students/3/plans").mock(
         side_effect=lambda req: httpx.Response(201, json={**json.loads(req.content), "id": 1, "version": 4}))

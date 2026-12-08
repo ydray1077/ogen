@@ -1,4 +1,5 @@
 """Synthetic test data. Every person here is invented."""
+STAFF = ["מיכל שגיא", "רונית לוי"]
 STUDENTS = [
     {"id": 3, "name": "אורי ביטון", "class_name": "ח1", "level": None},
     {"id": 7, "name": "נועם פרץ", "class_name": "ח1", "level": None},

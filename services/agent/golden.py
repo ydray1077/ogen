@@ -51,8 +51,11 @@ class FakeRecords:
     def file(self, student_id):
         return self._file
 
-    def student_names(self):
-        return ["תלמיד בדיקה"]
+    def students(self):
+        return [self._file["student"]]
+
+    def staff_names(self):
+        return []
 
     def save_plan(self, student_id, plan):
         return {**plan, "version": 0}

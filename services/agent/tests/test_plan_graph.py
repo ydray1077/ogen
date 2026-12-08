@@ -6,7 +6,7 @@ import respx
 
 import plan_graph
 from clients import KnowledgeClient, RecordsClient
-from data import CHUNKS, STUDENTS, file_for
+from data import CHUNKS, STAFF, STUDENTS, file_for
 from errors import ApiError
 
 R, K = "http://records.test", "http://knowledge.test"
@@ -38,6 +38,7 @@ def run(llm, student_id=3, file=None):
 def mock_ok(router, file=None, chunks=CHUNKS):
     router.get(f"{R}/students/3/file").mock(return_value=httpx.Response(200, json=file or file_for(3)))
     router.get(f"{R}/students").mock(return_value=httpx.Response(200, json=STUDENTS))
+    router.get(f"{R}/staff/names").mock(return_value=httpx.Response(200, json=STAFF))
     router.post(f"{K}/search").mock(return_value=httpx.Response(200, json=chunks))
     return router.post(f"{R}/students/3/plans").mock(
         side_effect=lambda req: httpx.Response(201, json={**json.loads(req.content), "id": 1, "version": 1}))
@@ -71,8 +72,12 @@ def test_model_never_sees_names(respx_mock):
     run(llm)
     prompt = "\n".join(llm.prompts)
     for s in STUDENTS:
-        assert s["name"].split()[0] not in prompt
+        for part in s["name"].split():
+            assert part not in prompt
         assert s["class_name"] not in prompt
+    for n in STAFF:
+        for part in n.split():
+            assert part not in prompt
 
 
 @respx.mock
@@ -117,6 +122,7 @@ def test_graph_no_matching_chunks_reports_not_found(respx_mock):
 def test_graph_knowledge_down_503(respx_mock):
     respx_mock.get(f"{R}/students/3/file").mock(return_value=httpx.Response(200, json=file_for(3)))
     respx_mock.get(f"{R}/students").mock(return_value=httpx.Response(200, json=STUDENTS))
+    respx_mock.get(f"{R}/staff/names").mock(return_value=httpx.Response(200, json=STAFF))
     route = respx_mock.post(f"{K}/search").mock(side_effect=httpx.ConnectError("down"))
     with pytest.raises(ApiError) as e:
         run(FakeLLM(GOOD))
