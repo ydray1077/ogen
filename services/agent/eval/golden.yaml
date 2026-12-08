@@ -34,6 +34,7 @@ cases:
       - {circular_number: "425", section_prefix: "5.2"}
       - {circular_number: "425", section_prefix: "8"}
       - {circular_number: "425", section_prefix: "7"}
+      - {circular_number: "תשס/2(א) 2.1-2", section_prefix: ""}
   - id: g05-repeated-peer-violence
     incidents:
       - types: [violence]
@@ -76,3 +77,4 @@ cases:
     expect:
       - {circular_number: "492", section_prefix: "3.3"}
       - {circular_number: "425", section_prefix: "5.3"}
+      - {circular_number: "תשס/2(א) 2.1-2", section_prefix: "4"}

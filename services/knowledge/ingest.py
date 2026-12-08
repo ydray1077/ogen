@@ -28,7 +28,7 @@ def run(session: Session, root: Path, embedder: Embedder, tagger: Tagger, log=la
         session.commit()
         n_circ += 1
         n_chunks += len(chunks)
-        log(f"{circ.number}: {len(chunks)} chunks")
+        log(f"{circ.number}: {len(chunks)} chunks" + ("  WARNING: no text found" if not chunks else ""))
     return {"circulars": n_circ, "chunks": n_chunks}
 
 

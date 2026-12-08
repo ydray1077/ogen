@@ -24,6 +24,8 @@ def test_api_builds_plan(respx_mock):
     respx_mock.get(f"{R}/students").mock(return_value=httpx.Response(200, json=STUDENTS))
     respx_mock.get(f"{R}/staff/names").mock(return_value=httpx.Response(200, json=STAFF))
     respx_mock.post(f"{K}/search").mock(return_value=httpx.Response(200, json=CHUNKS))
+    respx_mock.get(f"{K}/coverage").mock(return_value=httpx.Response(200, json={"violence": 3, "verbal_abuse": 2,
+                                                                               "self_harm_concern": 4}))
     save = respx_mock.post(f"{R}/students/3/plans").mock(
         side_effect=lambda req: httpx.Response(201, json={**json.loads(req.content), "id": 1, "version": 4}))
     r = client(FakeLLM(GOOD)).post("/plans", json={"student_id": 3}, headers=FE)

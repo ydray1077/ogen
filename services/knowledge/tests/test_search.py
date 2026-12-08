@@ -49,3 +49,10 @@ def test_missing_service_token_401(client):
     r = client.post("/search", json={"query": "x", "types": ["violence"]})
     assert r.status_code == 401
     assert r.json()["error"]["code"] == "UNAUTHENTICATED"
+
+
+def test_coverage_counts_chunks_per_type(client):
+    r = client.get("/coverage?types=violence,self_harm_concern,threat", headers=AGENT)
+    assert r.status_code == 200
+    cov = r.json()
+    assert cov["violence"] > 0 and cov["self_harm_concern"] > 0 and cov["threat"] == 0

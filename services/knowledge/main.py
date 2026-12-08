@@ -62,6 +62,19 @@ def _out(row: models.ChunkRow, title: str) -> dict:
                 section_title=row.section_title, text=row.text, tags=row.tags)
 
 
+GENERAL_CAP = 2
+
+
+def blend(typed: list, general: list, k: int, general_cap: int = GENERAL_CAP) -> list:
+    """Up to k (item, score) pairs: chunks tagged for the incident types first, at most `general_cap`
+    general chunks unless there are too few typed ones, all sorted by score."""
+    n_general = min(len(general), max(general_cap, k - len(typed)))
+    picked = typed[:k - n_general] + general[:n_general]
+    if len(picked) < k:
+        picked += typed[k - n_general:][:k - len(picked)]
+    return sorted(picked, key=lambda x: -x[1])
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -76,12 +89,22 @@ def search(body: SearchIn, _: str = Depends(service), session: Session = Depends
         raise ApiError(503, "EMBEDDINGS_UNAVAILABLE", "Embedding service did not answer") from e
     C, K = models.ChunkRow, models.CircularRow
     dist = C.embedding.cosine_distance(q).label("dist")
-    rows = session.execute(
-        select(C, K.title, dist).join(K, K.number == C.circular_number)
-        .where(C.tags.overlap(list({*body.types, "general"})))
-        .order_by(dist).limit(body.k)
-    ).all()
-    return [Hit(**_out(c, title), score=round(1 - d, 4)) for c, title, d in rows]
+    base = select(C, K.title, dist).join(K, K.number == C.circular_number).order_by(dist).limit(body.k)
+    typed = session.execute(base.where(C.tags.overlap(list(body.types)))).all()
+    general = session.execute(base.where(C.tags.overlap(["general"]), ~C.tags.overlap(list(body.types)))).all()
+    hits = [(Hit(**_out(c, title), score=round(1 - d, 4)), 1 - d) for c, title, d in typed + general]
+    n_typed = len(typed)
+    return [h for h, _ in blend(hits[:n_typed], hits[n_typed:], body.k)]
+
+
+@app.get("/coverage", response_model=dict[str, int])
+def coverage(types: str = Query(pattern=r"^[a-z_]+(,[a-z_]+)*$"), _: str = Depends(service),
+             session: Session = Depends(db.get_session)):
+    """How many chunks are tagged with each type — 0 means the circulars say nothing about it."""
+    from sqlalchemy import func
+
+    C = models.ChunkRow
+    return {t: session.scalar(select(func.count()).select_from(C).where(C.tags.any(t))) for t in types.split(",")}
 
 
 @app.get("/chunks", response_model=list[ChunkOut])

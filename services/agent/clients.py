@@ -65,7 +65,11 @@ class KnowledgeClient:
     def search(self, query: str, types: list[str], k: int = 8) -> list[dict]:
         r = _call("POST", f"{self.base}/search", self.headers, "KNOWLEDGE_UNAVAILABLE",
                   json={"query": query, "types": types, "k": k})
-        if r.status_code == 503:  # embeddings down behind knowledge
-            raise ApiError(503, "KNOWLEDGE_UNAVAILABLE", "knowledge could not search")
+        _raise_for(r)
+        return r.json()
+
+    def coverage(self, types: list[str]) -> dict[str, int]:
+        r = _call("GET", f"{self.base}/coverage", self.headers, "KNOWLEDGE_UNAVAILABLE",
+                  params={"types": ",".join(types)})
         _raise_for(r)
         return r.json()

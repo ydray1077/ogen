@@ -92,9 +92,9 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         return {"kept": kept, "removed": removed}
 
     def save(s: State) -> State:
-        covered = {t for c in s["chunks"] for t in c["tags"]}
+        counts = knowledge.coverage(s["types"])  # the whole corpus, not just the top 8
         plan = {"lines": s["kept"], "removed_lines": s["removed"],
-                "not_found_types": [t for t in s["types"] if t not in covered],
+                "not_found_types": [t for t in s["types"] if not counts.get(t)],
                 "skill_version": skills_info.version(), "model": model_name or "unknown"}
         return {"plan": records.save_plan(s["student_id"], plan)}
 

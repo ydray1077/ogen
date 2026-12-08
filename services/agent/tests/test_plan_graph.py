@@ -35,7 +35,9 @@ def run(llm, student_id=3, file=None):
     return plan_graph.run(plan_graph.build(llm, records, knowledge), student_id)
 
 
-def mock_ok(router, file=None, chunks=CHUNKS):
+def mock_ok(router, file=None, chunks=CHUNKS, coverage=None):
+    router.get(f"{K}/coverage").mock(side_effect=lambda req: httpx.Response(200, json=coverage or {
+        t: 5 for t in req.url.params["types"].split(",")}))
     router.get(f"{R}/students/3/file").mock(return_value=httpx.Response(200, json=file or file_for(3)))
     router.get(f"{R}/students").mock(return_value=httpx.Response(200, json=STUDENTS))
     router.get(f"{R}/staff/names").mock(return_value=httpx.Response(200, json=STAFF))
@@ -112,7 +114,7 @@ def test_graph_invalid_json_then_good(respx_mock):
 def test_graph_no_matching_chunks_reports_not_found(respx_mock):
     f = file_for(3, incidents=[{"id": 1, "version": 1, "occurred_at": "2026-12-01T09:00:00+00:00", "types": ["other"],
                                 "description": "אירוע אחר", "red_flag": False, "my_role": None}])
-    save = mock_ok(respx_mock, file=f, chunks=[])
+    save = mock_ok(respx_mock, file=f, chunks=[], coverage={"other": 0})
     run(FakeLLM(json.dumps({"lines": []})), file=f)
     body = json.loads(save.calls.last.request.content)
     assert body["lines"] == [] and body["not_found_types"] == ["other"]
@@ -167,3 +169,11 @@ def test_graph_bedrock_error_is_502(respx_mock):
     with pytest.raises(ApiError) as e:
         run(BrokenLLM())
     assert e.value.status == 502 and e.value.code == "AI_UNAVAILABLE"
+
+
+@respx.mock
+def test_type_with_chunks_in_corpus_is_not_reported_missing(respx_mock):
+    # verbal_abuse has no chunk in the top 8 here, but the corpus has some: never claim "no circular".
+    save = mock_ok(respx_mock)
+    run(FakeLLM(GOOD))
+    assert json.loads(save.calls.last.request.content)["not_found_types"] == []

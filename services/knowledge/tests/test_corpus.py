@@ -17,7 +17,7 @@ def test_parse_toc_title_cases():
 def test_read_skips_header_ocr_short_and_duplicates():
     data = corpus.read(FIX)
     numbers = [c.number for c, _ in data]
-    assert numbers == ["111", "222"]
+    assert numbers == ["111", "222", "333"]
     all_text = " ".join(ch.text for _, chunks in data for ch in chunks)
     assert "OCR" not in all_text and "חולץ מתמונה" not in all_text
     assert "כפול" not in all_text
@@ -66,3 +66,11 @@ def test_parse_toc_title_two_digit_section_split_by_rtl():
     assert corpus.parse_toc_title("1 .0בעלי התפקידים") == ("10", "בעלי התפקידים")
     assert corpus.parse_toc_title("1 .0.1מטה המשרד") == ("10.1", "מטה המשרד")
     assert corpus.parse_toc_title("1 .1נספחים") == ("11", "נספחים")
+
+
+def test_single_section_circular_split_by_chapter_headings():
+    data = {c.number: chunks for c, chunks in corpus.read(FIX)}
+    chunks = data["333"]
+    assert [(ch.section, ch.section_title) for ch in chunks] == [("1", "מבוא"), ("2", "חובת הדיווח"), ("3", "נספחים")]
+    assert "מדינת ישראל" not in " ".join(ch.text for ch in chunks)   # front matter dropped
+    assert "14 - שורה" in chunks[0].text and "323. סעיף" in chunks[2].text

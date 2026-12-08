@@ -97,6 +97,24 @@ def split(text: str, limit: int = 900) -> list[str]:
     return [p for p in pieces if p]
 
 
+_CHAPTER = re.compile(r"^([1-9])\.[ \t]+(\S.*)$", re.M)
+
+
+def chapters(text: str) -> list[tuple[str, str, str]]:
+    """For circulars exported as one block: (number, title, body) per chapter "N. title", numbers 1, 2, 3...
+    in order. Lines that start with other numbers are body text. Text before chapter 1 is front matter."""
+    found, want = [], 1
+    for m in _CHAPTER.finditer(text):
+        if int(m.group(1)) == want:
+            found.append(m)
+            want += 1
+    out = []
+    for i, m in enumerate(found):
+        end = found[i + 1].start() if i + 1 < len(found) else len(text)
+        out.append((m.group(1), m.group(2).strip(), text[m.end():end]))
+    return out
+
+
 def read(root: Path, limit: int = 900) -> list[tuple[Circular, list[Chunk]]]:
     out: list[tuple[Circular, list[Chunk]]] = []
     seen: set[str] = set()
@@ -122,5 +140,11 @@ def read(root: Path, limit: int = 900) -> list[tuple[Circular, list[Chunk]]]:
             section, section_title = parse_toc_title(s.get("toc_title"))
             for piece in split(text, limit):
                 chunks.append(Chunk(number, section, section_title, len(chunks), piece))
+        if not chunks:  # exported as a single block (order 0 only): cut it at its chapter headings
+            body = [root / s["file"] for s in m["sections"] if s["order"] == 0 and (root / s["file"]).is_file()]
+            for path in body:
+                for section, section_title, text in chapters(path.read_text(encoding="utf-8")):
+                    for piece in split(text, limit):
+                        chunks.append(Chunk(number, section, section_title, len(chunks), piece))
         out.append((circ, chunks))
     return out

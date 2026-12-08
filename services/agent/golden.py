@@ -68,6 +68,9 @@ class ReplayKnowledge:
     def search(self, query, types, k=8):
         return self.last
 
+    def coverage(self, types):
+        return {t: 1 for t in types}
+
 
 class RecordingKnowledge:
     """Wraps the real knowledge client and keeps what it returned."""
@@ -78,6 +81,9 @@ class RecordingKnowledge:
     def search(self, query, types, k=8):
         self.last = self.inner.search(query, types, k)
         return self.last
+
+    def coverage(self, types):
+        return self.inner.coverage(types)
 
 
 def run_case(c: dict, llm, knowledge, callbacks=None, model_name="") -> dict:

@@ -13,7 +13,7 @@ def count(model):
 
 
 def test_ingest_counts_and_tags(loaded):
-    assert loaded["circulars"] == 2
+    assert loaded["circulars"] == 3
     assert loaded["chunks"] == count(models.ChunkRow) > 3
     with db.SessionLocal() as s:
         tags = {t for row in s.scalars(select(models.ChunkRow.tags)) for t in row}
@@ -29,4 +29,4 @@ def test_ingest_twice_no_duplicates(loaded):
     with db.SessionLocal() as s:
         ingest.run(s, FIX, FakeEmbedder(), FakeTagger())
     assert count(models.ChunkRow) == before
-    assert count(models.CircularRow) == 2
+    assert count(models.CircularRow) == 3
