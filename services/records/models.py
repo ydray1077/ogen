@@ -185,3 +185,20 @@ class AlertRule(Base):
     kind: Mapped[str] = mapped_column(String(20))
     params: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = now_column()
+
+
+class EmotionState(Base):
+    __tablename__ = "emotion_states"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"))
+    state: Mapped[str] = mapped_column(String(20))
+    intensity: Mapped[int]
+    source: Mapped[str] = mapped_column(String(10), default="staff")
+    set_by: Mapped[int] = mapped_column(ForeignKey("staff.id"))
+    set_at: Mapped[datetime] = now_column()
+
+
+class AppMeta(Base):
+    __tablename__ = "app_meta"
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[dict | list] = mapped_column(JSON)

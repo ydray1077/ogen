@@ -178,6 +178,33 @@
         "title": "Emotion",
         "type": "object"
       },
+      "EmotionIn": {
+        "properties": {
+          "intensity": {
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Intensity",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "anger",
+              "fear",
+              "sadness",
+              "shame",
+              "unclear"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "intensity"
+        ],
+        "title": "EmotionIn",
+        "type": "object"
+      },
       "Entry": {
         "properties": {
           "date": {
@@ -285,6 +312,18 @@
             "title": "Assessments",
             "type": "array"
           },
+          "emotion": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emotion"
+          },
           "incidents": {
             "items": {
               "$ref": "#/components/schemas/FileIncident"
@@ -294,6 +333,17 @@
           },
           "student": {
             "$ref": "#/components/schemas/StudentOut"
+          },
+          "suggested_emotion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Emotion"
           }
         },
         "required": [
@@ -511,6 +561,22 @@
           "permissions"
         ],
         "title": "MeOut",
+        "type": "object"
+      },
+      "PermsIn": {
+        "properties": {
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "permissions"
+        ],
+        "title": "PermsIn",
         "type": "object"
       },
       "PlanIn": {
@@ -791,6 +857,34 @@
           "final_escalate"
         ],
         "title": "ReviewIn",
+        "type": "object"
+      },
+      "RoleIn": {
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "RoleIn",
+        "type": "object"
+      },
+      "StaffRoleIn": {
+        "properties": {
+          "role_id": {
+            "title": "Role Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "role_id"
+        ],
+        "title": "StaffRoleIn",
         "type": "object"
       },
       "StudentOut": {
@@ -1500,6 +1594,151 @@
         "summary": "Queue"
       }
     },
+    "/roles": {
+      "get": {
+        "operationId": "list_roles_roles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Roles"
+      },
+      "post": {
+        "operationId": "create_role_roles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Role"
+      }
+    },
+    "/roles/{role_id}": {
+      "delete": {
+        "operationId": "delete_role_roles__role_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "title": "Role Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Role"
+      }
+    },
+    "/roles/{role_id}/permissions": {
+      "put": {
+        "operationId": "set_permissions_roles__role_id__permissions_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "title": "Role Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PermsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Permissions"
+      }
+    },
+    "/staff": {
+      "get": {
+        "operationId": "list_staff_staff_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Staff"
+      }
+    },
     "/staff/names": {
       "get": {
         "description": "Names only, so the agent can remove them before text goes to a model.",
@@ -1521,6 +1760,53 @@
           }
         },
         "summary": "Staff Names"
+      }
+    },
+    "/staff/{staff_id}/role": {
+      "put": {
+        "operationId": "set_staff_role_staff__staff_id__role_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_id",
+            "required": true,
+            "schema": {
+              "title": "Staff Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffRoleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Staff Role"
       }
     },
     "/students": {
@@ -1587,6 +1873,53 @@
           }
         },
         "summary": "List Students"
+      }
+    },
+    "/students/{student_id}/emotion": {
+      "post": {
+        "operationId": "set_emotion_students__student_id__emotion_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "title": "Student Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmotionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Emotion"
       }
     },
     "/students/{student_id}/file": {

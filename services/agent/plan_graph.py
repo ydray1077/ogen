@@ -35,6 +35,17 @@ def text_of(content) -> str:
     return "".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type", "text") == "text")
 
 
+EMOTION_LABELS = {"anger": "כעס", "fear": "פחד / חרדה", "sadness": "עצב / הסתגרות", "shame": "בושה",
+                  "unclear": "לא ברור"}
+
+
+def _dial(e: dict | None) -> str:
+    """The staff-confirmed emotional state, label and intensity only (never who set it)."""
+    if not e or e.get("state") not in EMOTION_LABELS or e["state"] == "unclear":
+        return "לא ברור"
+    return f"{EMOTION_LABELS[e['state']]} (עוצמה {e.get('intensity', 1)})"
+
+
 def restore_names(text: str, aliases: dict[str, str]) -> str:
     """Aliases back to names for staff. Matched by the alias letter, whatever gender form the model used
     ("תלמיד א'" for "תלמידה א'"). A letter the file never gave becomes "תלמיד אחר", so staff are never
@@ -87,7 +98,7 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
                               for c in s["chunks"]) or "(לא נמצאו סעיפים)"
         approaches = skills_info.read("emotion-approaches.md")
         human = (f"סוגי האירועים בתיק: {', '.join(TYPE_LABELS.get(t, t) for t in s['types'])}\n"
-                 f"מצב רגשי שאושר: לא ברור\n\nהתיק:\n<file>\n{_fence(s['text'])}\n</file>\n\nסעיפים מחוזרי המנכ\"ל:\n{sources}\n\n"
+                 f"מצב רגשי שאושר: {_dial(s['file'].get('emotion'))}\n\nהתיק:\n<file>\n{_fence(s['text'])}\n</file>\n\nסעיפים מחוזרי המנכ\"ל:\n{sources}\n\n"
                  f"גישות לפי מצב רגשי:\n{approaches}")
         messages = [SystemMessage(skills_info.read("plan-prompt.md")), HumanMessage(human)]
         config = {"callbacks": callbacks or [], "run_name": "action-plan",

@@ -31,18 +31,28 @@ DEMO_PASSWORD = "demo1234"
 
 
 def run(session: Session) -> None:
+    # Permissions the product already had at the last seed. Only permissions new since then are added to
+    # existing demo roles, so a deploy never undoes what the admin changed in the roles editor.
+    meta = session.get(models.AppMeta, "known_permissions")
+    known = set(meta.value) if meta else set(permissions.ALL)
+    new_perms = permissions.ALL - known
     roles: dict[str, models.Role] = {}
     for name, perms in ROLES.items():
         role = session.scalar(select(models.Role).where(models.Role.name == name))
-        if not role:
+        created = role is None
+        if created:
             role = models.Role(name=name)
             session.add(role)
             session.flush()
         have = set(session.scalars(select(models.RolePermission.permission)
                                    .where(models.RolePermission.role_id == role.id)))
-        # Additive: a permission added to the product reaches the demo roles on the next deploy.
-        session.add_all(models.RolePermission(role_id=role.id, permission=p) for p in sorted(perms - have))
+        add = perms - have if created else (perms & new_perms) - have
+        session.add_all(models.RolePermission(role_id=role.id, permission=p) for p in sorted(add))
         roles[name] = role
+    if meta:
+        meta.value = sorted(permissions.ALL)
+    else:
+        session.add(models.AppMeta(key="known_permissions", value=sorted(permissions.ALL)))
     pw = bcrypt.hashpw(DEMO_PASSWORD.encode(), bcrypt.gensalt(rounds=4)).decode()
     for email, name, role in STAFF:
         if not session.scalar(select(models.Staff).where(models.Staff.email == email)):

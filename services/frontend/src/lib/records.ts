@@ -48,7 +48,10 @@ export type AssessmentSummary = {
   id: number; incident_id: number; status: string; level: number | null; escalate: boolean | null; why: Why[] | null;
   suggested_emotion: string | null; created_at: string; final_level: number | null; review_reason: string | null;
 };
-export type StudentFile = { student: Student & { level_since?: string | null }; incidents: FileIncident[]; assessments: AssessmentSummary[] };
+export type StudentFile = {
+  student: Student & { level_since?: string | null }; incidents: FileIncident[]; assessments: AssessmentSummary[];
+  emotion: { state: string; intensity: number; set_by_name: string; set_at: string } | null; suggested_emotion: string | null;
+};
 export type Dimension = { score: number; quotes?: string[]; unsupported?: boolean; source?: string };
 export type QueueItem = {
   id: number; status: "pending_review" | "failed"; student_id: number; student_name: string; class_name: string;

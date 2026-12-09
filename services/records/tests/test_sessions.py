@@ -93,6 +93,8 @@ def test_seed_adds_new_permission_to_existing_role(client):
         rid = s.scalar(select(models.Role.id).where(models.Role.name == "יועצת"))
         s.execute(delete(models.RolePermission).where(models.RolePermission.role_id == rid,
                                                       models.RolePermission.permission == "session.create"))
+        meta = s.get(models.AppMeta, "known_permissions")   # as if session.create were new to the product
+        meta.value = [p for p in meta.value if p != "session.create"]
         s.commit()
         seed.run(s)
     assert client.post("/incidents", json=session_body(), headers=as_staff(COUNSELOR)).status_code == 201
