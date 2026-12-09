@@ -1,12 +1,13 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 import assessments
 import models
+import notify
 import rules
 from auth import Actor, require
 from db import get_session
@@ -34,7 +35,7 @@ def queue(_: Actor = Depends(require("assessment.review")), session: Session = D
 
 
 @router.post("/assessments/{assessment_id}/review")
-def review(assessment_id: int, body: ReviewIn, actor: Actor = Depends(require("assessment.review")),
+def review(assessment_id: int, body: ReviewIn, request: Request, actor: Actor = Depends(require("assessment.review")),
            session: Session = Depends(get_session)):
     A = models.Assessment
     a = session.get(A, assessment_id, with_for_update=True)
@@ -63,6 +64,7 @@ def review(assessment_id: int, body: ReviewIn, actor: Actor = Depends(require("a
         assessments.escalation_alerts(session, a, f"הוסלם ע״י {actor.name}: {reason}")
     rules.on_level(session, a.student_id, old_level, body.final_level)
     session.commit()
+    notify.after_commit(session, notify.from_request(request))
     return {"id": a.id, "status": a.status, "level": body.final_level, "escalate": body.final_escalate}
 
 

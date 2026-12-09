@@ -98,6 +98,86 @@
         "title": "CloseIn",
         "type": "object"
       },
+      "CountParams": {
+        "properties": {
+          "days": {
+            "default": 30,
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "n": {
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "N",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "violence",
+              "harassment",
+              "threat",
+              "verbal_abuse",
+              "self_harm_concern",
+              "other"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "n"
+        ],
+        "title": "CountParams",
+        "type": "object"
+      },
+      "CountRule": {
+        "properties": {
+          "kind": {
+            "const": "count",
+            "title": "Kind",
+            "type": "string"
+          },
+          "params": {
+            "$ref": "#/components/schemas/CountParams"
+          }
+        },
+        "required": [
+          "kind",
+          "params"
+        ],
+        "title": "CountRule",
+        "type": "object"
+      },
+      "Emotion": {
+        "properties": {
+          "intensity": {
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Intensity",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "anger",
+              "fear",
+              "sadness",
+              "shame",
+              "unclear"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "intensity"
+        ],
+        "title": "Emotion",
+        "type": "object"
+      },
       "FileIncident": {
         "properties": {
           "description": {
@@ -321,6 +401,39 @@
         "title": "IncidentOut",
         "type": "object"
       },
+      "LevelParams": {
+        "properties": {
+          "min_level": {
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Min Level",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min_level"
+        ],
+        "title": "LevelParams",
+        "type": "object"
+      },
+      "LevelRule": {
+        "properties": {
+          "kind": {
+            "const": "level",
+            "title": "Kind",
+            "type": "string"
+          },
+          "params": {
+            "$ref": "#/components/schemas/LevelParams"
+          }
+        },
+        "required": [
+          "kind",
+          "params"
+        ],
+        "title": "LevelRule",
+        "type": "object"
+      },
       "LoginIn": {
         "properties": {
           "email": {
@@ -531,6 +644,115 @@
         "title": "PlanOut",
         "type": "object"
       },
+      "ResultIn": {
+        "properties": {
+          "dimensions": {
+            "additionalProperties": true,
+            "title": "Dimensions",
+            "type": "object"
+          },
+          "escalate": {
+            "title": "Escalate",
+            "type": "boolean"
+          },
+          "inferred_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "initiator",
+                  "target",
+                  "witness",
+                  "involved"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inferred Role"
+          },
+          "level": {
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Level",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "patterns": {
+            "additionalProperties": true,
+            "title": "Patterns",
+            "type": "object"
+          },
+          "skill_version": {
+            "title": "Skill Version",
+            "type": "string"
+          },
+          "suggested_emotion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Emotion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "why": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Why",
+            "type": "array"
+          }
+        },
+        "required": [
+          "patterns",
+          "dimensions",
+          "why",
+          "level",
+          "escalate",
+          "skill_version",
+          "model"
+        ],
+        "title": "ResultIn",
+        "type": "object"
+      },
+      "ReviewIn": {
+        "properties": {
+          "final_escalate": {
+            "title": "Final Escalate",
+            "type": "boolean"
+          },
+          "final_level": {
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Final Level",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "final_level",
+          "final_escalate"
+        ],
+        "title": "ReviewIn",
+        "type": "object"
+      },
       "StudentOut": {
         "properties": {
           "class_name": {
@@ -584,6 +806,45 @@
         "title": "StudentRef",
         "type": "object"
       },
+      "TypeParams": {
+        "properties": {
+          "type": {
+            "enum": [
+              "violence",
+              "harassment",
+              "threat",
+              "verbal_abuse",
+              "self_harm_concern",
+              "other"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "TypeParams",
+        "type": "object"
+      },
+      "TypeRule": {
+        "properties": {
+          "kind": {
+            "const": "type",
+            "title": "Kind",
+            "type": "string"
+          },
+          "params": {
+            "$ref": "#/components/schemas/TypeParams"
+          }
+        },
+        "required": [
+          "kind",
+          "params"
+        ],
+        "title": "TypeRule",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -632,6 +893,107 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/alert-rules": {
+      "get": {
+        "operationId": "my_rules_alert_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Rules"
+      },
+      "post": {
+        "operationId": "add_rule_alert_rules_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "count": "#/components/schemas/CountRule",
+                    "level": "#/components/schemas/LevelRule",
+                    "type": "#/components/schemas/TypeRule"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/TypeRule"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CountRule"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LevelRule"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Rule"
+      }
+    },
+    "/alert-rules/{rule_id}": {
+      "delete": {
+        "operationId": "delete_rule_alert_rules__rule_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "title": "Rule Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Rule"
+      }
+    },
     "/alerts": {
       "get": {
         "operationId": "my_alerts_alerts_get",
@@ -773,6 +1135,137 @@
           }
         },
         "summary": "Mark Read"
+      }
+    },
+    "/assessments/{assessment_id}/result": {
+      "put": {
+        "operationId": "put_result_assessments__assessment_id__result_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "title": "Assessment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Result"
+      }
+    },
+    "/assessments/{assessment_id}/retry": {
+      "post": {
+        "operationId": "retry_assessments__assessment_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "title": "Assessment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry"
+      }
+    },
+    "/assessments/{assessment_id}/review": {
+      "post": {
+        "operationId": "review_assessments__assessment_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "title": "Assessment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review"
       }
     },
     "/auth/login": {
@@ -932,6 +1425,22 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/review/queue": {
+      "get": {
+        "operationId": "queue_review_queue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Queue"
       }
     },
     "/staff/names": {

@@ -6,9 +6,10 @@ from fastapi import FastAPI
 
 import db
 import jobs
+from config import settings
 
 import errors
-from routes import alerts, assessments, auth, incidents, plans, review, students
+from routes import alert_rules, alerts, assessments, auth, incidents, plans, review, students
 
 def _fail_stuck():
     with db.SessionLocal() as s:
@@ -18,6 +19,19 @@ def _fail_stuck():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     tasks = [asyncio.create_task(jobs.every(60, _fail_stuck))]
+    s = settings()
+    if s.queue_url:
+        import boto3
+
+        import relay
+
+        sqs = boto3.client("sqs", region_name=s.aws_region)
+
+        def _relay():
+            with db.SessionLocal() as session:
+                relay.run_once(session, sqs, s.queue_url)
+
+        tasks.append(asyncio.create_task(jobs.every(5, _relay)))
     yield
     for t in tasks:
         t.cancel()
@@ -25,7 +39,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="records", version="0.1.0", lifespan=lifespan)
 errors.install(app)
-for r in (auth, incidents, students, alerts, plans, assessments, review):
+for r in (auth, incidents, students, alerts, plans, assessments, review, alert_rules):
     app.include_router(r.router)
 
 

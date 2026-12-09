@@ -6,8 +6,10 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+import alerting
 import models
 import red_flags
+import rules
 from auth import Actor
 from errors import ApiError
 
@@ -115,8 +117,10 @@ def _write_version(session: Session, actor: Actor, incident: models.Incident, ve
     if terms:
         reason = "Red flag: " + ", ".join(terms)
         for staff_id in _red_flag_recipients(session):
-            session.add(models.Alert(staff_id=staff_id, incident_id=incident.id, incident_version=version,
-                                     kind="red_flag", reason=reason))
+            alerting.add(session, staff_id=staff_id, incident_id=incident.id, incident_version=version,
+                         kind="red_flag", reason=reason)
+    if incident.kind == "incident":
+        rules.on_incident(session, v, [s.id for s in students])
     session.add(models.Outbox(event_type="IncidentLogged", payload={
         "incident_id": incident.id, "kind": incident.kind, "version": version,
         "student_ids": [s.id for s in students],

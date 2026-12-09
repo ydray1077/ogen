@@ -173,3 +173,12 @@ class Review(Base):
     final_escalate: Mapped[bool]
     reason: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = now_column()
+
+
+class AlertRule(Base):
+    __tablename__ = "alert_rules"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    staff_id: Mapped[int] = mapped_column(ForeignKey("staff.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(20))
+    params: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = now_column()

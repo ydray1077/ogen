@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+import alerting
 import models
 from errors import ApiError
 
@@ -36,9 +37,9 @@ def receivers(session: Session, permission: str) -> list[int]:
 def escalation_alerts(session: Session, a: models.Assessment, why_text: str) -> int:
     staff = receivers(session, "alerts.receive")
     for sid in staff:
-        session.add(models.Alert(staff_id=sid, student_id=a.student_id, incident_id=a.incident_id,
-                                 incident_version=a.incident_version, assessment_id=a.id, kind="escalation",
-                                 reason=f"AI · ממתין לבדיקה: {why_text}"))
+        alerting.add(session, staff_id=sid, student_id=a.student_id, incident_id=a.incident_id,
+                     incident_version=a.incident_version, assessment_id=a.id, kind="escalation",
+                     reason=f"AI · ממתין לבדיקה: {why_text}")
     return len(staff)
 
 
