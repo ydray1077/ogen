@@ -74,6 +74,7 @@ class StudentRef(BaseModel):
 class IncidentOut(BaseModel):
     id: int
     kind: str
+    from_session: bool = False
     version: int
     occurred_at: datetime
     types: list[str]
@@ -130,9 +131,21 @@ def _write_version(session: Session, actor: Actor, incident: models.Incident, ve
 
 
 def _out(incident: models.Incident, v: models.IncidentVersion, students: list[models.Student]) -> IncidentOut:
-    return IncidentOut(id=incident.id, kind=incident.kind, version=v.version, occurred_at=v.occurred_at, types=v.types,
+    return IncidentOut(id=incident.id, kind=incident.kind, from_session=incident.from_session, version=v.version, occurred_at=v.occurred_at, types=v.types,
                        description=v.description, students=[StudentRef(id=s.id, name=s.name) for s in students],
                        red_flag=v.red_flag, assessment_status="pending")
+
+
+def _refile(body: IncidentIn, was_from_session: bool = False) -> tuple[IncidentIn, bool]:
+    """A routine session in which a red-flag term comes up is an incident: it needs the incident handling
+    (circulars, rules, plans). Its types come from the terms found."""
+    if body.kind != "session":
+        return body, False
+    terms = red_flags.check(body.description, [])
+    if not terms and not was_from_session:
+        return body, False
+    types = red_flags.types_for(terms) if terms else None
+    return body.model_copy(update={"kind": "incident", "types": types or body.types or ["other"]}), True
 
 
 def create(session: Session, actor: Actor, body: IncidentIn) -> IncidentOut:
@@ -141,8 +154,10 @@ def create(session: Session, actor: Actor, body: IncidentIn) -> IncidentOut:
     needed = PERMISSION[body.kind]
     if needed not in actor.permissions:
         raise ApiError(403, "FORBIDDEN", "Missing permission", {"permission": needed})
+    body, from_session = _refile(body)
     students = _check_students(session, body.student_ids)
-    incident = models.Incident(kind=body.kind, created_by=actor.staff_id, current_version=1)
+    incident = models.Incident(kind=body.kind, from_session=from_session, created_by=actor.staff_id,
+                               current_version=1)
     session.add(incident)
     session.flush()
     v = _write_version(session, actor, incident, 1, body, students)
@@ -161,9 +176,13 @@ def edit(session: Session, actor: Actor, incident_id: int, body: IncidentIn) -> 
         raise ApiError(404, "INCIDENT_NOT_FOUND", "Unknown incident")
     if incident.created_by != actor.staff_id and "incident.edit" not in actor.permissions:
         raise ApiError(403, "FORBIDDEN", "Missing permission", {"permission": "incident.edit"})
+    current = session.get(models.IncidentVersion, (incident.id, incident.current_version))
+    if incident.from_session and body.kind == "session":
+        body, _ = _refile(body, was_from_session=True)
+        if body.kind == "incident" and not red_flags.check(body.description, []):
+            body = body.model_copy(update={"types": list(current.types)})
     if body.kind != incident.kind:
         raise ApiError(409, "KIND_CHANGE", "An entry cannot change between incident and session")
-    current = session.get(models.IncidentVersion, (incident.id, incident.current_version))
     current_ids = sorted(session.scalars(select(models.Participant.student_id).where(
         models.Participant.incident_id == incident.id,
         models.Participant.incident_version == incident.current_version)))

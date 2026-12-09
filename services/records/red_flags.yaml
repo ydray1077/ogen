@@ -29,5 +29,15 @@ terms:
   - פגיעה מינית
   - הטרדה מינית
 # A type here flags the incident when it is among the incident's types, whatever the text says.
+# A routine session where a red-flag term comes up is re-filed as an incident of this type
+# (terms not listed here: self_harm_concern).
+term_types:
+  מרביץ לי בבית: other
+  מרביצה לי בבית: other
+  מכים אותי בבית: other
+  נוגע בי: harassment
+  נוגעת בי: harassment
+  פגיעה מינית: harassment
+  הטרדה מינית: harassment
 always_flag_types:
   - self_harm_concern

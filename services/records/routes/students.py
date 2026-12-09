@@ -27,6 +27,7 @@ class StudentOut(BaseModel):
 class FileIncident(BaseModel):
     id: int
     kind: str
+    from_session: bool = False
     version: int
     occurred_at: datetime
     types: list[str]
@@ -68,7 +69,7 @@ def student_file(student_id: int, a: Actor = Depends(require("student.view")),
         raise ApiError(404, "STUDENT_NOT_FOUND", "Unknown student", {"student_ids": [student_id]})
     I, V, P = models.Incident, models.IncidentVersion, models.Participant
     rows = session.execute(
-        select(V, P.inferred_role, I.kind)
+        select(V, P.inferred_role, I.kind, I.from_session)
         .join(I, (I.id == V.incident_id) & (I.current_version == V.version))
         .join(P, (P.incident_id == V.incident_id) & (P.incident_version == V.version))
         .where(P.student_id == student_id)
@@ -90,9 +91,9 @@ def student_file(student_id: int, a: Actor = Depends(require("student.view")),
     session.commit()
     return FileOut(
         student=StudentOut.model_validate(student, from_attributes=True),
-        incidents=[FileIncident(id=v.incident_id, kind=kind, version=v.version, occurred_at=v.occurred_at, types=v.types,
+        incidents=[FileIncident(id=v.incident_id, kind=kind, from_session=fs, version=v.version, occurred_at=v.occurred_at, types=v.types,
                                 description=v.description, red_flag=v.red_flag, my_role=role)
-                   for v, role, kind in rows],
+                   for v, role, kind, fs in rows],
         assessments=[{"id": x.id, "incident_id": x.incident_id, "status": x.status, "level": x.level,
                       "escalate": x.escalate, "why": x.why, "suggested_emotion": x.suggested_emotion,
                       "created_at": x.created_at, "final_level": r.final_level if r else None,

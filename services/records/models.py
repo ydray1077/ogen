@@ -67,6 +67,8 @@ class Incident(Base):
     __tablename__ = "incidents"
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str] = mapped_column(String(20), default="incident", server_default="incident")
+    # A routine session in which a red flag came up, re-filed as an incident.
+    from_session: Mapped[bool] = mapped_column(default=False, server_default="false")
     created_by: Mapped[int] = mapped_column(ForeignKey("staff.id"))
     created_at: Mapped[datetime] = now_column()
     current_version: Mapped[int] = mapped_column(default=1)

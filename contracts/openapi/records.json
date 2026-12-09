@@ -241,6 +241,11 @@
             "title": "Description",
             "type": "string"
           },
+          "from_session": {
+            "default": false,
+            "title": "From Session",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -430,6 +435,11 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "from_session": {
+            "default": false,
+            "title": "From Session",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",

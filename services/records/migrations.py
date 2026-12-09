@@ -8,6 +8,7 @@ _PERMS = ", ".join(f"'{p}'" for p in sorted(permissions.ALL))
 
 STATEMENTS = [
     "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS kind VARCHAR(20) NOT NULL DEFAULT 'incident'",
+    "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS from_session BOOLEAN NOT NULL DEFAULT false",
     "ALTER TABLE assessments ADD COLUMN IF NOT EXISTS patterns JSON",
     "ALTER TABLE assessments ADD COLUMN IF NOT EXISTS why JSON",
     "ALTER TABLE students ADD COLUMN IF NOT EXISTS gender VARCHAR(10) NOT NULL DEFAULT 'other'",
