@@ -610,6 +610,16 @@
             "title": "Not Found Types",
             "type": "array"
           },
+          "recommendation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recommendation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "removed_lines": {
             "minimum": 0.0,
             "title": "Removed Lines",
@@ -682,7 +692,8 @@
             "enum": [
               "must",
               "must_not",
-              "recommended"
+              "recommended",
+              "draft"
             ],
             "title": "Kind",
             "type": "string"
@@ -758,6 +769,16 @@
             "title": "Not Found Types",
             "type": "array"
           },
+          "recommendation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recommendation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "removed_lines": {
             "minimum": 0.0,
             "title": "Removed Lines",
@@ -788,6 +809,43 @@
           "created_at"
         ],
         "title": "PlanOut",
+        "type": "object"
+      },
+      "Recommendation": {
+        "description": "The therapist's summary: one block of at most 4 lines, in one or more tones.",
+        "properties": {
+          "hats": {
+            "default": [],
+            "items": {
+              "enum": [
+                "authoritative",
+                "responsible",
+                "therapeutic"
+              ],
+              "type": "string"
+            },
+            "title": "Hats",
+            "type": "array"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Recommendation",
         "type": "object"
       },
       "ResultIn": {
@@ -912,6 +970,58 @@
           "name"
         ],
         "title": "RoleIn",
+        "type": "object"
+      },
+      "Source": {
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "circular_number": {
+            "title": "Circular Number",
+            "type": "string"
+          },
+          "circular_title": {
+            "title": "Circular Title",
+            "type": "string"
+          },
+          "collection": {
+            "default": "circulars",
+            "enum": [
+              "circulars",
+              "psychology"
+            ],
+            "title": "Collection",
+            "type": "string"
+          },
+          "publisher": {
+            "default": "",
+            "title": "Publisher",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "section_title": {
+            "title": "Section Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "quote",
+          "circular_number",
+          "circular_title",
+          "section",
+          "section_title"
+        ],
+        "title": "Source",
         "type": "object"
       },
       "StaffRoleIn": {

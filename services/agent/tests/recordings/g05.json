@@ -30,7 +30,7 @@
  "llm": [
   "{\"summary\": \"מקרה מוקלט\", \"concerns\": [{\"title\": \"סוגיה\", \"type\": \"violence\", \"query\": \"שאלה\"}]}",
   "{\"lines\": []}",
-  "{\"lines\": [{\"text\": \"לבנות תוכנית עם היועצת\", \"chunk_id\": 11, \"hat\": \"responsible\"}]}"
+  "{\"drafts\": [{\"text\": \"לבנות תוכנית עם היועצת\", \"chunk_id\": 11, \"hat\": \"responsible\"}], \"recommendation\": {\"text\": \"המלצה מוקלטת לבדיקה.\", \"hats\": [\"responsible\"], \"chunk_ids\": [11]}}"
  ],
  "verdict": {
   "hit": true,

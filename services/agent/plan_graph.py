@@ -32,6 +32,7 @@ class State(TypedDict, total=False):
     psych: dict
     duties: list[dict]
     recs: list[dict]
+    rec: dict
     kept: list[dict]
     removed: int
     plan: dict
@@ -86,6 +87,21 @@ def _parse_obj(raw: str) -> dict:
     if not isinstance(data, dict):
         raise ValueError("not an object")
     return data
+
+
+MAX_REC_LINES, MAX_REC_CHARS = 4, 600
+
+
+def _parse_recommend(raw: str) -> dict:
+    data = _parse_obj(raw)
+    drafts, rec = data.get("drafts", []), data["recommendation"]
+    text = str(rec.get("text") or "").strip()
+    if not isinstance(drafts, list) or not text:
+        raise ValueError("drafts must be a list and the recommendation needs text")
+    if text.count("\n") >= MAX_REC_LINES or len(text) > MAX_REC_CHARS:
+        raise ValueError(f"the recommendation must be at most {MAX_REC_LINES} lines / {MAX_REC_CHARS} characters — "
+                         "shorten it")
+    return {"drafts": drafts, "recommendation": {**rec, "text": text}}
 
 
 def _sources(chunks: list[dict]) -> str:
@@ -183,11 +199,25 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
                  f"גישות לפי מצב רגשי:\n{skills_info.read('emotion-approaches.md')}\n\n"
                  f"קטעים ממקורות מקצועיים:\n{_sources(list(s['psych'].values()))}\n\n"
                  f"קטעים מחוזרי המנכ\"ל (אפשר להישען גם עליהם):\n{_sources(list(s['circ'].values()))}")
-        return {"recs": ask([shared(s), HumanMessage(human)], "plan-recommend", _parse)}
+        out = ask([shared(s), HumanMessage(human)], "plan-recommend", _parse_recommend)
+        return {"recs": out["drafts"], "rec": out["recommendation"]}
 
     def verify_node(s: State) -> State:
         kept, removed = check(s["duties"], s["circ"], set(s["types"]), kinds=("must", "must_not"))
-        recs, removed_r = check_recommended(s["recs"], {**s["circ"], **s["psych"]}, HATS)
+        pool = {**s["circ"], **s["psych"]}
+        recs, removed_r = check_recommended(s["recs"], pool, HATS)
+        for d in recs:
+            d["kind"] = "draft"
+        raw = s["rec"]
+        ids = [i for i in dict.fromkeys(raw.get("chunk_ids") or []) if type(i) is int and i in pool]  # noqa: E721
+        recommendation = {
+            "text": restore_names(raw["text"], s["aliases"]),
+            "hats": [h for h in dict.fromkeys(raw.get("hats") or []) if h in HATS],
+            "sources": [{"chunk_id": i, "quote": pool[i]["text"], "circular_number": pool[i]["circular_number"],
+                         "circular_title": pool[i]["circular_title"], "section": pool[i]["section"],
+                         "section_title": pool[i]["section_title"],
+                         "collection": pool[i].get("collection", "circulars"),
+                         "publisher": pool[i].get("publisher", "")} for i in ids]}
         by_date: dict[str, dict] = {}
         for e in sorted(s["file"]["incidents"], key=lambda e: e["occurred_at"]):
             by_date[e["occurred_at"][:10]] = {"date": e["occurred_at"][:10], "kind": e.get("kind", "incident"),
@@ -196,11 +226,11 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         for line in lines:
             line["text"] = restore_names(line["text"], s["aliases"])
             line["entry"] = by_date.get((line.get("entry") or "")[:10])
-        return {"kept": lines, "removed": removed + removed_r}
+        return {"kept": lines, "removed": removed + removed_r, "rec": recommendation}
 
     def save(s: State) -> State:
         counts = knowledge.coverage(s["types"])  # the whole corpus, not just what this run retrieved
-        plan = {"lines": s["kept"], "removed_lines": s["removed"],
+        plan = {"lines": s["kept"], "recommendation": s["rec"], "removed_lines": s["removed"],
                 "not_found_types": [t for t in s["types"] if not counts.get(t)],
                 "skill_version": skills_info.version(), "model": model_name or "unknown"}
         return {"plan": records.save_plan(s["student_id"], plan)}

@@ -41,7 +41,7 @@ async function request<T>(t: Target, path: string, init: RequestInit & { staffId
 export type Me = { staff_id: number; name: string; role: string; permissions: string[] };
 export type Student = { id: number; name: string; class_name: string; gender: "male" | "female" | "other"; level: number | null };
 export type FileIncident = {
-  id: number; kind: "incident" | "session"; version: number; occurred_at: string; types: string[]; description: string; red_flag: boolean; my_role: string | null;
+  id: number; kind: "incident" | "session"; from_session?: boolean; version: number; occurred_at: string; types: string[]; description: string; red_flag: boolean; my_role: string | null;
 };
 export type Why = { dimension: string; text: string };
 export type AssessmentSummary = {
@@ -68,13 +68,17 @@ export type IncidentOut = {
 };
 
 export type PlanLine = {
-  kind: "must" | "must_not" | "recommended"; text: string; chunk_id: number; circular_number: string;
+  kind: "must" | "must_not" | "recommended" | "draft"; text: string; chunk_id: number; circular_number: string;
   circular_title: string; section: string; section_title: string; quote: string;
   entry?: { date: string; kind: "incident" | "session"; types: string[] } | null;
   hat?: "authoritative" | "responsible" | "therapeutic" | null;
   collection?: "circulars" | "psychology"; publisher?: string;
 };
+export type Recommendation = {
+  text: string; hats: string[];
+  sources: Pick<PlanLine, "chunk_id" | "quote" | "circular_number" | "circular_title" | "section" | "section_title" | "collection" | "publisher">[];
+};
 export type Plan = {
-  id: number; version: number; lines: PlanLine[]; removed_lines: number; not_found_types: string[];
+  id: number; version: number; lines: PlanLine[]; recommendation?: Recommendation | null; removed_lines: number; not_found_types: string[];
   created_at: string; model: string;
 };

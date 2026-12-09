@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -21,7 +21,7 @@ class Entry(BaseModel):
 
 
 class PlanLine(BaseModel):
-    kind: Literal["must", "must_not", "recommended"]
+    kind: Literal["must", "must_not", "recommended", "draft"]
     text: str = Field(min_length=1)
     chunk_id: int
     circular_number: str
@@ -35,8 +35,34 @@ class PlanLine(BaseModel):
     publisher: str = ""
 
 
+class Source(BaseModel):
+    chunk_id: int
+    quote: str
+    circular_number: str
+    circular_title: str
+    section: str
+    section_title: str
+    collection: Literal["circulars", "psychology"] = "circulars"
+    publisher: str = ""
+
+
+class Recommendation(BaseModel):
+    """The therapist's summary: one block of at most 4 lines, in one or more tones."""
+    text: str = Field(min_length=1, max_length=600)
+    hats: list[Literal["authoritative", "responsible", "therapeutic"]] = []
+    sources: list[Source] = []
+
+    @field_validator("text")
+    @classmethod
+    def _four_lines(cls, v: str) -> str:
+        if v.strip().count("\n") >= 4:
+            raise ValueError("at most 4 lines")
+        return v.strip()
+
+
 class PlanIn(BaseModel):
     lines: list[PlanLine]
+    recommendation: Recommendation | None = None
     removed_lines: int = Field(ge=0)
     not_found_types: list[str] = []
     skill_version: str
@@ -66,6 +92,7 @@ def create_plan(student_id: int, body: PlanIn, a: Actor = Depends(require("plan.
     version = (session.scalar(select(func.max(models.Plan.version)).where(models.Plan.student_id == student_id))
                or 0) + 1
     p = models.Plan(student_id=student_id, version=version, lines=[x.model_dump() for x in body.lines],
+                    recommendation=body.recommendation.model_dump() if body.recommendation else None,
                     removed_lines=body.removed_lines, not_found_types=body.not_found_types,
                     skill_version=body.skill_version, model=body.model, created_by=a.staff_id)
     session.add(p)

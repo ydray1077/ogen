@@ -162,6 +162,7 @@ class Plan(Base):
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
     version: Mapped[int]
     lines: Mapped[list] = mapped_column(JSON)
+    recommendation: Mapped[dict | None] = mapped_column(JSON)
     removed_lines: Mapped[int] = mapped_column(default=0)
     not_found_types: Mapped[list] = mapped_column(JSON, default=list)
     skill_version: Mapped[str] = mapped_column(String(64))

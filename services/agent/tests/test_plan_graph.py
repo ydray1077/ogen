@@ -35,11 +35,14 @@ DUTIES = json.dumps({"lines": [
     {"kind": "must", "text": "לברר עם תלמיד ג' מה קרה", "chunk_id": 102, "entry": "2026-12-01"},
     {"kind": "must_not", "text": "שורה לא קשורה", "chunk_id": 104},
 ]}, ensure_ascii=False)
-RECOMMEND = json.dumps({"lines": [
+RECOMMEND = json.dumps({"drafts": [
     {"hat": "therapeutic", "text": "להקשיב לתלמיד א' בלי להתווכח", "chunk_id": 9001, "entry": "2026-12-06"},
     {"hat": "authoritative", "text": "שיחה מאחה בין תלמיד א' לתלמיד ב'", "chunk_id": 9002, "entry": "2026-12-06"},
     {"hat": "boss", "text": "כובע לא קיים", "chunk_id": 9001},
-]}, ensure_ascii=False)
+], "recommendation": {
+    "text": "קודם ביטחון ואז גבול: היועצת נשארת עם תלמיד א' היום ומקשיבה בלי להתווכח לאמירה שהוא רוצה למות.\n"
+            "רק כשירגע, שיחה מאחה עם תלמיד ב' על הקללה.",
+    "hats": ["therapeutic", "authoritative", "boss"], "chunk_ids": [9001, 9002, 777]}}, ensure_ascii=False)
 REPLIES = (ANALYZE, DUTIES, RECOMMEND)
 GOOD = REPLIES  # kept for other test modules
 
@@ -85,16 +88,31 @@ def test_each_concern_is_searched_on_its_own(respx_mock):
 
 
 @respx.mock
-def test_plan_has_duties_and_three_hat_recommendations(respx_mock):
+def test_plan_has_duties_drafts_and_one_recommendation(respx_mock):
     save = mock_ok(respx_mock)
     run(FakeLLM(*REPLIES))
     body = json.loads(save.calls.last.request.content)
     kinds = [(l["kind"], l.get("hat")) for l in body["lines"]]
-    assert kinds == [("must", None), ("must", None), ("recommended", "therapeutic"), ("recommended", "authoritative")]
+    assert kinds == [("must", None), ("must", None), ("draft", "therapeutic"), ("draft", "authoritative")]
     assert body["removed_lines"] == 2                       # off-type must_not, unknown hat
-    rec = body["lines"][2]
-    assert rec["collection"] == "psychology" and rec["publisher"] == 'שפ"י' and rec["quote"] == PSYCH[0]["text"]
-    assert "אורי ביטון" in body["lines"][0]["text"]
+    draft = body["lines"][2]
+    assert draft["collection"] == "psychology" and draft["quote"] == PSYCH[0]["text"]
+    rec = body["recommendation"]
+    assert "אורי ביטון" in rec["text"] and "תלמיד א'" not in rec["text"]
+    assert rec["hats"] == ["therapeutic", "authoritative"]
+    assert [x["chunk_id"] for x in rec["sources"]] == [9001, 9002]
+    assert rec["sources"][0]["quote"] == PSYCH[0]["text"]
+
+
+@respx.mock
+def test_too_long_recommendation_is_asked_again(respx_mock):
+    long_rec = json.loads(RECOMMEND)
+    long_rec["recommendation"]["text"] = "\n".join(["שורה"] * 6)
+    save = mock_ok(respx_mock)
+    llm = FakeLLM(ANALYZE, DUTIES, json.dumps(long_rec, ensure_ascii=False), RECOMMEND)
+    run(llm)
+    assert len(llm.prompts) == 4 and "4" in llm.prompts[3]
+    assert json.loads(save.calls.last.request.content)["recommendation"]["text"].count("\n") <= 3
 
 
 @respx.mock
@@ -172,7 +190,7 @@ def test_reads_text_after_reasoning_block(respx_mock):
                                                 {"type": "text", "text": self.replies.pop(0)}]})()
     save = mock_ok(respx_mock)
     run(Reasoning(*REPLIES))
-    assert len(json.loads(save.calls.last.request.content)["lines"]) == 4
+    assert json.loads(save.calls.last.request.content)["recommendation"]["text"]
 
 
 @respx.mock
@@ -202,8 +220,9 @@ def test_not_found_types_from_corpus_coverage(respx_mock):
     f = file_for(3, incidents=[{"id": 1, "kind": "incident", "version": 1, "occurred_at": "2026-12-01T09:00:00+00:00",
                                 "types": ["other"], "description": "אירוע אחר", "red_flag": False, "my_role": None}])
     save = mock_ok(respx_mock, file=f, chunks=[], coverage={"other": 0})
-    run(FakeLLM(json.dumps({"summary": "x", "concerns": []}), json.dumps({"lines": []}), json.dumps({"lines": []})),
-        file=f)
+    empty_rec = json.dumps({"drafts": [], "recommendation": {"text": "מעקב שגרתי של היועצת.", "hats": ["responsible"],
+                                                              "chunk_ids": []}}, ensure_ascii=False)
+    run(FakeLLM(json.dumps({"summary": "x", "concerns": []}), json.dumps({"lines": []}), empty_rec), file=f)
     body = json.loads(save.calls.last.request.content)
     assert body["lines"] == [] and body["not_found_types"] == ["other"]
 

@@ -18,7 +18,7 @@
  "llm": [
   "{\"summary\": \"מקרה מוקלט\", \"concerns\": [{\"title\": \"סוגיה\", \"type\": \"other\", \"query\": \"שאלה\"}]}",
   "{\"lines\": [{\"kind\": \"must\", \"text\": \"לטפל לפי נוהל העישון\", \"chunk_id\": 20}]}",
-  "{\"lines\": []}"
+  "{\"drafts\": [], \"recommendation\": {\"text\": \"המלצה מוקלטת לבדיקה.\", \"hats\": [\"responsible\"], \"chunk_ids\": []}}"
  ],
  "verdict": {
   "hit": false,

@@ -88,3 +88,27 @@ def test_recommended_line_keeps_hat_and_source_kind(client):
 def test_unknown_hat_422(client):
     line = {**LINE, "kind": "recommended", "hat": "boss"}
     assert client.post("/students/3/plans", json=plan(lines=[line]), headers=as_agent(COUNSELOR)).status_code == 422
+
+
+REC = {"text": "קודם ביטחון ואז גבול.", "hats": ["therapeutic", "responsible"],
+       "sources": [{"chunk_id": 9001, "quote": "להקשיב בלי להתווכח", "circular_number": "IL7", "circular_title": "בוחרים בחיים",
+                    "section": "עמ' 12", "section_title": "בוחרים בחיים", "collection": "psychology", "publisher": 'שפ"י'}]}
+
+
+def test_plan_stores_the_recommendation_and_drafts(client):
+    draft = {**LINE, "kind": "draft", "hat": "therapeutic"}
+    r = client.post("/students/3/plans", json=plan(lines=[LINE, draft], recommendation=REC), headers=as_agent(COUNSELOR))
+    assert r.status_code == 201
+    got = client.get("/students/3/plans/latest", headers=as_staff(COUNSELOR)).json()
+    assert got["recommendation"]["text"] == REC["text"] and got["recommendation"]["hats"] == ["therapeutic", "responsible"]
+    assert got["recommendation"]["sources"][0]["publisher"] == 'שפ"י'
+    assert [l["kind"] for l in got["lines"]] == ["must", "draft"]
+
+
+def test_recommendation_too_long_422(client):
+    bad = {**REC, "text": "\n".join(["שורה"] * 5)}
+    assert client.post("/students/3/plans", json=plan(recommendation=bad), headers=as_agent(COUNSELOR)).status_code == 422
+
+
+def test_plan_without_recommendation_still_ok(client):
+    assert client.post("/students/3/plans", json=plan(), headers=as_agent(COUNSELOR)).status_code == 201

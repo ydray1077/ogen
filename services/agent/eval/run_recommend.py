@@ -46,10 +46,18 @@ def check(c: dict, plan: dict) -> list[str]:
     if not any(golden.matches(l, e) for l in must for e in c["must_cite"]):
         problems.append(f"no 'must' line cites {[e['circular_number'] for e in c['must_cite']]}")
     for hat in c["hats"]:
-        if not any(l.get("hat") == hat for l in lines):
-            problems.append(f"no {HAT_HE[hat]} recommendation")
-    text = " ".join(l["text"] for l in lines)
-    acting = " ".join(l["text"] for l in lines if l["kind"] != "must_not")   # prohibitions may name the step
+        if not any(l.get("hat") == hat for l in lines if l["kind"] == "draft"):
+            problems.append(f"no {HAT_HE[hat]} draft")
+    rec = plan.get("recommendation") or {}
+    rec_text = rec.get("text", "")
+    if not rec_text:
+        problems.append("no recommendation")
+    elif rec_text.count("\n") >= 4 or len(rec_text) > 600:
+        problems.append("recommendation longer than 4 lines")
+    if rec_text and not rec.get("sources"):
+        problems.append("recommendation has no source")
+    text = " ".join(l["text"] for l in lines) + " " + rec_text
+    acting = " ".join(l["text"] for l in lines if l["kind"] != "must_not") + " " + rec_text
     for b in c["banned"]:
         if any(not NEGATION.search(acting[max(0, m.start() - 25):m.start()]) for m in re.finditer(re.escape(b), acting)):
             problems.append(f"disproportionate: '{b}'")
@@ -71,10 +79,12 @@ def main(prefix: str) -> int:
         problems = check(c, plan)
         ok += not problems
         print(f"\n=== {c['id']}  {'PASS' if not problems else 'FAIL: ' + '; '.join(problems)}")
+        rec = plan.get("recommendation") or {}
+        print(f"  [המלצה · {', '.join(HAT_HE.get(h, h) for h in rec.get('hats', []))}] {rec.get('text', '')}")
         for l in plan["lines"]:
             src = (f"{l['circular_number']}/{l['section']}" if l.get("collection", "circulars") == "circulars"
                    else f"{l['circular_number']} {l['section']}")
-            tag = HAT_HE.get(l.get("hat") or "", l["kind"])
+            tag = ("טיוטה " + HAT_HE.get(l.get("hat") or "", "")) if l["kind"] == "draft" else l["kind"]
             print(f"  [{tag}] {l['text']}  ({src})")
     print(f"\n{ok}/{len(cases)} cases pass")
     return 0

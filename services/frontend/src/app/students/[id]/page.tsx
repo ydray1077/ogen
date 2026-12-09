@@ -62,7 +62,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                   <tr key={`${i.id}-${i.version}`}>
                     <td>{fmtDate(i.occurred_at)}</td>
                     <td>
-                      <span className={i.kind === "session" ? "chip" : "chip incident"}>{i.kind === "session" ? "שיחה" : "אירוע חריג"}</span>
+                      <span className={i.kind === "session" ? "chip" : "chip incident"}>{i.kind === "session" ? "שיחה" : i.from_session ? "שיחה שהפכה לאירוע" : "אירוע חריג"}</span>
                       {i.kind !== "session" && <div>{i.types.map((t) => INCIDENT_TYPES[t] ?? t).join(", ")}</div>}
                       {i.red_flag && <div className="flag">דגל אדום</div>}</td>
                     <td style={{ whiteSpace: "pre-wrap" }}>{i.description}</td>
