@@ -236,3 +236,10 @@ def test_restore_matches_alias_letter_and_neutralizes_unknown():
     aliases = {"תלמידה א'": "תמר פרץ", "תלמיד ב'": "נועם לוי"}
     assert restore_names("תלמיד א' היכה את תלמידה ב' ותלמיד ג' ראה", aliases) == \
         "תמר פרץ היכה את נועם לוי ותלמיד אחר ראה"
+
+
+def test_restore_short_alias_letter():
+    from plan_graph import restore_names
+    aliases = {"תלמידה א'": "תמר פרץ", "תלמיד ב'": "נועם לוי"}
+    assert restore_names("הסיבה: א' אמרה. ב' נפגע.", aliases) == "הסיבה: תמר פרץ אמרה. נועם לוי נפגע."
+    assert restore_names("לפי סעיף א' ובכיתה ב' ובשכבה ג'", aliases) == "לפי סעיף א' ובכיתה ב' ובשכבה ג'"

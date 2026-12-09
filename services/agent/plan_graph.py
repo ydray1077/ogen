@@ -60,8 +60,11 @@ def restore_names(text: str, aliases: dict[str, str]) -> str:
     ("תלמיד א'" for "תלמידה א'"). A letter the file never gave becomes "תלמיד אחר", so staff are never
     pointed at the wrong child."""
     by_letter = {a.rstrip("'")[-1]: name for a, name in aliases.items()}
-    return re.sub(r"תלמיד(?:ה|/ה)? ([\u05D0-\u05EA])'",
-                  lambda m: by_letter.get(m.group(1), "תלמיד אחר"), text)
+    text = re.sub(r"תלמיד(?:ה|/ה)? ([\u05D0-\u05EA])'", lambda m: by_letter.get(m.group(1), "תלמיד אחר"), text)
+    # The model sometimes shortens the alias to the bare letter ("א' אמרה"). Not after words where a letter is
+    # a section, class or grade ("סעיף א'", "כיתה ב'").
+    return re.sub(r"(?<![\u05D0-\u05EA'])(?<!סעיף )(?<!כיתה )(?<!שכבה )(?<!פרק )(?<!נספח )([\u05D0-\u05EA])'"
+                  r"(?![\u05D0-\u05EA])", lambda m: by_letter.get(m.group(1), m.group(0)), text)
 
 
 def _fence(text: str) -> str:

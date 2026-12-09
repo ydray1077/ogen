@@ -8,6 +8,7 @@ git fetch -q origin
 git reset -q --hard "$REF"
 
 sudo cp deploy/ogen-*.service /etc/systemd/system/ && sudo systemctl daemon-reload
+sudo cp deploy/nginx-ogen.conf /etc/nginx/sites-available/ogen && sudo nginx -t -q && sudo systemctl reload nginx
 for svc in records knowledge agent; do (cd services/$svc && uv sync -q --locked --no-dev); done
 (cd services/records && set -a && . /etc/ogen/records.env && set +a && uv run --no-dev python seed.py)
 (cd services/knowledge && set -a && . /etc/ogen/knowledge.env && set +a && uv run --no-dev python -c "import db; db.init_schema()")

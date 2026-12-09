@@ -13,5 +13,5 @@ export const config = {
   timeoutMs: 5000,
   agentUrl: need("AGENT_URL"),
   agentToken: need("AGENT_SERVICE_TOKEN", 8),
-  planTimeoutMs: 90000,
+  planTimeoutMs: 170000,
 };

@@ -23,7 +23,7 @@ export default function PlanSection({ studentId, plan, canBuild }: { studentId: 
         {canBuild && (
           <form action={action}>
             <input type="hidden" name="student_id" value={studentId} />
-            <button type="submit" disabled={pending}>{pending ? "בונה תוכנית… (עד דקה)" : plan ? "בניית תוכנית מעודכנת" : "בניית תוכנית פעולה"}</button>
+            <button type="submit" disabled={pending}>{pending ? "בונה תוכנית… (עד שתי דקות)" : plan ? "בניית תוכנית מעודכנת" : "בניית תוכנית פעולה"}</button>
           </form>
         )}
       </div>
