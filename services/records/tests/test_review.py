@@ -105,3 +105,13 @@ def test_fail_stuck_ignores_recent(client):
 def test_retry_only_failed(client):
     aid = assessed(client)
     assert client.post(f"/assessments/{aid}/retry", headers=as_staff(PRINCIPAL)).status_code == 409
+
+
+def test_file_shows_assessments_without_superseded(client):
+    a1 = assessed(client, level=2)
+    a2 = assessed(client, level=3)
+    review(client, a2, final_level=3, final_escalate=False)
+    f = client.get("/students/1/file", headers=as_staff(PRINCIPAL)).json()
+    assert [x["id"] for x in f["assessments"]] == [a2]
+    x = f["assessments"][0]
+    assert x["status"] == "confirmed" and x["level"] == 3 and x["why"] and "final_level" in x

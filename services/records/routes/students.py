@@ -63,6 +63,11 @@ def student_file(student_id: int, a: Actor = Depends(require("student.view")),
         .where(P.student_id == student_id)
         .order_by(V.occurred_at.desc(), V.incident_id.desc())
     ).all()
+    A, Rv = models.Assessment, models.Review
+    assess = session.execute(
+        select(A, Rv).outerjoin(Rv, Rv.assessment_id == A.id)
+        .where(A.student_id == student_id, A.status != "superseded")
+        .order_by(A.created_at.desc(), A.id.desc()).limit(10)).all()
     session.add(models.AccessLog(staff_id=a.staff_id, service=a.service, student_id=student_id,
                                  action="view_file"))
     session.commit()
@@ -71,7 +76,11 @@ def student_file(student_id: int, a: Actor = Depends(require("student.view")),
         incidents=[FileIncident(id=v.incident_id, kind=kind, version=v.version, occurred_at=v.occurred_at, types=v.types,
                                 description=v.description, red_flag=v.red_flag, my_role=role)
                    for v, role, kind in rows],
-        assessments=[], alerts=[])
+        assessments=[{"id": x.id, "incident_id": x.incident_id, "status": x.status, "level": x.level,
+                      "escalate": x.escalate, "why": x.why, "suggested_emotion": x.suggested_emotion,
+                      "created_at": x.created_at, "final_level": r.final_level if r else None,
+                      "review_reason": r.reason if r else None} for x, r in assess],
+        alerts=[])
 
 
 @router.get("/staff/names", response_model=list[str])
