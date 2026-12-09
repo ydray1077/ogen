@@ -19,6 +19,7 @@ class State(TypedDict, total=False):
     file: dict
     types: list[str]
     text: str
+    aliases: dict
     chunks: list[dict]
     lines: list[dict]
     kept: list[dict]
@@ -31,6 +32,12 @@ def text_of(content) -> str:
     if isinstance(content, str):
         return content
     return "".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type", "text") == "text")
+
+
+def restore_names(text: str, aliases: dict[str, str]) -> str:
+    for alias in sorted(aliases, key=len, reverse=True):
+        text = text.replace(alias, aliases[alias])
+    return text
 
 
 def _fence(text: str) -> str:
@@ -57,8 +64,8 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         return {"file": f, "types": types}
 
     def anon(s: State) -> State:
-        text, _ = anonymize(s["file"], records.students(), records.staff_names())
-        return {"text": text}
+        text, aliases = anonymize(s["file"], records.students(), records.staff_names())
+        return {"text": text, "aliases": aliases}
 
     def search(s: State) -> State:
         return {"chunks": knowledge.search(s["text"][:QUERY_CHARS], s["types"], K)}
@@ -95,6 +102,14 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
     def verify_node(s: State) -> State:
         retrieved = {c["chunk_id"]: c for c in s["chunks"]}
         kept, removed = check(s["lines"], retrieved, set(s["types"]))
+        by_date: dict[str, dict] = {}
+        for e in sorted(s["file"]["incidents"], key=lambda e: e["occurred_at"]):
+            by_date[e["occurred_at"][:10]] = {"date": e["occurred_at"][:10], "kind": e.get("kind", "incident"),
+                                              "types": e["types"]}
+        for line in kept:
+            # The model wrote with aliases; staff read real names. Names never went to the model.
+            line["text"] = restore_names(line["text"], s["aliases"])
+            line["entry"] = by_date.get((line.get("entry") or "")[:10])
         return {"kept": kept, "removed": removed}
 
     def save(s: State) -> State:

@@ -16,7 +16,9 @@ def check(lines: list[dict], retrieved: dict[int, dict], file_types: set[str]) -
                 or (kind, cid) in seen):
             continue
         seen.add((kind, cid))
+        entry = line.get("entry")
         kept.append({"kind": kind, "text": text, "chunk_id": cid, "quote": chunk["text"],
+                     "entry": entry if isinstance(entry, str) else None,
                      "circular_number": chunk["circular_number"], "circular_title": chunk["circular_title"],
                      "section": chunk["section"], "section_title": chunk["section_title"]})
     return kept, len(lines) - len(kept)

@@ -178,6 +178,36 @@
         "title": "Emotion",
         "type": "object"
       },
+      "Entry": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "incident",
+              "session"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "types": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "kind"
+        ],
+        "title": "Entry",
+        "type": "object"
+      },
       "FileIncident": {
         "properties": {
           "description": {
@@ -536,6 +566,16 @@
           "circular_title": {
             "title": "Circular Title",
             "type": "string"
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Entry"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "kind": {
             "enum": [

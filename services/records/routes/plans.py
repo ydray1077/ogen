@@ -14,6 +14,12 @@ from errors import ApiError
 router = APIRouter()
 
 
+class Entry(BaseModel):
+    date: str
+    kind: Literal["incident", "session"]
+    types: list[str] = []
+
+
 class PlanLine(BaseModel):
     kind: Literal["must", "must_not", "recommended"]
     text: str = Field(min_length=1)
@@ -23,6 +29,7 @@ class PlanLine(BaseModel):
     section: str
     section_title: str
     quote: str = Field(min_length=1)
+    entry: Entry | None = None
 
 
 class PlanIn(BaseModel):

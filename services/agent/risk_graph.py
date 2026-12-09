@@ -11,7 +11,7 @@ import risk_math as rm
 import skills_info
 from anonymize import anonymize
 from errors import ApiError
-from plan_graph import _fence, text_of
+from plan_graph import _fence, restore_names, text_of
 
 ROLES = {"initiator", "target", "witness", "involved"}
 EMOTIONS = {"anger", "fear", "sadness", "shame", "unclear"}
@@ -51,9 +51,7 @@ def _emotion(v) -> dict | None:
 
 def _restore(result: dict, aliases: dict[str, str]) -> dict:
     def sub(t: str) -> str:
-        for alias in sorted(aliases, key=len, reverse=True):
-            t = t.replace(alias, aliases[alias])
-        return t
+        return restore_names(t, aliases)
 
     out = json.loads(json.dumps(result))
     for w in out["why"]:

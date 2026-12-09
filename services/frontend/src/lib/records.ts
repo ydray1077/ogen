@@ -67,6 +67,7 @@ export type IncidentOut = {
 export type PlanLine = {
   kind: "must" | "must_not" | "recommended"; text: string; chunk_id: number; circular_number: string;
   circular_title: string; section: string; section_title: string; quote: string;
+  entry?: { date: string; kind: "incident" | "session"; types: string[] } | null;
 };
 export type Plan = {
   id: number; version: number; lines: PlanLine[]; removed_lines: number; not_found_types: string[];
