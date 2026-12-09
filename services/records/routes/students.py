@@ -17,7 +17,9 @@ class StudentOut(BaseModel):
     id: int
     name: str
     class_name: str
+    gender: str
     level: int | None
+    level_since: datetime | None = None
 
 
 class FileIncident(BaseModel):

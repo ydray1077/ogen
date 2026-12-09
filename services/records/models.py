@@ -48,10 +48,13 @@ class Staff(Base):
 
 class Student(Base):
     __tablename__ = "students"
-    __table_args__ = (CheckConstraint("level BETWEEN 1 AND 4", name="ck_level_range"),)
+    __table_args__ = (CheckConstraint("level BETWEEN 1 AND 4", name="ck_level_range"),
+                      CheckConstraint("gender IN ('male', 'female', 'other')", name="ck_gender"))
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(120))
     class_name: Mapped[str] = mapped_column(String(20))
+    # Used only so Hebrew text about the student is written in the right grammatical gender.
+    gender: Mapped[str] = mapped_column(String(10), default="other", server_default="other")
     level: Mapped[int | None]
     level_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

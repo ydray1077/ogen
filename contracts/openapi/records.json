@@ -799,6 +799,10 @@
             "title": "Class Name",
             "type": "string"
           },
+          "gender": {
+            "title": "Gender",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -814,6 +818,18 @@
             ],
             "title": "Level"
           },
+          "level_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Since"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -823,6 +839,7 @@
           "id",
           "name",
           "class_name",
+          "gender",
           "level"
         ],
         "title": "StudentOut",

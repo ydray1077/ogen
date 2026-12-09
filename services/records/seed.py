@@ -23,6 +23,8 @@ STAFF = [
 ]
 
 FIRST = ["איתי", "נועם", "יואב", "אורי", "עומר", "אלון", "תמר", "מאיה", "יעל", "רוני", "ליה", "אביגיל"]
+GENDER = {"איתי": "male", "נועם": "male", "יואב": "male", "אורי": "male", "עומר": "male", "אלון": "male",
+          "תמר": "female", "מאיה": "female", "יעל": "female", "רוני": "other", "ליה": "female", "אביגיל": "female"}
 LAST = ["מזרחי", "פרץ", "ביטון", "דהן", "פרידמן"]
 CLASSES = ["ז1", "ז2", "ח1", "ח2"]
 DEMO_PASSWORD = "demo1234"
@@ -47,7 +49,13 @@ def run(session: Session) -> None:
             session.add(models.Staff(email=email, name=name, password_hash=pw, role_id=roles[role].id))
     if not session.scalar(select(models.Student).limit(1)):
         for i in range(24):
-            session.add(models.Student(name=f"{FIRST[i % 12]} {LAST[i % 5]}", class_name=CLASSES[i % 4]))
+            first = FIRST[i % 12]
+            session.add(models.Student(name=f"{first} {LAST[i % 5]}", class_name=CLASSES[i % 4], gender=GENDER[first]))
+    # Demo data created before the gender field: fill it from the first name.
+    for st in session.scalars(select(models.Student).where(models.Student.gender == "other")):
+        g = GENDER.get(st.name.split()[0])
+        if g and g != "other":
+            st.gender = g
     session.commit()
 
 
