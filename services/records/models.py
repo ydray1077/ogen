@@ -163,3 +163,13 @@ class Plan(Base):
     model: Mapped[str] = mapped_column(String(120))
     created_by: Mapped[int] = mapped_column(ForeignKey("staff.id"))
     created_at: Mapped[datetime] = now_column()
+
+
+class Review(Base):
+    __tablename__ = "reviews"
+    assessment_id: Mapped[int] = mapped_column(ForeignKey("assessments.id", ondelete="CASCADE"), primary_key=True)
+    reviewer_id: Mapped[int] = mapped_column(ForeignKey("staff.id"))
+    final_level: Mapped[int]
+    final_escalate: Mapped[bool]
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = now_column()
