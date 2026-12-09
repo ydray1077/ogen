@@ -6,6 +6,7 @@
 Needs KNOWLEDGE_URL / KNOWLEDGE_TOKEN and AWS credentials (run on the server, or through an SSH tunnel).
 Every case is one Langfuse trace when LANGFUSE_* is set.
 """
+import re
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -21,6 +22,7 @@ from clients import KnowledgeClient  # noqa: E402
 from config import settings  # noqa: E402
 from llm import make_llm  # noqa: E402
 
+NEGATION = re.compile(r"(?:^|\\s)(?:ו?לא|אסור|בלי|במקום|ללא|אין)\\b|(?:ו?לא|אסור|בלי|במקום|ללא)\\s")
 HAT_HE = {"authoritative": "סמכותי", "responsible": "אחראי", "therapeutic": "טיפולי"}
 
 
@@ -47,8 +49,9 @@ def check(c: dict, plan: dict) -> list[str]:
         if not any(l.get("hat") == hat for l in lines):
             problems.append(f"no {HAT_HE[hat]} recommendation")
     text = " ".join(l["text"] for l in lines)
+    acting = " ".join(l["text"] for l in lines if l["kind"] != "must_not")   # prohibitions may name the step
     for b in c["banned"]:
-        if b in text:
+        if any(not NEGATION.search(acting[max(0, m.start() - 25):m.start()]) for m in re.finditer(re.escape(b), acting)):
             problems.append(f"disproportionate: '{b}'")
     for group in c["must_mention"]:
         if not any(w in text for w in group):
