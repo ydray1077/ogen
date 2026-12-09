@@ -1,0 +1,25 @@
+{
+ "title": "חוזר בדוי שני על אובדנות",
+ "siduri_label": "הוראת קבע מס' 0001 - חדש",
+ "url_given": "https://example.test/222",
+ "sections": [
+  {
+   "order": 0,
+   "file": "03_222_חוזר בדוי שני/01_כותרת_ופרטי_ההוראה.txt",
+   "toc_title": null,
+   "chars": 10
+  },
+  {
+   "order": 1,
+   "file": "03_222_חוזר בדוי שני/01_section.txt",
+   "toc_title": "דבר המנכ\"ל",
+   "chars": 63
+  },
+  {
+   "order": 2,
+   "file": "03_222_חוזר בדוי שני/02_section.txt",
+   "toc_title": ".4.1יידוע",
+   "chars": 100
+  }
+ ]
+}

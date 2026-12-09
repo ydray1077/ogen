@@ -1,0 +1,82 @@
+"""What the model reads about a student: incidents only — no student names, no staff names, no classes (NFR1b).
+
+Rules, in one pass over the text (so a replacement is never matched again):
+- Full names of every student and staff member, longest first.
+- A first name or surname alone is replaced only when exactly one known person has it; otherwise it becomes
+  a neutral word ("תלמיד", "איש צוות" or "אדם"), never someone else's alias.
+- Students get aliases "תלמיד א'", "תלמיד ב'"… The file's own student is always "תלמיד א'"; the others follow
+  their first appearance. Staff become "איש צוות".
+- Hebrew one-letter prefixes (ו ה ש ב ל כ מ) are allowed before names of 3+ letters only, so "טל" never
+  matches inside "בטל".
+- Every class name is removed, with letter/digit boundaries ("ט1" never touches "ט10").
+"""
+import re
+from collections import defaultdict
+
+TYPE_LABELS = {
+    "violence": "אלימות", "harassment": "הטרדה", "threat": "איום", "verbal_abuse": "אלימות מילולית",
+    "self_harm_concern": "חשש לפגיעה עצמית", "other": "אחר",
+}
+LETTERS = "אבגדהוזחטיכלמנסעפצקרשת"
+STAFF_WORD = "איש צוות"
+_EDGE = "א-ת0-9"
+
+
+def _token_pattern(token: str) -> str:
+    prefix = "[והשבלכמ]{0,3}" if len(token.replace(" ", "")) >= 3 else ""
+    return rf"(?<![{_EDGE}])(?P<pre>{prefix}){re.escape(token)}(?![{_EDGE}])"
+
+
+def anonymize(file: dict, students: list[dict], staff_names: list[str]) -> tuple[str, dict[str, str]]:
+    """Returns (text for the model, alias → real student name)."""
+    me = file["student"]["name"].strip()
+    student_names = [me] + [n for n in dict.fromkeys(s["name"].strip() for s in students) if n and n != me]
+    staff = [n for n in dict.fromkeys(x.strip() for x in staff_names) if n and n not in student_names]
+
+    incidents = sorted(file["incidents"], key=lambda i: i["occurred_at"], reverse=True)
+    text = "\n".join(f"{i['occurred_at'][:10]} | {', '.join(TYPE_LABELS.get(t, t) for t in i['types'])} | "
+                     f"{i['description']}" for i in incidents)
+
+    # Who owns each token (full name, first name, surname).
+    owners: dict[str, set[tuple[str, str]]] = defaultdict(set)   # token -> {(kind, full name)}
+    for kind, names in (("student", student_names), ("staff", staff)):
+        for n in names:
+            parts = n.split()
+            owners[n].add((kind, n))
+            if len(parts) > 1:
+                for p in (parts[0], parts[-1]):
+                    owners[p].add((kind, n))
+
+    # Student aliases: own student first, then by first appearance of any of their unambiguous tokens.
+    def first_seen(name: str) -> int:
+        tokens = [t for t, o in owners.items() if o == {("student", name)} or t == name]
+        hits = [m.start() for t in tokens for m in [re.search(_token_pattern(t), text)] if m]
+        return min(hits) if hits else -1
+
+    order = [me] + sorted((n for n in student_names[1:] if first_seen(n) >= 0), key=first_seen)
+    alias = {n: f"תלמיד {LETTERS[i]}'" for i, n in enumerate(order)}
+
+    def replacement(token: str) -> str:
+        o = owners[token]
+        if len(o) == 1:
+            kind, name = next(iter(o))
+            return alias.get(name, "תלמיד") if kind == "student" else STAFF_WORD
+        kinds = {k for k, _ in o}
+        return "תלמיד" if kinds == {"student"} else STAFF_WORD if kinds == {"staff"} else "אדם"
+
+    tokens = sorted(owners, key=len, reverse=True)
+    if tokens:
+        big = re.compile("|".join(f"(?:{_token_pattern(t)})".replace("?P<pre>", f"?P<pre{i}>")
+                                  for i, t in enumerate(tokens)))
+
+        def sub(m: re.Match) -> str:
+            i = next(k for k, v in enumerate(m.groups()) if v is not None)
+            return m.group(0)[:len(m.group(i + 1))] + replacement(tokens[i])
+
+        text = big.sub(sub, text)
+
+    for c in sorted({s.get("class_name") or "" for s in students} - {""}, key=len, reverse=True):
+        c_re = re.escape(c)
+        text = re.sub(rf"(?<![{_EDGE}])([בלמ]?כיתה)\s+{c_re}(?![{_EDGE}])", r"\1", text)
+        text = re.sub(rf"(?<![{_EDGE}]){c_re}(?![{_EDGE}])", "כיתה", text)
+    return text, {a: n for n, a in alias.items()}

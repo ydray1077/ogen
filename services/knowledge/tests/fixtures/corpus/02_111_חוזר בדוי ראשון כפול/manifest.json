@@ -1,0 +1,19 @@
+{
+ "title": "חוזר בדוי ראשון על אלימות",
+ "siduri_label": "הוראת קבע מס' 0001 - חדש",
+ "url_given": "https://example.test/111",
+ "sections": [
+  {
+   "order": 0,
+   "file": "02_111_חוזר בדוי ראשון כפול/01_כותרת_ופרטי_ההוראה.txt",
+   "toc_title": null,
+   "chars": 10
+  },
+  {
+   "order": 1,
+   "file": "02_111_חוזר בדוי ראשון כפול/01_section.txt",
+   "toc_title": ".1.1תמצית",
+   "chars": 48
+  }
+ ]
+}

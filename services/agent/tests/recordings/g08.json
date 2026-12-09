@@ -1,0 +1,24 @@
+{
+ "case_id": "g08-drugs-in-bag",
+ "source": "hand-made until `run_golden.py --record` replaces it with a real run",
+ "retrieved": [
+  {
+   "chunk_id": 20,
+   "circular_number": "492",
+   "circular_title": "אקלים חינוכי מיטבי",
+   "section": "2.5",
+   "section_title": "טיפול באירועי עישון",
+   "text": "טקסט סעיף (הקלטה ידנית)",
+   "tags": [
+    "other"
+   ],
+   "score": 0.8
+  }
+ ],
+ "llm": "{\"lines\": [{\"kind\": \"must\", \"text\": \"לטפל לפי נוהל העישון\", \"chunk_id\": 20}]}",
+ "verdict": {
+  "hit": false,
+  "cited": false,
+  "clean": false
+ }
+}

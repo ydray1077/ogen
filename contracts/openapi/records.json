@@ -352,6 +352,167 @@
         "title": "MeOut",
         "type": "object"
       },
+      "PlanIn": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PlanLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "not_found_types": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Found Types",
+            "type": "array"
+          },
+          "removed_lines": {
+            "minimum": 0.0,
+            "title": "Removed Lines",
+            "type": "integer"
+          },
+          "skill_version": {
+            "title": "Skill Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lines",
+          "removed_lines",
+          "skill_version",
+          "model"
+        ],
+        "title": "PlanIn",
+        "type": "object"
+      },
+      "PlanLine": {
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "circular_number": {
+            "title": "Circular Number",
+            "type": "string"
+          },
+          "circular_title": {
+            "title": "Circular Title",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "must",
+              "must_not",
+              "recommended"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "quote": {
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "section_title": {
+            "title": "Section Title",
+            "type": "string"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "chunk_id",
+          "circular_number",
+          "circular_title",
+          "section",
+          "section_title",
+          "quote"
+        ],
+        "title": "PlanLine",
+        "type": "object"
+      },
+      "PlanOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PlanLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "not_found_types": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Found Types",
+            "type": "array"
+          },
+          "removed_lines": {
+            "minimum": 0.0,
+            "title": "Removed Lines",
+            "type": "integer"
+          },
+          "skill_version": {
+            "title": "Skill Version",
+            "type": "string"
+          },
+          "student_id": {
+            "title": "Student Id",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lines",
+          "removed_lines",
+          "skill_version",
+          "model",
+          "id",
+          "student_id",
+          "version",
+          "created_by",
+          "created_at"
+        ],
+        "title": "PlanOut",
+        "type": "object"
+      },
       "StudentOut": {
         "properties": {
           "class_name": {
@@ -755,6 +916,29 @@
         "summary": "Me"
       }
     },
+    "/staff/names": {
+      "get": {
+        "description": "Names only, so the agent can remove them before text goes to a model.",
+        "operationId": "staff_names_staff_names_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Staff Names Staff Names Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Staff Names"
+      }
+    },
     "/students": {
       "get": {
         "operationId": "list_students_students_get",
@@ -858,6 +1042,94 @@
           }
         },
         "summary": "Student File"
+      }
+    },
+    "/students/{student_id}/plans": {
+      "post": {
+        "operationId": "create_plan_students__student_id__plans_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "title": "Student Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Plan"
+      }
+    },
+    "/students/{student_id}/plans/latest": {
+      "get": {
+        "operationId": "latest_plan_students__student_id__plans_latest_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "title": "Student Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Latest Plan"
       }
     }
   }

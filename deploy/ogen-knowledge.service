@@ -1,0 +1,13 @@
+[Unit]
+Description=Ogen knowledge service
+After=network.target postgresql.service
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/ogen/services/knowledge
+EnvironmentFile=/etc/ogen/knowledge.env
+ExecStart=/home/ubuntu/.local/bin/uv run --no-dev uvicorn main:app --host 127.0.0.1 --port 8002
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

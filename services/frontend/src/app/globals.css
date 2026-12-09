@@ -45,3 +45,5 @@ th, td { text-align: start; padding: 8px; border-bottom: 1px solid var(--line); 
   border: 1px solid var(--line); border-radius: 6px; padding: 4px 0; box-shadow: 0 6px 18px rgb(0 0 0 / .12); }
 .ms-panel label { display: flex; gap: 8px; align-items: center; font-weight: 400; padding: 6px 10px; cursor: pointer; }
 .demo-bar { background: var(--danger-bg); color: var(--danger); text-align: center; padding: 6px 12px; font-size: .9rem; font-weight: 500; }
+.plan-line { display: grid; gap: 6px; }
+.quote { margin: 0; padding: 8px 12px; border-inline-start: 3px solid var(--accent); background: var(--bg); border-radius: 4px; display: grid; gap: 4px; font-size: .92rem; }

@@ -1,0 +1,36 @@
+{
+ "case_id": "g05-repeated-peer-violence",
+ "source": "hand-made until `run_golden.py --record` replaces it with a real run",
+ "retrieved": [
+  {
+   "chunk_id": 10,
+   "circular_number": "492",
+   "circular_title": "אקלים חינוכי מיטבי",
+   "section": "3.2",
+   "section_title": "טיפול באירועי פגיעה אלימה",
+   "text": "טקסט סעיף (הקלטה ידנית)",
+   "tags": [
+    "violence"
+   ],
+   "score": 0.8
+  },
+  {
+   "chunk_id": 11,
+   "circular_number": "492",
+   "circular_title": "אקלים חינוכי מיטבי",
+   "section": "1.6",
+   "section_title": "בעלי תפקידים",
+   "text": "טקסט סעיף (הקלטה ידנית)",
+   "tags": [
+    "general"
+   ],
+   "score": 0.8
+  }
+ ],
+ "llm": "{\"lines\": [{\"kind\": \"recommended\", \"text\": \"לבנות תוכנית עם היועצת\", \"chunk_id\": 11}]}",
+ "verdict": {
+  "hit": true,
+  "cited": false,
+  "clean": true
+ }
+}

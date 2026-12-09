@@ -145,3 +145,18 @@ class Outbox(Base):
     payload: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = now_column()
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Plan(Base):
+    __tablename__ = "plans"
+    __table_args__ = (UniqueConstraint("student_id", "version"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    version: Mapped[int]
+    lines: Mapped[list] = mapped_column(JSON)
+    removed_lines: Mapped[int] = mapped_column(default=0)
+    not_found_types: Mapped[list] = mapped_column(JSON, default=list)
+    skill_version: Mapped[str] = mapped_column(String(64))
+    model: Mapped[str] = mapped_column(String(120))
+    created_by: Mapped[int] = mapped_column(ForeignKey("staff.id"))
+    created_at: Mapped[datetime] = now_column()

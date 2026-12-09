@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import Nav from "@/components/Nav";
 import { currentUser } from "@/lib/auth";
 import { fmtDate, INCIDENT_TYPES, levelLabel } from "@/lib/labels";
-import { call, RecordsError, type StudentFile } from "@/lib/records";
+import { call, RecordsError, type Plan, type StudentFile } from "@/lib/records";
+import PlanSection from "./PlanSection";
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await currentUser();
@@ -16,12 +17,19 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
     throw e;
   }
   const { student, incidents } = file;
+  let plan: Plan | null = null;
+  try {
+    plan = await call<Plan>(`/students/${id}/plans/latest`, { staffId: me.staff_id });
+  } catch (e) {
+    if (!(e instanceof RecordsError && e.status === 404)) throw e;
+  }
   return (
     <>
       <Nav me={me} />
       <main>
         <h1>{student.name} <span className="muted">· {student.class_name}</span></h1>
         <p>רמת סיכון: <strong>{levelLabel(student.level)}</strong></p>
+        <PlanSection studentId={student.id} plan={plan} canBuild={me.permissions.includes("plan.create")} />
         <section className="card">
           <h2 style={{ marginTop: 0 }}>אירועים</h2>
           {incidents.length === 0 ? <p className="muted">אין אירועים מתועדים.</p> : (

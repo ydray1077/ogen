@@ -1,0 +1,75 @@
+from anonymize import anonymize
+from data import STAFF, STUDENTS, file_for
+
+INC = lambda desc: {"id": 1, "version": 1, "occurred_at": "2026-12-01T09:00:00+00:00", "types": ["violence"],
+                    "description": desc, "red_flag": False, "my_role": None}
+
+
+def anon(desc, me="דני כהן", others=("דני לוי", "טל אברהם", "רון ישראלי"), classes=("ח1", "ז2", "ט1"), staff=()):
+    students = [{"name": me, "class_name": classes[0]}] + [
+        {"name": n, "class_name": classes[i % len(classes)]} for i, n in enumerate(others, start=1)]
+    f = {"student": {"id": 1, **students[0]}, "incidents": [INC(desc)]}
+    return anonymize(f, students, list(staff))
+
+
+def test_shared_first_name_does_not_relabel_other_student():
+    text, aliases = anon("דני לוי היכה את דני כהן")
+    assert text.endswith("תלמיד ב' היכה את תלמיד א'")
+    assert aliases == {"תלמיד א'": "דני כהן", "תלמיד ב'": "דני לוי"}
+    assert "לוי" not in text and "כהן" not in text
+
+
+def test_ambiguous_first_name_alone_becomes_neutral():
+    text, _ = anon("דני צעק בהפסקה")
+    assert "דני" not in text
+    assert "תלמיד צעק" in text
+
+
+def test_unique_surname_alone_is_replaced():
+    text, _ = anon("כהן הרביץ ללוי")
+    assert text.endswith("תלמיד א' הרביץ לתלמיד ב'")
+
+
+def test_unique_first_name_alone_gets_alias():
+    text, _ = anon("רון דחף את דני כהן")
+    assert text.endswith("תלמיד ב' דחף את תלמיד א'")
+
+
+def test_every_class_removed_with_boundaries():
+    text, _ = anon("הגיע מכיתה ז2 לכיתה ח1, ושאל על ט10 ועל ז2")
+    for c in ("ז2", "ח1"):
+        assert c not in text
+    assert "ט10" in text  # not a class, must not be touched
+    assert "מכיתה" in text and "לכיתה" in text
+
+
+def test_short_name_not_matched_inside_words():
+    text, _ = anon("המורה ביטלה את הטיול, טל בכה", others=("טל אברהם",))
+    assert "ביטלה" in text
+    assert "טל בכה" not in text
+
+
+def test_staff_names_replaced():
+    text, _ = anon("המורה מיכל כהן הפרידה ביניהם", staff=("מיכל כהן",))
+    assert "מיכל" not in text and "כהן" not in text
+    assert "איש צוות" in text
+
+
+def test_shared_surname_between_staff_and_student_is_neutral():
+    text, _ = anon("כהן הגיע", staff=("מיכל כהן",))
+    assert "כהן" not in text
+
+
+def test_types_and_order_newest_first():
+    text, _ = anonymize(file_for(3), [{"name": s["name"], "class_name": s["class_name"]} for s in STUDENTS], STAFF)
+    first, second = text.strip().split("\n")[:2]
+    assert "2026-12-06" in first and "אלימות מילולית" in first and "חשש לפגיעה עצמית" in first
+    assert "2026-12-01" in second
+    for s in STUDENTS:
+        for part in s["name"].split():
+            assert part not in text
+
+
+def test_empty_name_ignored():
+    text, _ = anon("שקט", others=("", "רון ישראלי"))
+    assert "שקט" in text

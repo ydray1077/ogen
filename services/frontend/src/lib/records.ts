@@ -7,16 +7,28 @@ export class RecordsError extends Error {
   }
 }
 
-export async function call<T>(path: string, init: RequestInit & { staffId?: number } = {}): Promise<T> {
-  const headers: Record<string, string> = { "X-Service-Token": config.recordsToken, "Content-Type": "application/json" };
+type Target = { base: string; token: string; timeoutMs: number; name: string };
+const RECORDS: Target = { base: config.recordsUrl, token: config.recordsToken, timeoutMs: config.timeoutMs, name: "RECORDS" };
+const AGENT: Target = { base: config.agentUrl, token: config.agentToken, timeoutMs: config.planTimeoutMs, name: "AGENT" };
+
+export function call<T>(path: string, init: RequestInit & { staffId?: number } = {}): Promise<T> {
+  return request<T>(RECORDS, path, init);
+}
+
+export function callAgent<T>(path: string, init: RequestInit & { staffId?: number } = {}): Promise<T> {
+  return request<T>(AGENT, path, init);
+}
+
+async function request<T>(t: Target, path: string, init: RequestInit & { staffId?: number }): Promise<T> {
+  const headers: Record<string, string> = { "X-Service-Token": t.token, "Content-Type": "application/json" };
   if (init.staffId !== undefined) headers["X-Staff-Id"] = String(init.staffId);
   let res: Response;
   try {
-    res = await fetch(`${config.recordsUrl}${path}`, {
-      ...init, headers, cache: "no-store", signal: AbortSignal.timeout(config.timeoutMs),
+    res = await fetch(`${t.base}${path}`, {
+      ...init, headers, cache: "no-store", signal: AbortSignal.timeout(t.timeoutMs),
     });
   } catch {
-    throw new RecordsError(503, "RECORDS_UNAVAILABLE", "records did not answer");
+    throw new RecordsError(503, `${t.name}_UNAVAILABLE`, `${t.name.toLowerCase()} did not answer`);
   }
   const body = await res.json().catch(() => null);
   if (!res.ok) {
@@ -38,4 +50,13 @@ export type Alert = {
 };
 export type IncidentOut = {
   id: number; version: number; red_flag: boolean; students: { id: number; name: string }[];
+};
+
+export type PlanLine = {
+  kind: "must" | "must_not" | "recommended"; text: string; chunk_id: number; circular_number: string;
+  circular_title: string; section: string; section_title: string; quote: string;
+};
+export type Plan = {
+  id: number; version: number; lines: PlanLine[]; removed_lines: number; not_found_types: string[];
+  created_at: string; model: string;
 };

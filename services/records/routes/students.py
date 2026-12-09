@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import models
-from auth import Actor, require
+from auth import Actor, actor, require
 from db import get_session
 from errors import ApiError
 
@@ -71,3 +71,10 @@ def student_file(student_id: int, a: Actor = Depends(require("student.view")),
                                 description=v.description, red_flag=v.red_flag, my_role=role)
                    for v, role in rows],
         assessments=[], alerts=[])
+
+
+@router.get("/staff/names", response_model=list[str])
+def staff_names(_: Actor = Depends(actor), session: Session = Depends(get_session)):
+    """Names only, so the agent can remove them before text goes to a model."""
+    return list(session.scalars(select(models.Staff.name).where(models.Staff.active.is_(True))
+                                .order_by(models.Staff.name)))

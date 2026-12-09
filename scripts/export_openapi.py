@@ -12,6 +12,10 @@ service = sys.argv[1]
 root = Path(__file__).resolve().parent.parent
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://x:x@localhost:5432/x")
 os.environ.setdefault("SERVICE_TOKENS", "frontend:placeholder-token")
+for var in ("RECORDS_URL", "KNOWLEDGE_URL"):
+    os.environ.setdefault(var, "http://placeholder")
+for var in ("RECORDS_TOKEN", "KNOWLEDGE_TOKEN"):
+    os.environ.setdefault(var, "placeholder-token")
 sys.path.insert(0, str(root / "services" / service))
 
 from main import app  # noqa: E402

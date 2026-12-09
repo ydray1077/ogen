@@ -1,0 +1,68 @@
+import models
+from conftest import ADMIN, COUNSELOR, as_staff, staff_id
+from helpers import incident_body, rows
+
+AGENT = {"X-Service-Token": "test-agent-token"}
+
+LINE = {"kind": "must", "text": "ליידע את מנהל בית הספר", "chunk_id": 12, "circular_number": "418",
+        "circular_title": "אובדנות ילדים ובני נוער", "section": "4.1", "section_title": "יידוע",
+        "quote": "א. יש ליידע את מנהל בית הספר"}
+
+
+def plan(**kw):
+    return {"lines": [LINE], "removed_lines": 0, "not_found_types": [], "skill_version": "abc123",
+            "model": "us.anthropic.claude-sonnet-5-5", **kw}
+
+
+def as_agent(email):
+    return {**AGENT, "X-Staff-Id": str(staff_id(email))}
+
+
+def test_create_plan_versions(client):
+    a = client.post("/students/3/plans", json=plan(), headers=as_agent(COUNSELOR))
+    b = client.post("/students/3/plans", json=plan(removed_lines=2), headers=as_agent(COUNSELOR))
+    assert a.status_code == b.status_code == 201
+    assert (a.json()["version"], b.json()["version"]) == (1, 2)
+    assert b.json()["lines"][0]["quote"] == LINE["quote"]
+
+
+def test_create_plan_logs_access(client):
+    client.post("/students/3/plans", json=plan(), headers=as_agent(COUNSELOR))
+    log = rows(models.AccessLog, models.AccessLog.action == "create_plan")
+    assert len(log) == 1 and log[0].service == "agent" and log[0].staff_id == staff_id(COUNSELOR)
+
+
+def test_create_plan_needs_permission(client):
+    r = client.post("/students/3/plans", json=plan(), headers=as_agent(ADMIN))
+    assert r.status_code == 403
+
+
+def test_bad_kind_422(client):
+    r = client.post("/students/3/plans", json=plan(lines=[{**LINE, "kind": "maybe"}]), headers=as_agent(COUNSELOR))
+    assert r.status_code == 422
+
+
+def test_unknown_student_404(client):
+    r = client.post("/students/999/plans", json=plan(), headers=as_agent(COUNSELOR))
+    assert r.status_code == 404
+
+
+def test_latest_plan(client):
+    client.post("/students/3/plans", json=plan(), headers=as_agent(COUNSELOR))
+    client.post("/students/3/plans", json=plan(not_found_types=["other"]), headers=as_agent(COUNSELOR))
+    r = client.get("/students/3/plans/latest", headers=as_staff(COUNSELOR))
+    assert r.status_code == 200
+    assert r.json()["version"] == 2 and r.json()["not_found_types"] == ["other"]
+
+
+def test_latest_plan_404(client):
+    r = client.get("/students/3/plans/latest", headers=as_staff(COUNSELOR))
+    assert r.status_code == 404
+    assert r.json()["error"]["code"] == "PLAN_NOT_FOUND"
+
+
+def test_agent_reading_file_logs_service_agent(client):
+    client.post("/incidents", json=incident_body(student_ids=[3]), headers=as_staff(COUNSELOR))
+    client.get("/students/3/file", headers=as_agent(COUNSELOR))
+    log = rows(models.AccessLog, models.AccessLog.action == "view_file")
+    assert [x.service for x in log] == ["agent"]
