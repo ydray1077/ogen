@@ -1,0 +1,81 @@
+"""Run the plan cases against the real knowledge service and model, check each plan, print it for review.
+
+    uv run python eval/run_recommend.py            # all cases
+    uv run python eval/run_recommend.py r01        # cases whose id starts with r01
+
+Needs KNOWLEDGE_URL / KNOWLEDGE_TOKEN and AWS credentials (run on the server, or through an SSH tunnel).
+Every case is one Langfuse trace when LANGFUSE_* is set.
+"""
+import sys
+from datetime import date, timedelta
+from pathlib import Path
+
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import golden  # noqa: E402
+import plan_graph  # noqa: E402
+import tracing  # noqa: E402
+from clients import KnowledgeClient  # noqa: E402
+from config import settings  # noqa: E402
+from llm import make_llm  # noqa: E402
+
+HAT_HE = {"authoritative": "סמכותי", "responsible": "אחראי", "therapeutic": "טיפולי"}
+
+
+class CaseRecords(golden.FakeRecords):
+    def __init__(self, c: dict):
+        start = date(2026, 12, 9)
+        self._file = {
+            "student": {"id": 1, "name": "תלמיד בדיקה", "class_name": f"{c['grade']}1", "gender": c["gender"],
+                        "level": None},
+            "incidents": [{"id": i + 1, "kind": inc.get("kind", "incident"), "version": 1,
+                           "occurred_at": f"{start - timedelta(days=5 * i)}T09:00:00+00:00", "types": inc["types"],
+                           "description": inc["description"], "red_flag": False, "my_role": None}
+                          for i, inc in enumerate(c["incidents"])],
+            "assessments": [], "alerts": [], "emotion": None,
+        }
+
+
+def check(c: dict, plan: dict) -> list[str]:
+    lines, problems = plan["lines"], []
+    must = [l for l in lines if l["kind"] == "must"]
+    if not any(golden.matches(l, e) for l in must for e in c["must_cite"]):
+        problems.append(f"no 'must' line cites {[e['circular_number'] for e in c['must_cite']]}")
+    for hat in c["hats"]:
+        if not any(l.get("hat") == hat for l in lines):
+            problems.append(f"no {HAT_HE[hat]} recommendation")
+    text = " ".join(l["text"] for l in lines)
+    for b in c["banned"]:
+        if b in text:
+            problems.append(f"disproportionate: '{b}'")
+    for group in c["must_mention"]:
+        if not any(w in text for w in group):
+            problems.append(f"does not mention the event ({' / '.join(group)})")
+    return problems
+
+
+def main(prefix: str) -> int:
+    s = settings()
+    cases = [c for c in yaml.safe_load(Path(__file__).with_name("recommend_cases.yaml").read_text())["cases"]
+             if c["id"].startswith(prefix)]
+    llm, ok = make_llm(s.plan_model, s.aws_region), 0
+    for c in cases:
+        graph = plan_graph.build(llm, CaseRecords(c), KnowledgeClient(s.knowledge_url, s.knowledge_token),
+                                 model_name=s.plan_model, callbacks=tracing.callbacks())
+        plan = plan_graph.run(graph, 1)
+        problems = check(c, plan)
+        ok += not problems
+        print(f"\n=== {c['id']}  {'PASS' if not problems else 'FAIL: ' + '; '.join(problems)}")
+        for l in plan["lines"]:
+            src = (f"{l['circular_number']}/{l['section']}" if l.get("collection", "circulars") == "circulars"
+                   else f"{l['circular_number']} {l['section']}")
+            tag = HAT_HE.get(l.get("hat") or "", l["kind"])
+            print(f"  [{tag}] {l['text']}  ({src})")
+    print(f"\n{ok}/{len(cases)} cases pass")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1] if len(sys.argv) > 1 else ""))

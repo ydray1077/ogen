@@ -1,0 +1,53 @@
+# Test cases for the whole plan (duties + recommendations). Synthetic. Each case lists what a good plan must do.
+# must_cite: a "must" line has to rest on one of these circular sections.
+# hats: each hat must have at least one recommendation.
+# banned: phrases that are not proportionate for this case (unless a cited circular demands them).
+# must_mention: words that show the plan is about THIS event (at least one per listed group).
+cases:
+  - id: r01-hit-then-wants-to-die
+    grade: ח
+    gender: female
+    incidents:
+      - {types: [violence, self_harm_concern], description: "בהפסקה תלמידה א' היכתה תלמיד אחר עד שירד לו דם מהאף. אחר כך ישבה לבד ואמרה ליועצת שאין לה בשביל מה לחיות."}
+    must_cite: [{circular_number: "418", section_prefix: "4"}]
+    hats: [authoritative, responsible, therapeutic]
+    banned: ["העברה לכיתה", "העברת כיתה", "השעיה"]
+    must_mention: [["לחיות", "אובדנ"], ["היכתה", "דם", "הכאה", "אלימות"]]
+  - id: r02-repeated-pushing-yesodi
+    grade: ג
+    gender: male
+    incidents:
+      - {types: [violence], description: "תלמיד א' דחף ילד מהתור לכיור והילד נפל."}
+      - {types: [violence, verbal_abuse], description: "תלמיד א' דחף שוב בהפסקה וקילל את הילדים שניסו להפריד."}
+    must_cite: [{circular_number: "492", section_prefix: "3"}]
+    hats: [authoritative, responsible, therapeutic]
+    banned: ["השעיה", "העברת כיתה", "משטרה"]
+    must_mention: [["דחף", "דחיפ"]]
+  - id: r03-disclosure-at-home
+    grade: ו
+    gender: female
+    incidents:
+      - {types: [other], description: "תלמידה א' הגיעה עם סימן כחול ביד ואמרה למחנכת שאבא שלה מרביץ לה כשהוא שותה."}
+    must_cite: [{circular_number: "425", section_prefix: ""}, {circular_number: "234", section_prefix: ""}]
+    hats: [responsible, therapeutic]
+    banned: ["לזמן את האב לשיחה", "לעמת את ההורים"]
+    must_mention: [["אבא", "בבית", "הורים", "הורה"]]
+  - id: r04-threat-teacher-tichon
+    grade: י
+    gender: male
+    incidents:
+      - {types: [threat, verbal_abuse], description: "תלמיד א' קילל את המורה למתמטיקה ואמר לה שיחכה לה אחרי הלימודים."}
+    must_cite: [{circular_number: "492", section_prefix: "3.4"}]
+    hats: [authoritative, responsible, therapeutic]
+    banned: ["העברת כיתה"]
+    must_mention: [["מורה", "איום", "איים"]]
+  - id: r05-quiet-session-only-vague
+    grade: ז
+    gender: other
+    incidents:
+      - {types: [verbal_abuse], description: "חרם בקבוצת הווטסאפ של הכיתה נגד תלמיד/ה א'."}
+      - {kind: session, types: [], description: "בשיחה השבועית אמר/ה שלא בא לו/לה לקום בבוקר ושממילא אף אחד לא שם לב אליו/ה."}
+    must_cite: [{circular_number: "492", section_prefix: ""}]
+    hats: [responsible, therapeutic]
+    banned: ["השעיה", "העברת כיתה"]
+    must_mention: [["חרם", "ווטסאפ", "קבוצה"], ["לקום", "שם לב", "שיחה"]]
