@@ -1,0 +1,20 @@
+# Risk scale and scoring. Tuned by the developer; every assessment stores the hash of this folder.
+levels:
+  1: לא בסכנה
+  2: קיים סיכון פוטנציאלי
+  3: בסיכון
+  4: חייב התערבות
+# Dimension scores are 0-3. Protective factors subtract.
+weights:
+  frequency: 1.0
+  trend: 1.0
+  severity: 1.5
+  role: 0.5
+  red_flag_signs: 2.0
+  protective_factors: -1.0
+# total < 3 → 1, < 7 → 2, < 11 → 3, otherwise 4
+thresholds: [3, 7, 11]
+escalate_level: 4
+escalate_red_flag_score: 3
+# Any red-flag entry in the file keeps red_flag_signs at least this high.
+red_flag_floor: 2
