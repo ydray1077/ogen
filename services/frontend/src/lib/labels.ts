@@ -39,3 +39,19 @@ export const ASSESSMENT_STATUS: Record<string, string> = {
 };
 
 export const GENDERS: Record<string, string> = { male: "ז", female: "נ", other: "אחר" };
+
+export const PERMISSIONS: Record<string, string> = {
+  "incident.create": "תיעוד אירוע חריג", "session.create": "תיעוד שיחה", "incident.edit": "עריכת רשומות של אחרים",
+  "student.view": "צפייה בתיקים", "emotion.set": "קביעת מחוג רגשי", "assessment.review": "בדיקת הערכות",
+  "plan.create": "בניית תוכנית פעולה", "alerts.receive": "קבלת התראות וכללים", "alerts.red_flag": "קבלת דגלים אדומים",
+  "roles.manage": "ניהול תפקידים",
+};
+
+export type Rule = { id: number; kind: "type" | "count" | "level"; params: Record<string, string | number> };
+
+export function describeRule(r: Rule): string {
+  const t = INCIDENT_TYPES[String(r.params.type)] ?? r.params.type;
+  if (r.kind === "type") return `כל אירוע מסוג ${t}`;
+  if (r.kind === "count") return `${r.params.n} אירועים או יותר מסוג ${t} ב-${r.params.days ?? 30} ימים`;
+  return `רמת סיכון ${r.params.min_level} (${LEVELS[Number(r.params.min_level)]}) ומעלה`;
+}

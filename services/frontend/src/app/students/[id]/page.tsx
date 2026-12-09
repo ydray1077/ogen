@@ -3,6 +3,7 @@ import Nav from "@/components/Nav";
 import { currentUser } from "@/lib/auth";
 import { ASSESSMENT_STATUS, DIMENSIONS, fmtDate, GENDERS, INCIDENT_TYPES, levelLabel } from "@/lib/labels";
 import { call, RecordsError, type Plan, type StudentFile } from "@/lib/records";
+import EmotionCard from "./EmotionCard";
 import PlanSection from "./PlanSection";
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -48,6 +49,8 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             </section>
           );
         })()}
+        <EmotionCard studentId={student.id} dial={file.emotion} suggested={file.suggested_emotion}
+          canSet={me.permissions.includes("emotion.set")} />
         <PlanSection studentId={student.id} plan={plan} canBuild={me.permissions.includes("plan.create")} />
         <section className="card">
           <h2 style={{ marginTop: 0 }}>אירועים ושיחות</h2>
