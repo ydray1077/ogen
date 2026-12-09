@@ -10,6 +10,11 @@ class Settings(BaseSettings):
     database_url: str
     # "frontend:<secret>,agent:<secret>"
     service_tokens: str
+    # Services that may call without a staff member, and what they may do: "agent:student.view|assessment.write"
+    service_permissions: str = "agent:student.view|assessment.write"
+    queue_url: str | None = None
+    sns_topic_arn: str | None = None
+    aws_region: str = "us-east-1"
 
     @field_validator("service_tokens")
     @classmethod
@@ -17,6 +22,15 @@ class Settings(BaseSettings):
         if not parse_tokens(v):
             raise ValueError("SERVICE_TOKENS must look like 'name:secret,name:secret'")
         return v
+
+    @property
+    def service_perms(self) -> dict[str, frozenset[str]]:
+        out = {}
+        for part in self.service_permissions.split(","):
+            name, _, perms = part.strip().partition(":")
+            if name:
+                out[name] = frozenset(p for p in perms.split("|") if p)
+        return out
 
     @property
     def tokens(self) -> dict[str, str]:

@@ -46,8 +46,11 @@ def actor(request: Request, session: Session = Depends(get_session)) -> Actor:
     service = service_name(request)
     raw = request.headers.get("X-Staff-Id")
     if raw is None:
+        perms = settings().service_perms.get(service)
+        if perms:  # a service acting on its own (the agent's worker), with a fixed, small set of permissions
+            return Actor(service=service, staff_id=None, permissions=perms, name=service, role=None)
         raise unauthenticated("Missing staff id")
-    if not raw.isdigit():
+    if not (raw.isascii() and raw.isdigit()):
         raise unauthenticated("Invalid staff id")
     found = load_staff(session, int(raw))
     if not found:

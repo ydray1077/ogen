@@ -101,7 +101,9 @@ class Assessment(Base):
     incident_version: Mapped[int]
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
     status: Mapped[str] = mapped_column(String(20), default="pending")
+    patterns: Mapped[dict | None] = mapped_column(JSON)
     dimensions: Mapped[dict | None] = mapped_column(JSON)
+    why: Mapped[list | None] = mapped_column(JSON)
     level: Mapped[int | None]
     escalate: Mapped[bool | None]
     suggested_emotion: Mapped[str | None] = mapped_column(String(40))

@@ -12,13 +12,15 @@ dependencies = [
     "langchain-core>=0.3",
     "langchain-aws>=0.2",
     "langfuse>=2.50",
+    "pyyaml>=6.0",
+    "boto3>=1.35",
 ]
 
 [tool.uv]
 package = false
 
 [dependency-groups]
-dev = ["pytest>=8.3", "respx>=0.21", "pyyaml>=6.0"]
+dev = ["pytest>=8.3", "respx>=0.21", "moto[sqs]>=5.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

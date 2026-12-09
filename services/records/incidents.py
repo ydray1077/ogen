@@ -105,9 +105,13 @@ def _write_version(session: Session, actor: Actor, incident: models.Incident, ve
                                red_flag_terms=terms, edited_by=actor.staff_id)
     session.add(v)
     session.flush()
+    pending = []
     for s in students:
         session.add(models.Participant(incident_id=incident.id, incident_version=version, student_id=s.id))
-        session.add(models.Assessment(incident_id=incident.id, incident_version=version, student_id=s.id))
+        a = models.Assessment(incident_id=incident.id, incident_version=version, student_id=s.id)
+        session.add(a)
+        pending.append(a)
+    session.flush()
     if terms:
         reason = "Red flag: " + ", ".join(terms)
         for staff_id in _red_flag_recipients(session):
@@ -115,7 +119,8 @@ def _write_version(session: Session, actor: Actor, incident: models.Incident, ve
                                      kind="red_flag", reason=reason))
     session.add(models.Outbox(event_type="IncidentLogged", payload={
         "incident_id": incident.id, "kind": incident.kind, "version": version,
-        "student_ids": [s.id for s in students]}))
+        "student_ids": [s.id for s in students],
+        "assessments": [{"assessment_id": a.id, "student_id": a.student_id} for a in pending]}))
     return v
 
 
@@ -126,6 +131,8 @@ def _out(incident: models.Incident, v: models.IncidentVersion, students: list[mo
 
 
 def create(session: Session, actor: Actor, body: IncidentIn) -> IncidentOut:
+    if actor.staff_id is None:
+        raise ApiError(401, "UNAUTHENTICATED", "Logging needs a staff member")
     needed = PERMISSION[body.kind]
     if needed not in actor.permissions:
         raise ApiError(403, "FORBIDDEN", "Missing permission", {"permission": needed})
