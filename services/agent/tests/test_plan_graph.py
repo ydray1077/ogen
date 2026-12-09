@@ -271,3 +271,22 @@ def test_restore_matches_alias_letter_whatever_gender_the_model_wrote():
     aliases = {"תלמידה א'": "תמר פרץ", "תלמיד ב'": "נועם לוי"}
     assert restore_names("תלמיד א' היכה את תלמידה ב' ותלמיד ג' ראה", aliases) == \
         "תמר פרץ היכה את נועם לוי ותלמיד אחר ראה"
+
+
+@respx.mock
+def test_confirmed_dial_reaches_prompt(respx_mock):
+    f = file_for(3)
+    f["emotion"] = {"state": "fear", "intensity": 3, "set_by_name": "נועה ברק", "set_at": "2026-12-08T10:00:00"}
+    mock_ok(respx_mock, file=f)
+    llm = FakeLLM(GOOD)
+    run(llm, file=f)
+    assert "מצב רגשי שאושר: פחד / חרדה (עוצמה 3)" in llm.prompts[0]
+    assert "נועה" not in llm.prompts[0]
+
+
+@respx.mock
+def test_no_dial_is_unclear(respx_mock):
+    mock_ok(respx_mock)
+    llm = FakeLLM(GOOD)
+    run(llm)
+    assert "מצב רגשי שאושר: לא ברור" in llm.prompts[0]
