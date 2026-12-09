@@ -58,6 +58,17 @@ ENV
 fi
 sudo install -d -o ubuntu -g ubuntu /srv/ogen/circulars
 
+# Step 3: the assessment queue and the alert topic (values passed in by the operator, not secrets).
+if [ -n "${OGEN_QUEUE_URL:-}" ]; then
+  for f in records agent; do
+    grep -q '^QUEUE_URL=' /etc/ogen/$f.env || echo "QUEUE_URL=$OGEN_QUEUE_URL" >> /etc/ogen/$f.env
+  done
+  grep -q '^AWS_REGION=' /etc/ogen/records.env || echo "AWS_REGION=us-east-1" >> /etc/ogen/records.env
+fi
+if [ -n "${OGEN_SNS_TOPIC_ARN:-}" ]; then
+  grep -q '^SNS_TOPIC_ARN=' /etc/ogen/records.env || echo "SNS_TOPIC_ARN=$OGEN_SNS_TOPIC_ARN" >> /etc/ogen/records.env
+fi
+
 [ -d /home/ubuntu/ogen ] || git clone -q https://github.com/ydray1077/ogen.git /home/ubuntu/ogen
 
 sudo cp /home/ubuntu/ogen/deploy/ogen-*.service /etc/systemd/system/
@@ -66,5 +77,5 @@ sudo ln -sf /etc/nginx/sites-available/ogen /etc/nginx/sites-enabled/ogen
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t -q && sudo systemctl reload nginx
 sudo systemctl daemon-reload
-sudo systemctl enable -q ogen-records ogen-knowledge ogen-agent ogen-frontend
+sudo systemctl enable -q ogen-records ogen-knowledge ogen-agent ogen-agent-worker ogen-frontend
 echo "setup done"

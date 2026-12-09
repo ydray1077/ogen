@@ -10,6 +10,10 @@ Everything runs on one EC2 instance in us-east-1. All resources are tagged `Proj
 | IAM role + instance profile `yonathann-ogen-ec2` (SSM only for now; SQS, SNS, Bedrock come in later steps) | `arn:aws:iam::228281126655:role/yonathann-ogen-ec2` |
 | SSH key pair | `Yonathann us-key` |
 
+| SQS queue (visibility 180 s, DLQ after 3 receives) | `yonathann-ogen-assessments` → `yonathann-ogen-assessments-dlq` |
+| SNS topic (email subscription, confirmed by the owner) | `yonathann-ogen-alerts` |
+| Role policies | `bedrock-invoke` (3 models), `queue-and-alerts` (that queue, that topic) |
+
 ## Database
 
 PostgreSQL 16 with pgvector **on the EC2**, not RDS. RDS refused to start because the course account's default VPC has subnets in one availability zone only and RDS needs two; adding subnets to a shared VPC was not an option. This is the spec's stated fallback. Databases `records` and `knowledge` (pgvector enabled) belong to the `ubuntu` OS user and are reached over the local socket (peer auth, no password).

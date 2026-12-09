@@ -16,7 +16,7 @@ npm ci --silent
 set -a; . /etc/ogen/frontend.env; set +a
 npm run build --silent >/tmp/ogen-build.log 2>&1 || { tail -30 /tmp/ogen-build.log; exit 1; }
 
-sudo systemctl restart ogen-records ogen-knowledge ogen-agent ogen-frontend
+sudo systemctl restart ogen-records ogen-knowledge ogen-agent ogen-agent-worker ogen-frontend
 for i in $(seq 1 40); do
   curl -fsS http://127.0.0.1:8001/health >/dev/null 2>&1 && curl -fsS http://127.0.0.1:8002/health >/dev/null 2>&1 \
     && curl -fsS http://127.0.0.1:8003/health >/dev/null 2>&1 && curl -fsS -o /dev/null http://127.0.0.1/login && break
