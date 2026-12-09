@@ -74,3 +74,17 @@ def test_plan_line_keeps_the_entry_it_answers(client):
     assert r.status_code == 201
     got = client.get("/students/3/plans/latest", headers=as_staff(COUNSELOR)).json()["lines"]
     assert got[0]["entry"]["date"] == "2026-12-06" and got[1]["entry"] is None
+
+
+def test_recommended_line_keeps_hat_and_source_kind(client):
+    line = {**LINE, "kind": "recommended", "hat": "therapeutic", "collection": "psychology", "publisher": 'שפ"י',
+            "circular_number": "IL7", "section": "עמ' 12"}
+    r = client.post("/students/3/plans", json=plan(lines=[line]), headers=as_agent(COUNSELOR))
+    assert r.status_code == 201
+    got = client.get("/students/3/plans/latest", headers=as_staff(COUNSELOR)).json()["lines"][0]
+    assert got["hat"] == "therapeutic" and got["collection"] == "psychology" and got["publisher"] == 'שפ"י'
+
+
+def test_unknown_hat_422(client):
+    line = {**LINE, "kind": "recommended", "hat": "boss"}
+    assert client.post("/students/3/plans", json=plan(lines=[line]), headers=as_agent(COUNSELOR)).status_code == 422

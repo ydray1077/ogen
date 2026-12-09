@@ -25,14 +25,26 @@ def file_for(student_id=3, incidents=None):
 CHUNKS = [
     {"chunk_id": 101, "circular_number": "418", "circular_title": "אובדנות ילדים ובני נוער - מניעה והתערבות",
      "section": "4.1", "section_title": "יידוע", "text": "א. יש ליידע את מנהל בית הספר, ובהיעדרו - נציג מטעמו.",
-     "tags": ["self_harm_concern"], "score": 0.9},
+     "tags": ["self_harm_concern"], "score": 0.9, "collection": "circulars", "publisher": ""},
     {"chunk_id": 102, "circular_number": "492", "circular_title": "אקלים חינוכי מיטבי",
      "section": "3.2", "section_title": "טיפול באירועי אלימות", "text": "יש לטפל בכל אירוע אלימות באופן מיידי.",
-     "tags": ["violence"], "score": 0.8},
+     "tags": ["violence"], "score": 0.8, "collection": "circulars", "publisher": ""},
     {"chunk_id": 103, "circular_number": "492", "circular_title": "אקלים חינוכי מיטבי",
      "section": "1.6", "section_title": "בעלי תפקידים", "text": "היועץ החינוכי שותף לתכנית.",
-     "tags": ["general"], "score": 0.7},
+     "tags": ["general"], "score": 0.7, "collection": "circulars", "publisher": ""},
     {"chunk_id": 104, "circular_number": "443", "circular_title": "שימוש בסמים",
      "section": "2.1", "section_title": "כללי", "text": "סעיף על שימוש בחומרים.",
-     "tags": ["other"], "score": 0.6},
+     "tags": ["other"], "score": 0.6, "collection": "circulars", "publisher": ""},
+]
+
+
+PSYCH = [
+    {"chunk_id": 9001, "collection": "psychology", "circular_number": "IL7", "publisher": "שפ\"י",
+     "circular_title": "בוחרים בחיים", "section": "עמ' 12", "section_title": "בוחרים בחיים",
+     "text": "כשתלמיד מביע מחשבות אובדניות: להקשיב, לא להתווכח ולא לבטל, ולהפנות ליועצת.", "tags": ["self_harm_concern"],
+     "score": 0.7},
+    {"chunk_id": 9002, "collection": "psychology", "circular_number": "INT13", "publisher": "Schott Foundation",
+     "circular_title": "Restorative Practices", "section": "עמ' 4", "section_title": "Restorative Practices",
+     "text": "Restorative conversations ask the student who caused harm what happened and how to repair it.",
+     "tags": ["violence"], "score": 0.6},
 ]

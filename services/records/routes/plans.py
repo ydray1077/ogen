@@ -30,6 +30,9 @@ class PlanLine(BaseModel):
     section_title: str
     quote: str = Field(min_length=1)
     entry: Entry | None = None
+    hat: Literal["authoritative", "responsible", "therapeutic"] | None = None
+    collection: Literal["circulars", "psychology"] = "circulars"
+    publisher: str = ""
 
 
 class PlanIn(BaseModel):

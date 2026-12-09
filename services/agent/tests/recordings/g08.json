@@ -15,7 +15,11 @@
    "score": 0.8
   }
  ],
- "llm": "{\"lines\": [{\"kind\": \"must\", \"text\": \"לטפל לפי נוהל העישון\", \"chunk_id\": 20}]}",
+ "llm": [
+  "{\"summary\": \"מקרה מוקלט\", \"concerns\": [{\"title\": \"סוגיה\", \"type\": \"other\", \"query\": \"שאלה\"}]}",
+  "{\"lines\": [{\"kind\": \"must\", \"text\": \"לטפל לפי נוהל העישון\", \"chunk_id\": 20}]}",
+  "{\"lines\": []}"
+ ],
  "verdict": {
   "hit": false,
   "cited": false,

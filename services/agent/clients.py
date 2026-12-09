@@ -70,9 +70,9 @@ class KnowledgeClient:
         self.base = base.rstrip("/")
         self.headers = {"X-Service-Token": token}
 
-    def search(self, query: str, types: list[str], k: int = 8) -> list[dict]:
+    def search(self, query: str, types: list[str], k: int = 8, collection: str = "circulars") -> list[dict]:
         r = _call("POST", f"{self.base}/search", self.headers, "KNOWLEDGE_UNAVAILABLE",
-                  json={"query": query, "types": types, "k": k})
+                  json={"query": query, "types": types, "k": k, "collection": collection})
         _raise_for(r)
         return r.json()
 

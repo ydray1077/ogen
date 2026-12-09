@@ -633,6 +633,15 @@
             "title": "Circular Title",
             "type": "string"
           },
+          "collection": {
+            "default": "circulars",
+            "enum": [
+              "circulars",
+              "psychology"
+            ],
+            "title": "Collection",
+            "type": "string"
+          },
           "entry": {
             "anyOf": [
               {
@@ -643,6 +652,22 @@
               }
             ]
           },
+          "hat": {
+            "anyOf": [
+              {
+                "enum": [
+                  "authoritative",
+                  "responsible",
+                  "therapeutic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hat"
+          },
           "kind": {
             "enum": [
               "must",
@@ -650,6 +675,11 @@
               "recommended"
             ],
             "title": "Kind",
+            "type": "string"
+          },
+          "publisher": {
+            "default": "",
+            "title": "Publisher",
             "type": "string"
           },
           "quote": {

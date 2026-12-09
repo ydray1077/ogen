@@ -9,20 +9,29 @@ from langgraph.graph import END, StateGraph
 import skills_info
 from anonymize import TYPE_LABELS, anonymize
 from errors import ApiError
-from verify import check
+from verify import check, check_recommended
 
-K = 8
-QUERY_CHARS = 2000
+K_PER_CONCERN = 4
+K_PSYCH = 3
+MAX_CONCERNS = 4
+HATS = ("authoritative", "responsible", "therapeutic")
 
 
 class State(TypedDict, total=False):
+    """Everything one plan run reads is kept here, so later steps never fetch it again from records or
+    knowledge (the "cache" within a run)."""
     student_id: int
     file: dict
     types: list[str]
+    grade: str
     text: str
     aliases: dict
-    chunks: list[dict]
-    lines: list[dict]
+    summary: str
+    concerns: list[dict]
+    circ: dict
+    psych: dict
+    duties: list[dict]
+    recs: list[dict]
     kept: list[dict]
     removed: int
     plan: dict
@@ -60,87 +69,146 @@ def _fence(text: str) -> str:
     return text.replace("<file>", "").replace("</file>", "")
 
 
-def _parse(raw: str) -> list[dict]:
+def _parse(raw: str, key: str = "lines") -> list:
     start, end = raw.index("{"), raw.rindex("}") + 1
     data = json.loads(raw[start:end])
-    lines = data["lines"]
-    if not isinstance(lines, list):
-        raise ValueError("lines is not a list")
-    return lines
+    value = data[key]
+    if not isinstance(value, list):
+        raise ValueError(f"{key} is not a list")
+    return value
+
+
+def _parse_obj(raw: str) -> dict:
+    data = json.loads(raw[raw.index("{"):raw.rindex("}") + 1])
+    if not isinstance(data, dict):
+        raise ValueError("not an object")
+    return data
+
+
+def _sources(chunks: list[dict]) -> str:
+    out = []
+    for c in chunks:
+        where = (f"חוזר מנכ\"ל {c['circular_number']}, סעיף {c['section']}" if c.get("collection", "circulars") == "circulars"
+                 else f"{c.get('publisher', '')} — {c['circular_title']}, {c['section']}")
+        out.append(f"[{c['chunk_id']}] ({where})\n{c['text']}")
+    return "\n\n".join(out) or "(לא נמצאו קטעים)"
+
+
+def _grade(class_name: str | None) -> str:
+    """'ח1' → 'ח' (grade only, not the class): the model needs the developmental stage, not who the child is."""
+    letters = "".join(ch for ch in (class_name or "") if "\u05D0" <= ch <= "\u05EA")
+    return letters or "לא ידועה"
 
 
 def build(llm, records, knowledge, model_name: str = "", callbacks: list | None = None):
+    def ask(messages, run_name: str, parse):
+        config = {"callbacks": callbacks or [], "run_name": run_name,
+                  "metadata": {"student_alias": "תלמיד א'", "skill_version": skills_info.version()}}
+
+        def once(msgs) -> str:
+            try:
+                return text_of(llm.invoke(msgs, config=config).content)
+            except ApiError:
+                raise
+            except Exception as e:  # Bedrock: throttling, timeout, validation
+                raise ApiError(502, "AI_UNAVAILABLE", "The model did not answer") from e
+
+        raw = once(messages)
+        try:
+            return parse(raw)
+        except (ValueError, KeyError, TypeError) as e:
+            raw = once(messages + [HumanMessage(f"התשובה הקודמת לא הייתה JSON תקין ({e}). החזר JSON בלבד בפורמט שהוגדר.")])
+            try:
+                return parse(raw)
+            except (ValueError, KeyError, TypeError) as e2:
+                raise ApiError(502, "AI_UNAVAILABLE", "The model did not return a valid answer") from e2
+
+    def shared(s: State) -> SystemMessage:
+        """The part every step after analysis shares — identical text, so Bedrock serves it from its prompt cache."""
+        text = (f"{skills_info.read('plan-prompt.md')}\n\nסיכום המקרה: {s['summary']}\nשכבה: {s['grade']}\n\n"
+                f"התיק:\n<file>\n{_fence(s['text'])}\n</file>")
+        return SystemMessage(content=[{"type": "text", "text": text}, {"cachePoint": {"type": "default"}}])
+
     def load(s: State) -> State:
         f = records.file(s["student_id"])
         incidents = [i for i in f["incidents"] if i.get("kind", "incident") == "incident"]
         if not incidents:  # sessions alone are context, not something a circular is searched for
             raise ApiError(409, "NOTHING_TO_PLAN", "No incidents logged for this student")
         types = sorted({t for i in incidents for t in i["types"]})
-        return {"file": f, "types": types}
+        return {"file": f, "types": types, "grade": _grade(f["student"].get("class_name"))}
 
     def anon(s: State) -> State:
         text, aliases = anonymize(s["file"], records.students(), records.staff_names())
         return {"text": text, "aliases": aliases}
 
-    def search(s: State) -> State:
-        return {"chunks": knowledge.search(s["text"][:QUERY_CHARS], s["types"], K)}
+    def analyze(s: State) -> State:
+        human = f"סוגי האירועים בתיק: {', '.join(s['types'])}\n\nהתיק:\n<file>\n{_fence(s['text'])}\n</file>"
+        data = ask([SystemMessage(skills_info.read("plan-analyze.md")), HumanMessage(human)], "plan-analyze", _parse_obj)
+        allowed = set(s["types"]) | {"other"}
+        concerns = []
+        for c in (data.get("concerns") or [])[:MAX_CONCERNS]:
+            if not isinstance(c, dict) or not str(c.get("query") or "").strip():
+                continue
+            t = c.get("type") if c.get("type") in allowed else s["types"][0]
+            concerns.append({"title": str(c.get("title") or ""), "type": t, "query": str(c["query"])[:300]})
+        if not concerns:  # the model found nothing: one concern per incident type, asked with the latest entry
+            latest = s["text"].split("\n")[0]
+            concerns = [{"title": TYPE_LABELS.get(t, t), "type": t, "query": f"{TYPE_LABELS.get(t, t)}: {latest}"[:300]}
+                        for t in s["types"]]
+        return {"summary": str(data.get("summary") or ""), "concerns": concerns}
 
-    def _ask(messages, config) -> str:
-        try:
-            return text_of(llm.invoke(messages, config=config).content)
-        except ApiError:
-            raise
-        except Exception as e:  # Bedrock: throttling, timeout, validation
-            raise ApiError(502, "AI_UNAVAILABLE", "The model did not answer") from e
+    def retrieve(s: State) -> State:
+        circ, psych = {}, {}
+        for c in s["concerns"]:
+            for hit in knowledge.search(c["query"], [c["type"]], K_PER_CONCERN):
+                circ.setdefault(hit["chunk_id"], {**hit, "concern": c["title"]})
+            for hit in knowledge.search(c["query"], [], K_PSYCH, collection="psychology"):
+                psych.setdefault(hit["chunk_id"], hit)
+        return {"circ": circ, "psych": psych}
 
-    def write(s: State) -> State:
-        sources = "\n\n".join(f"[{c['chunk_id']}] ({c['circular_title']}, סעיף {c['section']})\n{c['text']}"
-                              for c in s["chunks"]) or "(לא נמצאו סעיפים)"
-        approaches = skills_info.read("emotion-approaches.md")
-        human = (f"סוגי האירועים בתיק: {', '.join(TYPE_LABELS.get(t, t) for t in s['types'])}\n"
-                 f"מצב רגשי שאושר: {_dial(s['file'].get('emotion'))}\n\nהתיק:\n<file>\n{_fence(s['text'])}\n</file>\n\nסעיפים מחוזרי המנכ\"ל:\n{sources}\n\n"
-                 f"גישות לפי מצב רגשי:\n{approaches}")
-        messages = [SystemMessage(skills_info.read("plan-prompt.md")), HumanMessage(human)]
-        config = {"callbacks": callbacks or [], "run_name": "action-plan",
-                  "metadata": {"student_alias": "תלמיד א'", "skill_version": skills_info.version()}}
-        raw = _ask(messages, config)
-        try:
-            return {"lines": _parse(raw)}
-        except (ValueError, KeyError, TypeError) as e:
-            retry = messages + [HumanMessage(f"התשובה הקודמת לא הייתה JSON תקין ({e}). החזר JSON בלבד בפורמט שהוגדר.")]
-            raw = _ask(retry, config)
-            try:
-                return {"lines": _parse(raw)}
-            except (ValueError, KeyError, TypeError) as e2:
-                raise ApiError(502, "AI_UNAVAILABLE", "The model did not return a valid plan") from e2
+    def duties(s: State) -> State:
+        by_concern = "\n\n".join(
+            f"סוגיה: {c['title']}\n" + _sources([h for h in s["circ"].values() if h["concern"] == c["title"]])
+            for c in s["concerns"])
+        human = f"{skills_info.read('plan-duties.md')}\n\nהסעיפים לכל סוגיה:\n{by_concern}"
+        return {"duties": ask([shared(s), HumanMessage(human)], "plan-duties", _parse)}
+
+    def recommend(s: State) -> State:
+        agreed = "\n".join(f"- {d.get('kind')}: {d.get('text')}" for d in s["duties"] if isinstance(d, dict))
+        human = (f"{skills_info.read('plan-recommend.md')}\n\nצעדי חובה ואיסור שכבר נקבעו:\n{agreed or '(אין)'}\n\n"
+                 f"מצב רגשי שאושר: {_dial(s['file'].get('emotion'))}\n\n"
+                 f"גישות לפי מצב רגשי:\n{skills_info.read('emotion-approaches.md')}\n\n"
+                 f"קטעים ממקורות מקצועיים:\n{_sources(list(s['psych'].values()))}\n\n"
+                 f"קטעים מחוזרי המנכ\"ל (אפשר להישען גם עליהם):\n{_sources(list(s['circ'].values()))}")
+        return {"recs": ask([shared(s), HumanMessage(human)], "plan-recommend", _parse)}
 
     def verify_node(s: State) -> State:
-        retrieved = {c["chunk_id"]: c for c in s["chunks"]}
-        kept, removed = check(s["lines"], retrieved, set(s["types"]))
+        kept, removed = check(s["duties"], s["circ"], set(s["types"]), kinds=("must", "must_not"))
+        recs, removed_r = check_recommended(s["recs"], {**s["circ"], **s["psych"]}, HATS)
         by_date: dict[str, dict] = {}
         for e in sorted(s["file"]["incidents"], key=lambda e: e["occurred_at"]):
             by_date[e["occurred_at"][:10]] = {"date": e["occurred_at"][:10], "kind": e.get("kind", "incident"),
                                               "types": e["types"]}
-        for line in kept:
-            # The model wrote with aliases; staff read real names. Names never went to the model.
+        lines = kept + recs
+        for line in lines:
             line["text"] = restore_names(line["text"], s["aliases"])
             line["entry"] = by_date.get((line.get("entry") or "")[:10])
-        return {"kept": kept, "removed": removed}
+        return {"kept": lines, "removed": removed + removed_r}
 
     def save(s: State) -> State:
-        counts = knowledge.coverage(s["types"])  # the whole corpus, not just the top 8
+        counts = knowledge.coverage(s["types"])  # the whole corpus, not just what this run retrieved
         plan = {"lines": s["kept"], "removed_lines": s["removed"],
                 "not_found_types": [t for t in s["types"] if not counts.get(t)],
                 "skill_version": skills_info.version(), "model": model_name or "unknown"}
         return {"plan": records.save_plan(s["student_id"], plan)}
 
     g = StateGraph(State)
-    for name, fn in [("load", load), ("anonymize", anon), ("search", search), ("write", write),
-                     ("verify", verify_node), ("save", save)]:
+    steps = [("load", load), ("anonymize", anon), ("analyze", analyze), ("retrieve", retrieve), ("duties", duties),
+             ("recommend", recommend), ("verify", verify_node), ("save", save)]
+    for name, fn in steps:
         g.add_node(name, fn)
     g.set_entry_point("load")
-    for a, b in [("load", "anonymize"), ("anonymize", "search"), ("search", "write"), ("write", "verify"),
-                 ("verify", "save")]:
+    for (a, _), (b, _) in zip(steps, steps[1:]):
         g.add_edge(a, b)
     g.add_edge("save", END)
     return g.compile()

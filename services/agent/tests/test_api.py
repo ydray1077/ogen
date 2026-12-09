@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 import main
 from data import CHUNKS, STAFF, STUDENTS, file_for
-from test_plan_graph import GOOD, FakeLLM, K, R
+from test_plan_graph import REPLIES, FakeLLM, K, R, _search
 
 FE = {"X-Service-Token": "frontend-at-agent-token", "X-Staff-Id": "5"}
 ME = {"staff_id": 5, "name": "נועה", "role": "יועצת", "permissions": ["plan.create", "student.view"]}
@@ -23,12 +23,12 @@ def test_api_builds_plan(respx_mock):
     respx_mock.get(f"{R}/students/3/file").mock(return_value=httpx.Response(200, json=file_for(3)))
     respx_mock.get(f"{R}/students").mock(return_value=httpx.Response(200, json=STUDENTS))
     respx_mock.get(f"{R}/staff/names").mock(return_value=httpx.Response(200, json=STAFF))
-    respx_mock.post(f"{K}/search").mock(return_value=httpx.Response(200, json=CHUNKS))
+    respx_mock.post(f"{K}/search").mock(side_effect=_search)
     respx_mock.get(f"{K}/coverage").mock(return_value=httpx.Response(200, json={"violence": 3, "verbal_abuse": 2,
                                                                                "self_harm_concern": 4}))
     save = respx_mock.post(f"{R}/students/3/plans").mock(
         side_effect=lambda req: httpx.Response(201, json={**json.loads(req.content), "id": 1, "version": 4}))
-    r = client(FakeLLM(GOOD)).post("/plans", json={"student_id": 3}, headers=FE)
+    r = client(FakeLLM(*REPLIES)).post("/plans", json={"student_id": 3}, headers=FE)
     assert r.status_code == 201, r.text
     assert r.json()["version"] == 4
     assert save.calls.last.request.headers["X-Staff-Id"] == "5"
