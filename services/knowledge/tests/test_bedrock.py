@@ -65,3 +65,32 @@ class ReasoningRuntime(FakeRuntime):
 
 def test_tagger_reads_text_after_reasoning_block():
     assert HaikuTagger(ReasoningRuntime()).tags("x", "y") == ["threat"]
+
+
+class Throttled(Exception):
+    response = {"Error": {"Code": "ThrottlingException"}}
+
+
+class FlakyRuntime(FakeRuntime):
+    def __init__(self, fails):
+        super().__init__()
+        self.fails = fails
+
+    def invoke_model(self, modelId, body):
+        if self.fails:
+            self.fails -= 1
+            raise Throttled()
+        return super().invoke_model(modelId, body)
+
+
+def test_embedder_backs_off_on_throttling():
+    rt = FlakyRuntime(fails=2)
+    out = CohereEmbedder(rt, sleep=lambda s: None).embed(["a", "b"], "document")
+    assert len(out) == 2
+
+
+def test_embedder_gives_up_after_retries():
+    import pytest
+    rt = FlakyRuntime(fails=99)
+    with pytest.raises(Throttled):
+        CohereEmbedder(rt, sleep=lambda s: None).embed(["a"], "document")
