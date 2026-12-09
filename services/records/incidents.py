@@ -1,0 +1,151 @@
+"""Writing incidents: versions, participants, pending assessments, red-flag alerts, outbox."""
+from datetime import datetime, timedelta, timezone
+from typing import Literal, get_args
+
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+import models
+import red_flags
+from auth import Actor
+from errors import ApiError
+
+IncidentType = Literal["violence", "harassment", "threat", "verbal_abuse", "self_harm_concern", "other"]
+TYPE_ORDER: tuple[str, ...] = get_args(IncidentType)
+FUTURE_TOLERANCE = timedelta(minutes=5)
+EDITED_MARK = " (incident edited)"
+
+
+class IncidentIn(BaseModel):
+    occurred_at: datetime
+    types: list[IncidentType] = Field(min_length=1)
+    student_ids: list[int] = Field(min_length=1)
+    description: str
+
+    @field_validator("occurred_at")
+    @classmethod
+    def _not_future(cls, v: datetime) -> datetime:
+        if v.tzinfo is None:
+            v = v.replace(tzinfo=timezone.utc)
+        if v > datetime.now(timezone.utc) + FUTURE_TOLERANCE:
+            raise ValueError("occurred_at is in the future")
+        return v
+
+    @field_validator("description")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("description is empty")
+        return v.strip()
+
+    @field_validator("types")
+    @classmethod
+    def _canonical_types(cls, v: list[str]) -> list[str]:
+        """Unique, in the fixed order of IncidentType, so the same set always compares equal."""
+        return [t for t in TYPE_ORDER if t in v]
+
+    @field_validator("student_ids")
+    @classmethod
+    def _dedupe(cls, v: list[int]) -> list[int]:
+        return sorted(set(v))
+
+
+class StudentRef(BaseModel):
+    id: int
+    name: str
+
+
+class IncidentOut(BaseModel):
+    id: int
+    version: int
+    occurred_at: datetime
+    types: list[str]
+    description: str
+    students: list[StudentRef]
+    red_flag: bool
+    assessment_status: str
+
+
+def _check_students(session: Session, ids: list[int]) -> list[models.Student]:
+    found = session.scalars(select(models.Student).where(models.Student.id.in_(ids))).all()
+    missing = sorted(set(ids) - {s.id for s in found})
+    if missing:
+        raise ApiError(404, "STUDENT_NOT_FOUND", "Unknown student", {"student_ids": missing})
+    return sorted(found, key=lambda s: s.id)
+
+
+def _red_flag_recipients(session: Session) -> list[int]:
+    return list(session.scalars(
+        select(models.Staff.id)
+        .join(models.RolePermission, models.RolePermission.role_id == models.Staff.role_id)
+        .where(models.RolePermission.permission == "alerts.red_flag", models.Staff.active.is_(True))
+    ))
+
+
+def _write_version(session: Session, actor: Actor, incident: models.Incident, version: int,
+                   body: IncidentIn, students: list[models.Student]) -> models.IncidentVersion:
+    terms = red_flags.check(body.description, body.types)
+    v = models.IncidentVersion(incident_id=incident.id, version=version, occurred_at=body.occurred_at,
+                               types=body.types, description=body.description, red_flag=bool(terms),
+                               red_flag_terms=terms, edited_by=actor.staff_id)
+    session.add(v)
+    session.flush()
+    for s in students:
+        session.add(models.Participant(incident_id=incident.id, incident_version=version, student_id=s.id))
+        session.add(models.Assessment(incident_id=incident.id, incident_version=version, student_id=s.id))
+    if terms:
+        reason = "Red flag: " + ", ".join(terms)
+        for staff_id in _red_flag_recipients(session):
+            session.add(models.Alert(staff_id=staff_id, incident_id=incident.id, incident_version=version,
+                                     kind="red_flag", reason=reason))
+    session.add(models.Outbox(event_type="IncidentLogged", payload={
+        "incident_id": incident.id, "version": version, "student_ids": [s.id for s in students]}))
+    return v
+
+
+def _out(incident: models.Incident, v: models.IncidentVersion, students: list[models.Student]) -> IncidentOut:
+    return IncidentOut(id=incident.id, version=v.version, occurred_at=v.occurred_at, types=v.types,
+                       description=v.description, students=[StudentRef(id=s.id, name=s.name) for s in students],
+                       red_flag=v.red_flag, assessment_status="pending")
+
+
+def create(session: Session, actor: Actor, body: IncidentIn) -> IncidentOut:
+    students = _check_students(session, body.student_ids)
+    incident = models.Incident(created_by=actor.staff_id, current_version=1)
+    session.add(incident)
+    session.flush()
+    v = _write_version(session, actor, incident, 1, body, students)
+    session.commit()
+    return _out(incident, v, students)
+
+
+def _same(v: models.IncidentVersion, student_ids: list[int], body: IncidentIn) -> bool:
+    return (v.occurred_at == body.occurred_at and v.types == body.types and v.description == body.description
+            and student_ids == body.student_ids)
+
+
+def edit(session: Session, actor: Actor, incident_id: int, body: IncidentIn) -> IncidentOut:
+    incident = session.get(models.Incident, incident_id, with_for_update=True)
+    if not incident:
+        raise ApiError(404, "INCIDENT_NOT_FOUND", "Unknown incident")
+    if incident.created_by != actor.staff_id and "incident.edit" not in actor.permissions:
+        raise ApiError(403, "FORBIDDEN", "Missing permission", {"permission": "incident.edit"})
+    current = session.get(models.IncidentVersion, (incident.id, incident.current_version))
+    current_ids = sorted(session.scalars(select(models.Participant.student_id).where(
+        models.Participant.incident_id == incident.id,
+        models.Participant.incident_version == incident.current_version)))
+    if _same(current, current_ids, body):
+        students = _check_students(session, current_ids)
+        return _out(incident, current, students)
+    students = _check_students(session, body.student_ids)
+    a = models.Assessment
+    session.execute(update(a).where(a.incident_id == incident.id, a.incident_version == incident.current_version,
+                                    a.status.in_(["pending", "pending_review"])).values(status="superseded"))
+    al = models.Alert
+    session.execute(update(al).where(al.incident_id == incident.id, ~al.reason.endswith(EDITED_MARK))
+                    .values(reason=al.reason + EDITED_MARK))
+    incident.current_version += 1
+    v = _write_version(session, actor, incident, incident.current_version, body, students)
+    session.commit()
+    return _out(incident, v, students)

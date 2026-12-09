@@ -1,0 +1,13 @@
+[Unit]
+Description=Ogen records service
+After=network.target postgresql.service
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/ogen/services/records
+EnvironmentFile=/etc/ogen/records.env
+ExecStart=/home/ubuntu/.local/bin/uv run --no-dev uvicorn main:app --host 127.0.0.1 --port 8001
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

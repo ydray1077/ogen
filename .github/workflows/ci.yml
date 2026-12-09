@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  records:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ogen
+          POSTGRES_PASSWORD: ogen
+          POSTGRES_DB: records_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ogen" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: services/records
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://ogen:ogen@localhost:5432/records_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run pytest -q
+
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Re-export and compare
+        working-directory: services/records
+        run: |
+          uv sync --locked
+          uv run python ../../scripts/export_openapi.py records
+      - run: git diff --exit-code contracts/
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/frontend
+    env:
+      RECORDS_URL: http://127.0.0.1:8001
+      RECORDS_SERVICE_TOKEN: ci-dummy-token
+      SESSION_SECRET: ci-dummy-secret-ci-dummy-secret-ci-1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

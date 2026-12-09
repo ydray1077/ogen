@@ -1,0 +1,45 @@
+import { notFound } from "next/navigation";
+import Nav from "@/components/Nav";
+import { currentUser } from "@/lib/auth";
+import { fmtDate, INCIDENT_TYPES, levelLabel } from "@/lib/labels";
+import { call, RecordsError, type StudentFile } from "@/lib/records";
+
+export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
+  const me = await currentUser();
+  const { id } = await params;
+  if (!/^\d+$/.test(id)) notFound();
+  let file: StudentFile;
+  try {
+    file = await call<StudentFile>(`/students/${id}/file`, { staffId: me.staff_id });
+  } catch (e) {
+    if (e instanceof RecordsError && e.status === 404) notFound();
+    throw e;
+  }
+  const { student, incidents } = file;
+  return (
+    <>
+      <Nav me={me} />
+      <main>
+        <h1>{student.name} <span className="muted">· {student.class_name}</span></h1>
+        <p>רמת סיכון: <strong>{levelLabel(student.level)}</strong></p>
+        <section className="card">
+          <h2 style={{ marginTop: 0 }}>אירועים</h2>
+          {incidents.length === 0 ? <p className="muted">אין אירועים מתועדים.</p> : (
+            <table>
+              <thead><tr><th>מתי</th><th>סוגים</th><th>תיאור</th></tr></thead>
+              <tbody>
+                {incidents.map((i) => (
+                  <tr key={`${i.id}-${i.version}`}>
+                    <td>{fmtDate(i.occurred_at)}</td>
+                    <td>{i.types.map((t) => INCIDENT_TYPES[t] ?? t).join(", ")}{i.red_flag && <div className="flag">דגל אדום</div>}</td>
+                    <td style={{ whiteSpace: "pre-wrap" }}>{i.description}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      </main>
+    </>
+  );
+}

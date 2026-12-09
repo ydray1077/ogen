@@ -1,0 +1,33 @@
+# DRAFT — must be checked by a professional before any real use.
+#
+# Red-flag terms. A match raises an immediate alert to everyone with `alerts.red_flag`,
+# whatever the AI assessment says. Matching (see red_flags.py):
+#   - niqqud is stripped and punctuation becomes a space;
+#   - a term may start after up to 3 one-letter prefixes (ו ה ש ב ל כ מ);
+#   - a term never matches in the middle of a longer word;
+#   - negation is ignored on purpose: when in doubt, fire.
+# Known false positive, accepted: "שלמות" (perfection) reads as ש + "למות".
+terms:
+  - למות
+  - להתאבד
+  - התאבדות
+  - להרוג את עצמי
+  - לפגוע בעצמי
+  - פוגע בעצמו
+  - פוגעת בעצמה
+  - לחתוך את עצמי
+  - חותך את עצמו
+  - חותכת את עצמה
+  - לא רוצה לחיות
+  - אין טעם לחיות
+  - להיעלם מהעולם
+  - מרביץ לי בבית
+  - מרביצה לי בבית
+  - מכים אותי בבית
+  - נוגע בי
+  - נוגעת בי
+  - פגיעה מינית
+  - הטרדה מינית
+# A type here flags the incident when it is among the incident's types, whatever the text says.
+always_flag_types:
+  - self_harm_concern
