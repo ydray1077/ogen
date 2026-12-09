@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Nav from "@/components/Nav";
 import { currentUser } from "@/lib/auth";
-import { ASSESSMENT_STATUS, DIMENSIONS, fmtDate, INCIDENT_TYPES, levelLabel } from "@/lib/labels";
+import { ASSESSMENT_STATUS, DIMENSIONS, fmtDate, GENDERS, INCIDENT_TYPES, levelLabel } from "@/lib/labels";
 import { call, RecordsError, type Plan, type StudentFile } from "@/lib/records";
 import PlanSection from "./PlanSection";
 
@@ -27,7 +27,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
     <>
       <Nav me={me} />
       <main>
-        <h1>{student.name} <span className="muted">· {student.class_name}</span></h1>
+        <h1>{student.name} <span className="muted">· {student.class_name} · מין: {GENDERS[student.gender] ?? student.gender}</span></h1>
         <p>רמת סיכון: <strong>{levelLabel(student.level)}</strong>
           {student.level_since && <span className="muted"> · מאז {fmtDate(student.level_since)}</span>}</p>
         {file.assessments.length > 0 && (() => {

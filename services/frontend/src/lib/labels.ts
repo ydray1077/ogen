@@ -37,3 +37,5 @@ export const ASSESSMENT_STATUS: Record<string, string> = {
   pending: "ההערכה בתהליך", pending_review: "ממתינה לבדיקת איש מקצוע", confirmed: "אושרה", changed: "שונתה בבדיקה",
   failed: "ההערכה נכשלה",
 };
+
+export const GENDERS: Record<string, string> = { male: "ז", female: "נ", other: "אחר" };

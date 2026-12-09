@@ -39,7 +39,7 @@ async function request<T>(t: Target, path: string, init: RequestInit & { staffId
 }
 
 export type Me = { staff_id: number; name: string; role: string; permissions: string[] };
-export type Student = { id: number; name: string; class_name: string; level: number | null };
+export type Student = { id: number; name: string; class_name: string; gender: "male" | "female" | "other"; level: number | null };
 export type FileIncident = {
   id: number; kind: "incident" | "session"; version: number; occurred_at: string; types: string[]; description: string; red_flag: boolean; my_role: string | null;
 };
