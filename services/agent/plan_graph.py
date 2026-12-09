@@ -36,11 +36,12 @@ def text_of(content) -> str:
 
 
 def restore_names(text: str, aliases: dict[str, str]) -> str:
-    """Aliases back to names for staff. An alias the file never gave (the model inventing "תלמיד ב'" for an
-    unnamed child) becomes "תלמיד אחר", so staff are never pointed at the wrong child."""
-    for alias in sorted(aliases, key=len, reverse=True):
-        text = text.replace(alias, aliases[alias])
-    return re.sub(r"תלמיד(?:ה|/ה)? [\u05D0-\u05EA]'", "תלמיד אחר", text)
+    """Aliases back to names for staff. Matched by the alias letter, whatever gender form the model used
+    ("תלמיד א'" for "תלמידה א'"). A letter the file never gave becomes "תלמיד אחר", so staff are never
+    pointed at the wrong child."""
+    by_letter = {a.rstrip("'")[-1]: name for a, name in aliases.items()}
+    return re.sub(r"תלמיד(?:ה|/ה)? ([\u05D0-\u05EA])'",
+                  lambda m: by_letter.get(m.group(1), "תלמיד אחר"), text)
 
 
 def _fence(text: str) -> str:

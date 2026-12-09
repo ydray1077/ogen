@@ -264,3 +264,10 @@ def test_restore_handles_gendered_aliases():
     aliases = {"תלמידה א'": "רותם לוי", "תלמיד/ה ג'": "שי פרץ"}
     assert restore_names("לשוחח עם תלמידה א' ועם תלמיד/ה ג' ועם תלמידה ד'", aliases) == \
         "לשוחח עם רותם לוי ועם שי פרץ ועם תלמיד אחר"
+
+
+def test_restore_matches_alias_letter_whatever_gender_the_model_wrote():
+    from plan_graph import restore_names
+    aliases = {"תלמידה א'": "תמר פרץ", "תלמיד ב'": "נועם לוי"}
+    assert restore_names("תלמיד א' היכה את תלמידה ב' ותלמיד ג' ראה", aliases) == \
+        "תמר פרץ היכה את נועם לוי ותלמיד אחר ראה"
