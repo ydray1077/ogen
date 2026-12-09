@@ -1,5 +1,6 @@
 ALL: frozenset[str] = frozenset({
     "incident.create",
+    "session.create",
     "incident.edit",
     "student.view",
     "emotion.set",

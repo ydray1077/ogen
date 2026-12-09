@@ -108,6 +108,10 @@
             "title": "Id",
             "type": "integer"
           },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
           "my_role": {
             "anyOf": [
               {
@@ -142,6 +146,7 @@
         },
         "required": [
           "id",
+          "kind",
           "version",
           "occurred_at",
           "types",
@@ -209,6 +214,15 @@
             "title": "Description",
             "type": "string"
           },
+          "kind": {
+            "default": "incident",
+            "enum": [
+              "incident",
+              "session"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "occurred_at": {
             "format": "date-time",
             "title": "Occurred At",
@@ -223,6 +237,7 @@
             "type": "array"
           },
           "types": {
+            "default": [],
             "items": {
               "enum": [
                 "violence",
@@ -234,14 +249,12 @@
               ],
               "type": "string"
             },
-            "minItems": 1,
             "title": "Types",
             "type": "array"
           }
         },
         "required": [
           "occurred_at",
-          "types",
           "student_ids",
           "description"
         ],
@@ -261,6 +274,10 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
           },
           "occurred_at": {
             "format": "date-time",
@@ -292,6 +309,7 @@
         },
         "required": [
           "id",
+          "kind",
           "version",
           "occurred_at",
           "types",

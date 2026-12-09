@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Literal, get_args
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -17,9 +17,14 @@ FUTURE_TOLERANCE = timedelta(minutes=5)
 EDITED_MARK = " (incident edited)"
 
 
+Kind = Literal["incident", "session"]
+PERMISSION = {"incident": "incident.create", "session": "session.create"}
+
+
 class IncidentIn(BaseModel):
+    kind: Kind = "incident"
     occurred_at: datetime
-    types: list[IncidentType] = Field(min_length=1)
+    types: list[IncidentType] = []
     student_ids: list[int] = Field(min_length=1)
     description: str
 
@@ -45,6 +50,14 @@ class IncidentIn(BaseModel):
         """Unique, in the fixed order of IncidentType, so the same set always compares equal."""
         return [t for t in TYPE_ORDER if t in v]
 
+    @model_validator(mode="after")
+    def _types_match_kind(self):
+        if self.kind == "incident" and not self.types:
+            raise ValueError("an incident needs at least one type")
+        if self.kind == "session" and self.types:
+            raise ValueError("a session has no incident types")
+        return self
+
     @field_validator("student_ids")
     @classmethod
     def _dedupe(cls, v: list[int]) -> list[int]:
@@ -58,6 +71,7 @@ class StudentRef(BaseModel):
 
 class IncidentOut(BaseModel):
     id: int
+    kind: str
     version: int
     occurred_at: datetime
     types: list[str]
@@ -100,19 +114,23 @@ def _write_version(session: Session, actor: Actor, incident: models.Incident, ve
             session.add(models.Alert(staff_id=staff_id, incident_id=incident.id, incident_version=version,
                                      kind="red_flag", reason=reason))
     session.add(models.Outbox(event_type="IncidentLogged", payload={
-        "incident_id": incident.id, "version": version, "student_ids": [s.id for s in students]}))
+        "incident_id": incident.id, "kind": incident.kind, "version": version,
+        "student_ids": [s.id for s in students]}))
     return v
 
 
 def _out(incident: models.Incident, v: models.IncidentVersion, students: list[models.Student]) -> IncidentOut:
-    return IncidentOut(id=incident.id, version=v.version, occurred_at=v.occurred_at, types=v.types,
+    return IncidentOut(id=incident.id, kind=incident.kind, version=v.version, occurred_at=v.occurred_at, types=v.types,
                        description=v.description, students=[StudentRef(id=s.id, name=s.name) for s in students],
                        red_flag=v.red_flag, assessment_status="pending")
 
 
 def create(session: Session, actor: Actor, body: IncidentIn) -> IncidentOut:
+    needed = PERMISSION[body.kind]
+    if needed not in actor.permissions:
+        raise ApiError(403, "FORBIDDEN", "Missing permission", {"permission": needed})
     students = _check_students(session, body.student_ids)
-    incident = models.Incident(created_by=actor.staff_id, current_version=1)
+    incident = models.Incident(kind=body.kind, created_by=actor.staff_id, current_version=1)
     session.add(incident)
     session.flush()
     v = _write_version(session, actor, incident, 1, body, students)
@@ -131,6 +149,8 @@ def edit(session: Session, actor: Actor, incident_id: int, body: IncidentIn) -> 
         raise ApiError(404, "INCIDENT_NOT_FOUND", "Unknown incident")
     if incident.created_by != actor.staff_id and "incident.edit" not in actor.permissions:
         raise ApiError(403, "FORBIDDEN", "Missing permission", {"permission": "incident.edit"})
+    if body.kind != incident.kind:
+        raise ApiError(409, "KIND_CHANGE", "An entry cannot change between incident and session")
     current = session.get(models.IncidentVersion, (incident.id, incident.current_version))
     current_ids = sorted(session.scalars(select(models.Participant.student_id).where(
         models.Participant.incident_id == incident.id,

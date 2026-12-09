@@ -8,7 +8,7 @@ import permissions
 
 ROLES: dict[str, set[str]] = {
     "מנהלת": permissions.ALL - {"roles.manage"},
-    "סגנית מנהלת": permissions.ALL - {"roles.manage", "assessment.review"},
+    "סגנית מנהלת": permissions.ALL - {"roles.manage", "assessment.review", "session.create"},
     "יועצת": permissions.ALL - {"roles.manage"},
     "רכזת": {"incident.create", "student.view", "alerts.receive", "plan.create"},
     "מנהל מערכת": {"roles.manage", "student.view"},
@@ -36,7 +36,10 @@ def run(session: Session) -> None:
             role = models.Role(name=name)
             session.add(role)
             session.flush()
-            session.add_all(models.RolePermission(role_id=role.id, permission=p) for p in sorted(perms))
+        have = set(session.scalars(select(models.RolePermission.permission)
+                                   .where(models.RolePermission.role_id == role.id)))
+        # Additive: a permission added to the product reaches the demo roles on the next deploy.
+        session.add_all(models.RolePermission(role_id=role.id, permission=p) for p in sorted(perms - have))
         roles[name] = role
     pw = bcrypt.hashpw(DEMO_PASSWORD.encode(), bcrypt.gensalt(rounds=4)).decode()
     for email, name, role in STAFF:
@@ -50,8 +53,10 @@ def run(session: Session) -> None:
 
 if __name__ == "__main__":
     import db
+    import migrations
 
     models.Base.metadata.create_all(db.engine)
+    migrations.run(db.engine)
     with db.SessionLocal() as s:
         run(s)
     print("seeded")

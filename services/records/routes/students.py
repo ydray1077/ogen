@@ -22,6 +22,7 @@ class StudentOut(BaseModel):
 
 class FileIncident(BaseModel):
     id: int
+    kind: str
     version: int
     occurred_at: datetime
     types: list[str]
@@ -56,7 +57,7 @@ def student_file(student_id: int, a: Actor = Depends(require("student.view")),
         raise ApiError(404, "STUDENT_NOT_FOUND", "Unknown student", {"student_ids": [student_id]})
     I, V, P = models.Incident, models.IncidentVersion, models.Participant
     rows = session.execute(
-        select(V, P.inferred_role)
+        select(V, P.inferred_role, I.kind)
         .join(I, (I.id == V.incident_id) & (I.current_version == V.version))
         .join(P, (P.incident_id == V.incident_id) & (P.incident_version == V.version))
         .where(P.student_id == student_id)
@@ -67,9 +68,9 @@ def student_file(student_id: int, a: Actor = Depends(require("student.view")),
     session.commit()
     return FileOut(
         student=StudentOut.model_validate(student, from_attributes=True),
-        incidents=[FileIncident(id=v.incident_id, version=v.version, occurred_at=v.occurred_at, types=v.types,
+        incidents=[FileIncident(id=v.incident_id, kind=kind, version=v.version, occurred_at=v.occurred_at, types=v.types,
                                 description=v.description, red_flag=v.red_flag, my_role=role)
-                   for v, role in rows],
+                   for v, role, kind in rows],
         assessments=[], alerts=[])
 
 
