@@ -1,7 +1,7 @@
 """Roles, permissions and staff assignment (roles.manage). Never leaves the school without an admin."""
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -33,6 +33,12 @@ class PermsIn(BaseModel):
 
 class StaffRoleIn(BaseModel):
     role_id: int
+
+
+def _serialize(session: Session) -> None:
+    """One role/staff change at a time (transaction-scoped advisory lock), so two admins cannot each
+    remove the other and leave the school with no admin."""
+    session.execute(text("SELECT pg_advisory_xact_lock(4242)"))
 
 
 def _admins_after(session: Session, role_perms: dict[int, set[str]] | None = None,
@@ -82,6 +88,7 @@ def create_role(body: RoleIn, _: Actor = Depends(require(ADMIN)), session: Sessi
 @router.put("/roles/{role_id}/permissions")
 def set_permissions(role_id: int, body: PermsIn, _: Actor = Depends(require(ADMIN)),
                     session: Session = Depends(get_session)):
+    _serialize(session)
     r = session.get(models.Role, role_id)
     if not r:
         raise ApiError(404, "ROLE_NOT_FOUND", "Unknown role")
@@ -95,6 +102,7 @@ def set_permissions(role_id: int, body: PermsIn, _: Actor = Depends(require(ADMI
 
 @router.delete("/roles/{role_id}", status_code=204)
 def delete_role(role_id: int, _: Actor = Depends(require(ADMIN)), session: Session = Depends(get_session)):
+    _serialize(session)
     r = session.get(models.Role, role_id)
     if not r:
         raise ApiError(404, "ROLE_NOT_FOUND", "Unknown role")
@@ -114,6 +122,7 @@ def list_staff(_: Actor = Depends(require(ADMIN)), session: Session = Depends(ge
 @router.put("/staff/{staff_id}/role")
 def set_staff_role(staff_id: int, body: StaffRoleIn, _: Actor = Depends(require(ADMIN)),
                    session: Session = Depends(get_session)):
+    _serialize(session)
     s = session.get(models.Staff, staff_id)
     if not s:
         raise ApiError(404, "STAFF_NOT_FOUND", "Unknown staff member")

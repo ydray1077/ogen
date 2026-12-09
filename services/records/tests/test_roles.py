@@ -70,3 +70,41 @@ def test_seed_keeps_admin_removals(client):
         seed.run(s)
         perms = set(s.scalars(select(models.RolePermission.permission).where(models.RolePermission.role_id == rid)))
     assert "plan.create" not in perms
+
+
+def test_concurrent_moves_never_leave_zero_admins(client):
+    import threading
+
+    from fastapi.testclient import TestClient
+
+    from conftest import PRINCIPAL
+    from main import app
+    roles = get_roles(client)
+    admin_role, plain = roles["מנהל מערכת"]["id"], roles["רכזת"]["id"]
+    # two admins: ADMIN and PRINCIPAL; each tries to move the other away at the same moment
+    client.put(f"/staff/{staff_id(PRINCIPAL)}/role", json={"role_id": admin_role}, headers=as_staff(ADMIN))
+    barrier, results = threading.Barrier(2), []
+
+    def move(actor, target):
+        c = TestClient(app)
+        barrier.wait()
+        results.append(c.put(f"/staff/{staff_id(target)}/role", json={"role_id": plain},
+                             headers=as_staff(actor)).status_code)
+
+    for _ in range(5):
+        client.put(f"/staff/{staff_id(PRINCIPAL)}/role", json={"role_id": admin_role}, headers=as_staff(ADMIN)) \
+            if staff_id(PRINCIPAL) else None
+        t = [threading.Thread(target=move, args=(ADMIN, PRINCIPAL)), threading.Thread(target=move, args=(PRINCIPAL, ADMIN))]
+        [x.start() for x in t]
+        [x.join() for x in t]
+        with db.SessionLocal() as s:
+            admins = s.scalar(select(models.Staff.id).join(models.RolePermission,
+                                                            models.RolePermission.role_id == models.Staff.role_id)
+                              .where(models.RolePermission.permission == "roles.manage").limit(1))
+        assert admins is not None
+        barrier.reset()
+        # restore both as admins for the next round
+        with db.SessionLocal() as s:
+            for e in (ADMIN, PRINCIPAL):
+                s.get(models.Staff, staff_id(e)).role_id = admin_role
+            s.commit()
