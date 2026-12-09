@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Nav from "@/components/Nav";
 import { currentUser } from "@/lib/auth";
-import { fmtDate, INCIDENT_TYPES, levelLabel } from "@/lib/labels";
+import { ASSESSMENT_STATUS, DIMENSIONS, fmtDate, INCIDENT_TYPES, levelLabel } from "@/lib/labels";
 import { call, RecordsError, type Plan, type StudentFile } from "@/lib/records";
 import PlanSection from "./PlanSection";
 
@@ -28,7 +28,26 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
       <Nav me={me} />
       <main>
         <h1>{student.name} <span className="muted">· {student.class_name}</span></h1>
-        <p>רמת סיכון: <strong>{levelLabel(student.level)}</strong></p>
+        <p>רמת סיכון: <strong>{levelLabel(student.level)}</strong>
+          {student.level_since && <span className="muted"> · מאז {fmtDate(student.level_since)}</span>}</p>
+        {file.assessments.length > 0 && (() => {
+          const a = file.assessments[0];
+          return (
+            <section className="card" style={{ display: "grid", gap: 6 }}>
+              <h2 style={{ margin: 0 }}>הערכה אחרונה</h2>
+              <p style={{ margin: 0 }}>{ASSESSMENT_STATUS[a.status] ?? a.status}
+                {a.level !== null && <> · הצעת AI: {levelLabel(a.level)}</>}
+                {a.final_level !== null && <> · סופי: <strong>{levelLabel(a.final_level)}</strong></>}
+                {a.escalate && <> · <span className="flag">הוסלם</span></>}</p>
+              {a.review_reason && <p className="muted" style={{ margin: 0 }}>סיבת השינוי: {a.review_reason}</p>}
+              {a.why && a.why.length > 0 && (
+                <ul style={{ margin: 0 }}>
+                  {a.why.map((w, i) => <li key={i}><strong>{DIMENSIONS[w.dimension] ?? w.dimension}:</strong> {w.text}</li>)}
+                </ul>
+              )}
+            </section>
+          );
+        })()}
         <PlanSection studentId={student.id} plan={plan} canBuild={me.permissions.includes("plan.create")} />
         <section className="card">
           <h2 style={{ marginTop: 0 }}>אירועים ושיחות</h2>

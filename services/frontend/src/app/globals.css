@@ -51,3 +51,5 @@ th, td { text-align: start; padding: 8px; border-bottom: 1px solid var(--line); 
 .kind-toggle legend { font-weight: 500; margin-bottom: 4px; }
 .kind-toggle label { display: flex; gap: 6px; align-items: center; font-weight: 400; }
 .chip.incident { border-color: var(--danger); color: var(--danger); }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+details summary { cursor: pointer; color: var(--accent); }
