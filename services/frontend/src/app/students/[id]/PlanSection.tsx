@@ -3,6 +3,7 @@ import { useActionState } from "react";
 import { fmtDate, INCIDENT_TYPES } from "@/lib/labels";
 import type { Plan, PlanLine } from "@/lib/records";
 import { buildPlan, type BuildState } from "./actions";
+import SourceButton from "./SourceButton";
 
 const GROUPS: { kind: PlanLine["kind"]; title: string }[] = [
   { kind: "must", title: "חובה" },
@@ -37,10 +38,13 @@ export default function PlanSection({ studentId, plan, canBuild }: { studentId: 
                 {lines.map((l, i) => (
                   <div key={`${kind}-${i}`} className="plan-line">
                     <p style={{ margin: 0, fontWeight: 500 }}>{l.text}</p>
-                    <blockquote className="quote">
-                      <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{l.quote}</p>
-                      <footer className="muted">חוזר מנכ&quot;ל {l.circular_number} · {l.circular_title} · סעיף {l.section} {l.section_title}</footer>
-                    </blockquote>
+                    {l.entry && (
+                      <p className="muted" style={{ margin: 0, fontSize: ".88rem" }}>
+                        בעקבות {l.entry.kind === "session" ? "שיחה" : "אירוע חריג"} מ-{new Date(l.entry.date).toLocaleDateString("he-IL")}
+                        {l.entry.kind !== "session" && l.entry.types.length > 0 && <> · {l.entry.types.map((t) => INCIDENT_TYPES[t] ?? t).join(", ")}</>}
+                      </p>
+                    )}
+                    <div><SourceButton line={l} /></div>
                   </div>
                 ))}
               </div>

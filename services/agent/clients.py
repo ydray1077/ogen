@@ -32,9 +32,14 @@ def _raise_for(r: httpx.Response) -> None:
 
 
 class RecordsClient:
-    def __init__(self, base: str, token: str, staff_id: int):
+    """With a staff id, the agent acts for that staff member (plans). Without one, it acts as the agent service
+    itself (the risk worker), with the small fixed permissions records gives it."""
+
+    def __init__(self, base: str, token: str, staff_id: int | None = None):
         self.base = base.rstrip("/")
-        self.headers = {"X-Service-Token": token, "X-Staff-Id": str(staff_id)}
+        self.headers = {"X-Service-Token": token}
+        if staff_id is not None:
+            self.headers["X-Staff-Id"] = str(staff_id)
 
     def _req(self, method: str, path: str, **kw):
         r = _call(method, f"{self.base}{path}", self.headers, "RECORDS_UNAVAILABLE", **kw)
@@ -52,6 +57,9 @@ class RecordsClient:
 
     def staff_names(self) -> list[str]:
         return self._req("GET", "/staff/names")
+
+    def put_result(self, assessment_id: int, result: dict) -> dict:
+        return self._req("PUT", f"/assessments/{assessment_id}/result", json=result)
 
     def save_plan(self, student_id: int, plan: dict) -> dict:
         return self._req("POST", f"/students/{student_id}/plans", json=plan)

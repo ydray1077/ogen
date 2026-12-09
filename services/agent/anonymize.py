@@ -4,7 +4,7 @@ Rules, in one pass over the text (so a replacement is never matched again):
 - Full names of every student and staff member, longest first.
 - A first name or surname alone is replaced only when exactly one known person has it; otherwise it becomes
   a neutral word ("תלמיד", "איש צוות" or "אדם"), never someone else's alias.
-- Students get aliases "תלמיד א'", "תלמיד ב'"… The file's own student is always "תלמיד א'"; the others follow
+- Students get aliases "תלמיד א'", "תלמידה ב'", "תלמיד/ה ג'" (by the student's gender)… The file's own student is always "תלמיד א'"; the others follow
   their first appearance. Staff become "איש צוות".
 - Hebrew one-letter prefixes (ו ה ש ב ל כ מ) are allowed before names of 3+ letters only, so "טל" never
   matches inside "בטל".
@@ -58,7 +58,10 @@ def anonymize(file: dict, students: list[dict], staff_names: list[str]) -> tuple
         return min(hits) if hits else -1
 
     order = [me] + sorted((n for n in student_names[1:] if first_seen(n) >= 0), key=first_seen)
-    alias = {n: f"תלמיד {LETTERS[i]}'" for i, n in enumerate(order)}
+    # The alias carries grammatical gender so the model writes correct Hebrew about each child.
+    genders = {s["name"].strip(): s.get("gender") for s in [file["student"], *students]}
+    word = {"female": "תלמידה", "other": "תלמיד/ה"}
+    alias = {n: f"{word.get(genders.get(n), 'תלמיד')} {LETTERS[i]}'" for i, n in enumerate(order)}
 
     def replacement(token: str) -> str:
         o = owners[token]

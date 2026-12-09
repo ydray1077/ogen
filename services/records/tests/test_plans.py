@@ -66,3 +66,11 @@ def test_agent_reading_file_logs_service_agent(client):
     client.get("/students/3/file", headers=as_agent(COUNSELOR))
     log = rows(models.AccessLog, models.AccessLog.action == "view_file")
     assert [x.service for x in log] == ["agent"]
+
+
+def test_plan_line_keeps_the_entry_it_answers(client):
+    line = {**LINE, "entry": {"date": "2026-12-06", "kind": "incident", "types": ["violence"]}}
+    r = client.post("/students/3/plans", json=plan(lines=[line, {**LINE, "entry": None}]), headers=as_agent(COUNSELOR))
+    assert r.status_code == 201
+    got = client.get("/students/3/plans/latest", headers=as_staff(COUNSELOR)).json()["lines"]
+    assert got[0]["entry"]["date"] == "2026-12-06" and got[1]["entry"] is None

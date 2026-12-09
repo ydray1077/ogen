@@ -6,8 +6,10 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+import alerting
 import models
 import red_flags
+import rules
 from auth import Actor
 from errors import ApiError
 
@@ -98,24 +100,32 @@ def _red_flag_recipients(session: Session) -> list[int]:
 
 
 def _write_version(session: Session, actor: Actor, incident: models.Incident, version: int,
-                   body: IncidentIn, students: list[models.Student]) -> models.IncidentVersion:
+                   body: IncidentIn, students: list[models.Student],
+                   before: tuple[list[str], list[int]] | None = None) -> models.IncidentVersion:
     terms = red_flags.check(body.description, body.types)
     v = models.IncidentVersion(incident_id=incident.id, version=version, occurred_at=body.occurred_at,
                                types=body.types, description=body.description, red_flag=bool(terms),
                                red_flag_terms=terms, edited_by=actor.staff_id)
     session.add(v)
     session.flush()
+    pending = []
     for s in students:
         session.add(models.Participant(incident_id=incident.id, incident_version=version, student_id=s.id))
-        session.add(models.Assessment(incident_id=incident.id, incident_version=version, student_id=s.id))
+        a = models.Assessment(incident_id=incident.id, incident_version=version, student_id=s.id)
+        session.add(a)
+        pending.append(a)
+    session.flush()
     if terms:
         reason = "Red flag: " + ", ".join(terms)
         for staff_id in _red_flag_recipients(session):
-            session.add(models.Alert(staff_id=staff_id, incident_id=incident.id, incident_version=version,
-                                     kind="red_flag", reason=reason))
+            alerting.add(session, staff_id=staff_id, incident_id=incident.id, incident_version=version,
+                         kind="red_flag", reason=reason)
+    if incident.kind == "incident":
+        rules.on_incident(session, v, [s.id for s in students], before)
     session.add(models.Outbox(event_type="IncidentLogged", payload={
         "incident_id": incident.id, "kind": incident.kind, "version": version,
-        "student_ids": [s.id for s in students]}))
+        "student_ids": [s.id for s in students],
+        "assessments": [{"assessment_id": a.id, "student_id": a.student_id} for a in pending]}))
     return v
 
 
@@ -126,6 +136,8 @@ def _out(incident: models.Incident, v: models.IncidentVersion, students: list[mo
 
 
 def create(session: Session, actor: Actor, body: IncidentIn) -> IncidentOut:
+    if actor.staff_id is None:
+        raise ApiError(401, "UNAUTHENTICATED", "Logging needs a staff member")
     needed = PERMISSION[body.kind]
     if needed not in actor.permissions:
         raise ApiError(403, "FORBIDDEN", "Missing permission", {"permission": needed})
@@ -165,7 +177,8 @@ def edit(session: Session, actor: Actor, incident_id: int, body: IncidentIn) -> 
     al = models.Alert
     session.execute(update(al).where(al.incident_id == incident.id, ~al.reason.endswith(EDITED_MARK))
                     .values(reason=al.reason + EDITED_MARK))
+    before = (list(current.types), current_ids)
     incident.current_version += 1
-    v = _write_version(session, actor, incident, incident.current_version, body, students)
+    v = _write_version(session, actor, incident, incident.current_version, body, students, before)
     session.commit()
     return _out(incident, v, students)

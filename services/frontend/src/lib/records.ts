@@ -39,11 +39,23 @@ async function request<T>(t: Target, path: string, init: RequestInit & { staffId
 }
 
 export type Me = { staff_id: number; name: string; role: string; permissions: string[] };
-export type Student = { id: number; name: string; class_name: string; level: number | null };
+export type Student = { id: number; name: string; class_name: string; gender: "male" | "female" | "other"; level: number | null };
 export type FileIncident = {
   id: number; kind: "incident" | "session"; version: number; occurred_at: string; types: string[]; description: string; red_flag: boolean; my_role: string | null;
 };
-export type StudentFile = { student: Student; incidents: FileIncident[] };
+export type Why = { dimension: string; text: string };
+export type AssessmentSummary = {
+  id: number; incident_id: number; status: string; level: number | null; escalate: boolean | null; why: Why[] | null;
+  suggested_emotion: string | null; created_at: string; final_level: number | null; review_reason: string | null;
+};
+export type StudentFile = { student: Student & { level_since?: string | null }; incidents: FileIncident[]; assessments: AssessmentSummary[] };
+export type Dimension = { score: number; quotes?: string[]; unsupported?: boolean; source?: string };
+export type QueueItem = {
+  id: number; status: "pending_review" | "failed"; student_id: number; student_name: string; class_name: string;
+  kind: "incident" | "session"; incident_id: number; level: number | null; escalate: boolean | null; why: Why[] | null;
+  dimensions: Record<string, Dimension> | null; patterns: Record<string, unknown> | null; suggested_emotion: string | null;
+  created_at: string;
+};
 export type Alert = {
   id: number; kind: string; student_id: number | null; incident_id: number | null; reason: string;
   status: string; note: string | null; created_at: string; read_at: string | null;
@@ -55,6 +67,7 @@ export type IncidentOut = {
 export type PlanLine = {
   kind: "must" | "must_not" | "recommended"; text: string; chunk_id: number; circular_number: string;
   circular_title: string; section: string; section_title: string; quote: string;
+  entry?: { date: string; kind: "incident" | "session"; types: string[] } | null;
 };
 export type Plan = {
   id: number; version: number; lines: PlanLine[]; removed_lines: number; not_found_types: string[];

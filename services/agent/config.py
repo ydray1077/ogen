@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     knowledge_token: str    # the agent's token at knowledge
     service_tokens: str     # who may call the agent: "frontend:<secret>"
     plan_model: str = "us.anthropic.claude-sonnet-5-5"
+    queue_url: str | None = None
     aws_region: str = "us-east-1"
     langfuse_public_key: str | None = None
     langfuse_secret_key: str | None = None

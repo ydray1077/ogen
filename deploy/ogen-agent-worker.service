@@ -1,0 +1,15 @@
+[Unit]
+Description=Ogen agent worker (risk assessments from SQS)
+After=network.target ogen-records.service
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/ogen/services/agent
+EnvironmentFile=/etc/ogen/agent.env
+ExecStart=/home/ubuntu/.local/bin/uv run --no-dev python worker.py
+Restart=always
+RestartSec=5
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

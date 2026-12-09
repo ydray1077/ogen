@@ -48,10 +48,13 @@ class Staff(Base):
 
 class Student(Base):
     __tablename__ = "students"
-    __table_args__ = (CheckConstraint("level BETWEEN 1 AND 4", name="ck_level_range"),)
+    __table_args__ = (CheckConstraint("level BETWEEN 1 AND 4", name="ck_level_range"),
+                      CheckConstraint("gender IN ('male', 'female', 'other')", name="ck_gender"))
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(120))
     class_name: Mapped[str] = mapped_column(String(20))
+    # Used only so Hebrew text about the student is written in the right grammatical gender.
+    gender: Mapped[str] = mapped_column(String(10), default="other", server_default="other")
     level: Mapped[int | None]
     level_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -101,7 +104,9 @@ class Assessment(Base):
     incident_version: Mapped[int]
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
     status: Mapped[str] = mapped_column(String(20), default="pending")
+    patterns: Mapped[dict | None] = mapped_column(JSON)
     dimensions: Mapped[dict | None] = mapped_column(JSON)
+    why: Mapped[list | None] = mapped_column(JSON)
     level: Mapped[int | None]
     escalate: Mapped[bool | None]
     suggested_emotion: Mapped[str | None] = mapped_column(String(40))
@@ -160,4 +165,23 @@ class Plan(Base):
     skill_version: Mapped[str] = mapped_column(String(64))
     model: Mapped[str] = mapped_column(String(120))
     created_by: Mapped[int] = mapped_column(ForeignKey("staff.id"))
+    created_at: Mapped[datetime] = now_column()
+
+
+class Review(Base):
+    __tablename__ = "reviews"
+    assessment_id: Mapped[int] = mapped_column(ForeignKey("assessments.id", ondelete="CASCADE"), primary_key=True)
+    reviewer_id: Mapped[int] = mapped_column(ForeignKey("staff.id"))
+    final_level: Mapped[int]
+    final_escalate: Mapped[bool]
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = now_column()
+
+
+class AlertRule(Base):
+    __tablename__ = "alert_rules"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    staff_id: Mapped[int] = mapped_column(ForeignKey("staff.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(20))
+    params: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = now_column()

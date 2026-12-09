@@ -221,3 +221,53 @@ def test_session_is_context_but_not_a_search_type(respx_mock):
     sent = [json.loads(c.request.content) for c in respx_mock.calls if c.request.url.path == "/search"][0]
     assert set(sent["types"]) == {"violence", "verbal_abuse", "self_harm_concern"}
     assert "עייף" in llm.prompts[0]
+
+
+SPECIFIC = json.dumps({"lines": [
+    {"kind": "must", "text": "ליידע את המנהל כי תלמיד א' אמר אחרי שקילל את תלמיד ב' שהוא רוצה למות", "chunk_id": 101,
+     "entry": "2026-12-06"},
+    {"kind": "must", "text": "לברר עם תלמיד ג' מה קרה בהפסקה", "chunk_id": 102, "entry": "2026-12-01"},
+    {"kind": "recommended", "text": "שיחה עם תלמיד א'", "chunk_id": 103, "entry": "2099-01-01"},
+]}, ensure_ascii=False)
+
+
+@respx.mock
+def test_plan_lines_name_the_students_and_the_event(respx_mock):
+    save = mock_ok(respx_mock)
+    llm = FakeLLM(SPECIFIC)
+    run(llm)
+    lines = json.loads(save.calls.last.request.content)["lines"]
+    assert "אורי ביטון" in lines[0]["text"] and "תמר דהן" in lines[0]["text"]
+    assert "תלמיד א'" not in lines[0]["text"]
+    assert lines[0]["entry"] == {"date": "2026-12-06", "kind": "incident", "types": ["verbal_abuse", "self_harm_concern"]}
+    assert lines[1]["entry"]["date"] == "2026-12-01"
+    assert lines[2]["entry"] is None             # a date that is not in the file
+    for s in STUDENTS:
+        for part in s["name"].split():
+            assert part not in llm.prompts[0]     # the model still never sees names
+
+
+def test_prompt_asks_for_event_specific_lines():
+    import skills_info
+    text = skills_info.read("plan-prompt.md")
+    assert "entry" in text and "תלמיד א'" in text
+
+
+def test_unknown_alias_becomes_neutral():
+    from plan_graph import restore_names
+    out = restore_names("לברר עם תלמיד ב' ועם תלמיד א'", {"תלמיד א'": "אורי ביטון"})
+    assert out == "לברר עם תלמיד אחר ועם אורי ביטון"
+
+
+def test_restore_handles_gendered_aliases():
+    from plan_graph import restore_names
+    aliases = {"תלמידה א'": "רותם לוי", "תלמיד/ה ג'": "שי פרץ"}
+    assert restore_names("לשוחח עם תלמידה א' ועם תלמיד/ה ג' ועם תלמידה ד'", aliases) == \
+        "לשוחח עם רותם לוי ועם שי פרץ ועם תלמיד אחר"
+
+
+def test_restore_matches_alias_letter_whatever_gender_the_model_wrote():
+    from plan_graph import restore_names
+    aliases = {"תלמידה א'": "תמר פרץ", "תלמיד ב'": "נועם לוי"}
+    assert restore_names("תלמיד א' היכה את תלמידה ב' ותלמיד ג' ראה", aliases) == \
+        "תמר פרץ היכה את נועם לוי ותלמיד אחר ראה"

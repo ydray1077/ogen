@@ -23,3 +23,19 @@ export function errorText(status: number): string {
 
 export const fmtDate = (iso: string) =>
   new Date(iso).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Jerusalem" });
+
+export const DIMENSIONS: Record<string, string> = {
+  frequency: "תדירות", trend: "מגמה", severity: "חומרה", role: "תפקיד באירועים",
+  red_flag_signs: "סימני סכנה", protective_factors: "גורמים מגנים",
+};
+
+export const EMOTIONS: Record<string, string> = {
+  anger: "כעס", fear: "פחד / חרדה", sadness: "עצב / הסתגרות", shame: "בושה", unclear: "לא ברור",
+};
+
+export const ASSESSMENT_STATUS: Record<string, string> = {
+  pending: "ההערכה בתהליך", pending_review: "ממתינה לבדיקת איש מקצוע", confirmed: "אושרה", changed: "שונתה בבדיקה",
+  failed: "ההערכה נכשלה",
+};
+
+export const GENDERS: Record<string, string> = { male: "ז", female: "נ", other: "אחר" };
