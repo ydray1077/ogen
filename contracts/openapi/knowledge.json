@@ -15,6 +15,14 @@
             "title": "Circular Title",
             "type": "string"
           },
+          "collection": {
+            "title": "Collection",
+            "type": "string"
+          },
+          "publisher": {
+            "title": "Publisher",
+            "type": "string"
+          },
           "section": {
             "title": "Section",
             "type": "string"
@@ -37,8 +45,10 @@
         },
         "required": [
           "chunk_id",
+          "collection",
           "circular_number",
           "circular_title",
+          "publisher",
           "section",
           "section_title",
           "text",
@@ -74,6 +84,14 @@
             "title": "Circular Title",
             "type": "string"
           },
+          "collection": {
+            "title": "Collection",
+            "type": "string"
+          },
+          "publisher": {
+            "title": "Publisher",
+            "type": "string"
+          },
           "score": {
             "title": "Score",
             "type": "number"
@@ -100,8 +118,10 @@
         },
         "required": [
           "chunk_id",
+          "collection",
           "circular_number",
           "circular_title",
+          "publisher",
           "section",
           "section_title",
           "text",
@@ -113,6 +133,15 @@
       },
       "SearchIn": {
         "properties": {
+          "collection": {
+            "default": "circulars",
+            "enum": [
+              "circulars",
+              "psychology"
+            ],
+            "title": "Collection",
+            "type": "string"
+          },
           "k": {
             "default": 8,
             "maximum": 20.0,
@@ -126,17 +155,16 @@
             "type": "string"
           },
           "types": {
+            "default": [],
             "items": {
               "type": "string"
             },
-            "minItems": 1,
             "title": "Types",
             "type": "array"
           }
         },
         "required": [
-          "query",
-          "types"
+          "query"
         ],
         "title": "SearchIn",
         "type": "object"

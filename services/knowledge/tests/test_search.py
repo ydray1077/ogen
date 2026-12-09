@@ -23,7 +23,8 @@ def test_search_ranks_by_similarity(client):
 
 def test_search_result_shape(client):
     h = search(client, "אלימות", ["violence"]).json()[0]
-    assert set(h) == {"chunk_id", "circular_number", "circular_title", "section", "section_title", "text", "tags", "score"}
+    assert set(h) == {"chunk_id", "collection", "circular_number", "circular_title", "publisher", "section",
+                      "section_title", "text", "tags", "score"}
     assert h["circular_title"] == "חוזר בדוי ראשון על אלימות"
 
 

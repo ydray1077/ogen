@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Query, Request
-from pydantic import BaseModel, Field
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -39,14 +41,23 @@ def service(request: Request) -> str:
 
 class SearchIn(BaseModel):
     query: str = Field(min_length=1)
-    types: list[str] = Field(min_length=1)
+    types: list[str] = []
     k: int = Field(default=8, ge=1, le=20)
+    collection: Literal["circulars", "psychology"] = "circulars"
+
+    @model_validator(mode="after")
+    def _types_for_circulars(self):
+        if self.collection == "circulars" and not self.types:
+            raise ValueError("searching circulars needs at least one incident type")
+        return self
 
 
 class ChunkOut(BaseModel):
     chunk_id: int
+    collection: str
     circular_number: str
     circular_title: str
+    publisher: str
     section: str
     section_title: str
     text: str
@@ -57,9 +68,24 @@ class Hit(ChunkOut):
     score: float
 
 
-def _out(row: models.ChunkRow, title: str) -> dict:
-    return dict(chunk_id=row.id, circular_number=row.circular_number, circular_title=title, section=row.section,
+def _out(row: models.ChunkRow, src: models.CircularRow) -> dict:
+    return dict(chunk_id=row.id, collection=row.collection, circular_number=row.circular_number,
+                circular_title=src.title, publisher=src.publisher, section=row.section,
                 section_title=row.section_title, text=row.text, tags=row.tags)
+
+
+QUERY_CACHE_SIZE = 512
+
+
+def embed_query(request: Request, emb, query: str) -> list[float]:
+    """Query vectors are cached: rebuilding a plan asks the same questions again."""
+    cache = request.app.state.__dict__.setdefault("query_cache", {})
+    key = (id(emb), query)
+    if key not in cache:
+        if len(cache) >= QUERY_CACHE_SIZE:
+            cache.pop(next(iter(cache)))
+        [cache[key]] = emb.embed([query], "query")
+    return cache[key]
 
 
 GENERAL_CAP = 2
@@ -81,18 +107,21 @@ def health():
 
 
 @app.post("/search", response_model=list[Hit])
-def search(body: SearchIn, _: str = Depends(service), session: Session = Depends(db.get_session),
-           emb=Depends(embedder)):
+def search(body: SearchIn, request: Request, _: str = Depends(service),
+           session: Session = Depends(db.get_session), emb=Depends(embedder)):
     try:
-        [q] = emb.embed([body.query], "query")
+        q = embed_query(request, emb, body.query)
     except Exception as e:  # Bedrock down or throttled
         raise ApiError(503, "EMBEDDINGS_UNAVAILABLE", "Embedding service did not answer") from e
     C, K = models.ChunkRow, models.CircularRow
     dist = C.embedding.cosine_distance(q).label("dist")
-    base = select(C, K.title, dist).join(K, K.number == C.circular_number).order_by(dist).limit(body.k)
+    base = (select(C, K, dist).join(K, K.number == C.circular_number).where(C.collection == body.collection)
+            .order_by(dist).limit(body.k))
+    if body.collection == "psychology":
+        return [Hit(**_out(c, src), score=round(1 - d, 4)) for c, src, d in session.execute(base).all()]
     typed = session.execute(base.where(C.tags.overlap(list(body.types)))).all()
     general = session.execute(base.where(C.tags.overlap(["general"]), ~C.tags.overlap(list(body.types)))).all()
-    hits = [(Hit(**_out(c, title), score=round(1 - d, 4)), 1 - d) for c, title, d in typed + general]
+    hits = [(Hit(**_out(c, src), score=round(1 - d, 4)), 1 - d) for c, src, d in typed + general]
     n_typed = len(typed)
     return [h for h, _ in blend(hits[:n_typed], hits[n_typed:], body.k)]
 
@@ -104,7 +133,8 @@ def coverage(types: str = Query(pattern=r"^[a-z_]+(,[a-z_]+)*$"), _: str = Depen
     from sqlalchemy import func
 
     C = models.ChunkRow
-    return {t: session.scalar(select(func.count()).select_from(C).where(C.tags.any(t))) for t in types.split(",")}
+    return {t: session.scalar(select(func.count()).select_from(C).where(C.collection == "circulars", C.tags.any(t)))
+            for t in types.split(",")}
 
 
 @app.get("/chunks", response_model=list[ChunkOut])
@@ -112,5 +142,5 @@ def chunks(ids: str = Query(pattern=r"^\d+(,\d+)*$"), _: str = Depends(service),
            session: Session = Depends(db.get_session)):
     wanted = [int(x) for x in ids.split(",")]
     C, K = models.ChunkRow, models.CircularRow
-    rows = session.execute(select(C, K.title).join(K, K.number == C.circular_number).where(C.id.in_(wanted))).all()
-    return [ChunkOut(**_out(c, title)) for c, title in rows]
+    rows = session.execute(select(C, K).join(K, K.number == C.circular_number).where(C.id.in_(wanted))).all()
+    return [ChunkOut(**_out(c, src)) for c, src in rows]

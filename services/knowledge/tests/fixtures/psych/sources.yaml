@@ -1,0 +1,4 @@
+sources:
+  - {id: P1, title: "מדריך בדוי לשיחה עם תלמיד במצוקה", publisher: "גוף בדוי", year: 2025, lang: he, license: "בדוי", commercial_ok: false, topics: [2, 7], hats: [therapeutic], url: "https://example.test/p1"}
+  - {id: P2, title: "Invented restorative guide", publisher: "Invented Org", year: 2024, lang: en, license: "CC BY 4.0", commercial_ok: true, topics: [4], hats: [authoritative], url: "https://example.test/p2"}
+  - {id: P3, title: "מקור בלי קובץ טקסט", publisher: "x", year: 2024, lang: he, license: "x", commercial_ok: false, topics: [1], hats: [responsible], url: "https://example.test/p3"}

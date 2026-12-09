@@ -1,5 +1,5 @@
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -11,11 +11,18 @@ class Base(DeclarativeBase):
 
 
 class CircularRow(Base):
+    """A source document: a director-general circular, or (collection "psychology") a professional guide."""
     __tablename__ = "circulars"
     number: Mapped[str] = mapped_column(String(80), primary_key=True)
     title: Mapped[str] = mapped_column(Text)
     label: Mapped[str] = mapped_column(Text)
     url: Mapped[str] = mapped_column(Text)
+    collection: Mapped[str] = mapped_column(String(20), default="circulars", server_default="circulars")
+    publisher: Mapped[str] = mapped_column(Text, default="", server_default="")
+    license: Mapped[str] = mapped_column(Text, default="", server_default="")
+    commercial_ok: Mapped[bool] = mapped_column(default=False, server_default="false")
+    topics: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list, server_default="{}")
+    hats: Mapped[list[str]] = mapped_column(ARRAY(String(20)), default=list, server_default="{}")
 
 
 class ChunkRow(Base):
@@ -24,6 +31,7 @@ class ChunkRow(Base):
     # filter after its candidate list and could return fewer than k rows for a narrow type filter.
     id: Mapped[int] = mapped_column(primary_key=True)
     circular_number: Mapped[str] = mapped_column(ForeignKey("circulars.number", ondelete="CASCADE"))
+    collection: Mapped[str] = mapped_column(String(20), default="circulars", server_default="circulars")
     section: Mapped[str] = mapped_column(String(40))
     section_title: Mapped[str] = mapped_column(Text)
     ordinal: Mapped[int]
