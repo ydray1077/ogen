@@ -1,5 +1,6 @@
 """Action plan: load → anonymize → search → write (one LLM call) → verify → save."""
 import json
+import re
 from typing import Any, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -35,9 +36,11 @@ def text_of(content) -> str:
 
 
 def restore_names(text: str, aliases: dict[str, str]) -> str:
+    """Aliases back to names for staff. An alias the file never gave (the model inventing "תלמיד ב'" for an
+    unnamed child) becomes "תלמיד אחר", so staff are never pointed at the wrong child."""
     for alias in sorted(aliases, key=len, reverse=True):
         text = text.replace(alias, aliases[alias])
-    return text
+    return re.sub(r"תלמיד [\u05D0-\u05EA]'", "תלמיד אחר", text)
 
 
 def _fence(text: str) -> str:

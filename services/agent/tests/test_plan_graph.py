@@ -251,3 +251,9 @@ def test_prompt_asks_for_event_specific_lines():
     import skills_info
     text = skills_info.read("plan-prompt.md")
     assert "entry" in text and "תלמיד א'" in text
+
+
+def test_unknown_alias_becomes_neutral():
+    from plan_graph import restore_names
+    out = restore_names("לברר עם תלמיד ב' ועם תלמיד א'", {"תלמיד א'": "אורי ביטון"})
+    assert out == "לברר עם תלמיד אחר ועם אורי ביטון"
