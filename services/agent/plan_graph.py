@@ -40,7 +40,7 @@ def restore_names(text: str, aliases: dict[str, str]) -> str:
     unnamed child) becomes "תלמיד אחר", so staff are never pointed at the wrong child."""
     for alias in sorted(aliases, key=len, reverse=True):
         text = text.replace(alias, aliases[alias])
-    return re.sub(r"תלמיד [\u05D0-\u05EA]'", "תלמיד אחר", text)
+    return re.sub(r"תלמיד(?:ה|/ה)? [\u05D0-\u05EA]'", "תלמיד אחר", text)
 
 
 def _fence(text: str) -> str:

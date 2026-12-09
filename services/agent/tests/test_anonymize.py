@@ -80,3 +80,13 @@ def test_session_line_is_marked_session_not_types():
                                 "types": [], "description": "שיחה שבועית, אמר שקשה לו", "red_flag": False, "my_role": None}])
     text, _ = anonymize(f, [{"name": s["name"], "class_name": s["class_name"]} for s in STUDENTS], STAFF)
     assert "| שיחה |" in text
+
+
+def test_alias_follows_gender():
+    students = [{"name": "דני כהן", "class_name": "ח1", "gender": "male"},
+                {"name": "רותם לוי", "class_name": "ח1", "gender": "female"},
+                {"name": "שי פרץ", "class_name": "ח1", "gender": "other"}]
+    f = {"student": {"id": 1, **students[1]}, "incidents": [INC("רותם לוי דחפה את דני כהן ואת שי פרץ")]}
+    text, aliases = anonymize(f, students, [])
+    assert text.endswith("תלמידה א' דחפה את תלמיד ב' ואת תלמיד/ה ג'")
+    assert aliases == {"תלמידה א'": "רותם לוי", "תלמיד ב'": "דני כהן", "תלמיד/ה ג'": "שי פרץ"}

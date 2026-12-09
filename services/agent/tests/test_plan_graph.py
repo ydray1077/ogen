@@ -257,3 +257,10 @@ def test_unknown_alias_becomes_neutral():
     from plan_graph import restore_names
     out = restore_names("לברר עם תלמיד ב' ועם תלמיד א'", {"תלמיד א'": "אורי ביטון"})
     assert out == "לברר עם תלמיד אחר ועם אורי ביטון"
+
+
+def test_restore_handles_gendered_aliases():
+    from plan_graph import restore_names
+    aliases = {"תלמידה א'": "רותם לוי", "תלמיד/ה ג'": "שי פרץ"}
+    assert restore_names("לשוחח עם תלמידה א' ועם תלמיד/ה ג' ועם תלמידה ד'", aliases) == \
+        "לשוחח עם רותם לוי ועם שי פרץ ועם תלמיד אחר"
