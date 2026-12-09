@@ -21,10 +21,12 @@ export async function createIncident(_: IncidentState, form: FormData): Promise<
   const staffId = await requireStaff();
   const date = String(form.get("date") ?? "");
   const time = String(form.get("time") ?? "");
+  const kind = String(form.get("kind") ?? "incident");
   const body = {
+    kind,
     // The form's date and time are Israel wall-clock time, whatever the server's time zone is.
     occurred_at: jerusalemToIso(date, time) ?? "",
-    types: form.getAll("types").map(String),
+    types: kind === "incident" ? form.getAll("types").map(String) : [],
     student_ids: form.getAll("student_ids").map(Number),
     description: String(form.get("description") ?? ""),
   };

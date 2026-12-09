@@ -5,7 +5,8 @@ import IncidentForm from "./IncidentForm";
 
 export default async function NewIncident() {
   const me = await currentUser();
-  if (!me.permissions.includes("incident.create")) {
+  const kinds = (["incident", "session"] as const).filter((k) => me.permissions.includes(`${k}.create`));
+  if (kinds.length === 0) {
     return (<><Nav me={me} /><main><p className="banner bad">אין לך הרשאה לפעולה הזו</p></main></>);
   }
   const students = await call<Student[]>("/students", { staffId: me.staff_id });
@@ -13,8 +14,8 @@ export default async function NewIncident() {
     <>
       <Nav me={me} />
       <main>
-        <h1>תיעוד אירוע</h1>
-        <IncidentForm students={students} />
+        <h1>תיעוד</h1>
+        <IncidentForm students={students} kinds={[...kinds]} />
       </main>
     </>
   );

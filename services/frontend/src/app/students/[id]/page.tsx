@@ -31,15 +31,18 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         <p>רמת סיכון: <strong>{levelLabel(student.level)}</strong></p>
         <PlanSection studentId={student.id} plan={plan} canBuild={me.permissions.includes("plan.create")} />
         <section className="card">
-          <h2 style={{ marginTop: 0 }}>אירועים</h2>
-          {incidents.length === 0 ? <p className="muted">אין אירועים מתועדים.</p> : (
+          <h2 style={{ marginTop: 0 }}>אירועים ושיחות</h2>
+          {incidents.length === 0 ? <p className="muted">אין רשומות בתיק.</p> : (
             <table>
-              <thead><tr><th>מתי</th><th>סוגים</th><th>תיאור</th></tr></thead>
+              <thead><tr><th>מתי</th><th>סוג</th><th>תיאור</th></tr></thead>
               <tbody>
                 {incidents.map((i) => (
                   <tr key={`${i.id}-${i.version}`}>
                     <td>{fmtDate(i.occurred_at)}</td>
-                    <td>{i.types.map((t) => INCIDENT_TYPES[t] ?? t).join(", ")}{i.red_flag && <div className="flag">דגל אדום</div>}</td>
+                    <td>
+                      <span className={i.kind === "session" ? "chip" : "chip incident"}>{i.kind === "session" ? "שיחה" : "אירוע חריג"}</span>
+                      {i.kind !== "session" && <div>{i.types.map((t) => INCIDENT_TYPES[t] ?? t).join(", ")}</div>}
+                      {i.red_flag && <div className="flag">דגל אדום</div>}</td>
                     <td style={{ whiteSpace: "pre-wrap" }}>{i.description}</td>
                   </tr>
                 ))}
