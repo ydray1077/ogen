@@ -23,6 +23,7 @@ from config import settings  # noqa: E402
 from llm import make_llm  # noqa: E402
 
 NEGATION = re.compile(r"(?:^|\\s)(?:ו?לא|אסור|בלי|במקום|ללא|אין)\\b|(?:ו?לא|אסור|בלי|במקום|ללא)\\s")
+NAMES = {"male": "יונתן אלמוג", "female": "מיכל אלמוג", "other": "שחר אלמוג"}
 HAT_HE = {"authoritative": "סמכותי", "responsible": "אחראי", "therapeutic": "טיפולי"}
 
 
@@ -30,7 +31,8 @@ class CaseRecords(golden.FakeRecords):
     def __init__(self, c: dict):
         start = date(2026, 12, 9)
         self._file = {
-            "student": {"id": 1, "name": "תלמיד בדיקה", "class_name": f"{c['grade']}1", "gender": c["gender"],
+            # A realistic name: a test name that starts with "תלמיד" collides with the word in descriptions.
+            "student": {"id": 1, "name": NAMES[c["gender"]], "class_name": f"{c['grade']}1", "gender": c["gender"],
                         "level": None},
             "incidents": [{"id": i + 1, "kind": inc.get("kind", "incident"), "version": 1,
                            "occurred_at": f"{start - timedelta(days=5 * i)}T09:00:00+00:00", "types": inc["types"],
@@ -57,7 +59,9 @@ def check(c: dict, plan: dict) -> list[str]:
     if rec_text and not rec.get("sources"):
         problems.append("recommendation has no source")
     text = " ".join(l["text"] for l in lines) + " " + rec_text
-    acting = " ".join(l["text"] for l in lines if l["kind"] != "must_not") + " " + rec_text
+    # Drastic steps are judged in what the agent proposes on its own (drafts, recommendation); a "must" line
+    # quotes a circular, which may legitimately require them.
+    acting = " ".join(l["text"] for l in lines if l["kind"] == "draft") + " " + rec_text
     for b in c["banned"]:
         if any(not NEGATION.search(acting[max(0, m.start() - 25):m.start()]) for m in re.finditer(re.escape(b), acting)):
             problems.append(f"disproportionate: '{b}'")
