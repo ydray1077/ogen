@@ -1,0 +1,14 @@
+[Unit]
+Description=Ogen agent service
+After=network.target postgresql.service
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/ogen/services/agent
+EnvironmentFile=/etc/ogen/agent.env
+ExecStart=/home/ubuntu/.local/bin/uv run --no-dev uvicorn main:app --host 127.0.0.1 --port 8003
+Restart=on-failure
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

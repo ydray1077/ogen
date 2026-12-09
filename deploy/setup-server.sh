@@ -33,13 +33,38 @@ COOKIE_SECURE=false
 ENV
 fi
 
+# Step 2: knowledge and agent. Added only if missing, so re-running keeps existing secrets.
+if [ ! -f /etc/ogen/knowledge.env ]; then
+  umask 077
+  KTOKEN=$(openssl rand -hex 24); ATOKEN=$(openssl rand -hex 24)
+  AGENT_AT_RECORDS=$(grep '^SERVICE_TOKENS=' /etc/ogen/records.env | sed 's/.*agent:\([^,]*\).*/\1/')
+  cat > /etc/ogen/knowledge.env <<ENV
+DATABASE_URL=postgresql+psycopg://ubuntu@/knowledge?host=/var/run/postgresql
+SERVICE_TOKENS=agent:$KTOKEN
+AWS_REGION=us-east-1
+ENV
+  cat > /etc/ogen/agent.env <<ENV
+RECORDS_URL=http://127.0.0.1:8001
+KNOWLEDGE_URL=http://127.0.0.1:8002
+RECORDS_TOKEN=$AGENT_AT_RECORDS
+KNOWLEDGE_TOKEN=$KTOKEN
+SERVICE_TOKENS=frontend:$ATOKEN
+AWS_REGION=us-east-1
+LANGFUSE_HOST=https://cloud.langfuse.com
+# LANGFUSE_PUBLIC_KEY=...
+# LANGFUSE_SECRET_KEY=...
+ENV
+  printf 'AGENT_URL=http://127.0.0.1:8003\nAGENT_SERVICE_TOKEN=%s\n' "$ATOKEN" >> /etc/ogen/frontend.env
+fi
+sudo install -d -o ubuntu -g ubuntu /srv/ogen/circulars
+
 [ -d /home/ubuntu/ogen ] || git clone -q https://github.com/ydray1077/ogen.git /home/ubuntu/ogen
 
-sudo cp /home/ubuntu/ogen/deploy/ogen-records.service /home/ubuntu/ogen/deploy/ogen-frontend.service /etc/systemd/system/
+sudo cp /home/ubuntu/ogen/deploy/ogen-*.service /etc/systemd/system/
 sudo cp /home/ubuntu/ogen/deploy/nginx-ogen.conf /etc/nginx/sites-available/ogen
 sudo ln -sf /etc/nginx/sites-available/ogen /etc/nginx/sites-enabled/ogen
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t -q && sudo systemctl reload nginx
 sudo systemctl daemon-reload
-sudo systemctl enable -q ogen-records ogen-frontend
+sudo systemctl enable -q ogen-records ogen-knowledge ogen-agent ogen-frontend
 echo "setup done"
