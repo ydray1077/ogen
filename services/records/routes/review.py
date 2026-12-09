@@ -54,9 +54,16 @@ def review(assessment_id: int, body: ReviewIn, request: Request, actor: Actor = 
     student = session.get(models.Student, a.student_id, with_for_update=True)
     old_level = student.level
     student.level, student.level_since = body.final_level, datetime.now(timezone.utc)
-    session.execute(update(A).where(A.student_id == a.student_id, A.status == "pending_review", A.id != a.id,
-                                    A.created_at <= a.created_at).values(status="superseded"))
+    # Older assessments of this student, whatever their state (still running, awaiting review, failed),
+    # are replaced by this review: each judges the whole file, and the newest one wins.
+    older = list(session.scalars(select(A.id).where(
+        A.student_id == a.student_id, A.id != a.id, A.created_at <= a.created_at,
+        A.status.in_(["pending", "pending_review", "failed"]))))
     al = models.Alert
+    if older:
+        session.execute(update(A).where(A.id.in_(older)).values(status="superseded"))
+        session.execute(update(al).where(al.assessment_id.in_(older), al.kind == "escalation", al.status == "open")
+                        .values(status="overridden", note="הוחלף בהערכה חדשה"))
     if a.escalate and not body.final_escalate:
         session.execute(update(al).where(al.assessment_id == a.id, al.kind == "escalation", al.status == "open")
                         .values(status="overridden", note=f"בוטל ע״י {actor.name}"))

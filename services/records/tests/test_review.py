@@ -115,3 +115,40 @@ def test_file_shows_assessments_without_superseded(client):
     assert [x["id"] for x in f["assessments"]] == [a2]
     x = f["assessments"][0]
     assert x["status"] == "confirmed" and x["level"] == 3 and x["why"] and "final_level" in x
+
+
+def test_review_supersedes_older_still_pending_and_its_late_write_is_ignored(client):
+    client.post("/incidents", json=incident_body(student_ids=[1]), headers=as_staff(COUNSELOR))
+    older = rows(models.Assessment)[0].id          # still pending: its worker attempt failed
+    newer = assessed(client, level=2)
+    review(client, newer, final_level=2, final_escalate=False)
+    assert {a.id: a.status for a in rows(models.Assessment)}[older] == "superseded"
+    late = client.put(f"/assessments/{older}/result", json=result(level=4, escalate=True), headers=AGENT).json()
+    assert late["ignored"] is True
+    assert count(models.Alert, models.Alert.kind == "escalation") == 0
+
+
+def test_superseded_assessment_escalation_alerts_closed(client):
+    older = assessed(client, level=4, escalate=True)
+    newer = assessed(client, level=2)
+    review(client, newer, final_level=2, final_escalate=False)
+    esc = rows(models.Alert, models.Alert.assessment_id == older)
+    assert esc and all(x.status == "overridden" and "הוחלף" in x.note for x in esc)
+
+
+def test_no_new_escalation_alerts_while_one_is_open(client):
+    assessed(client, level=4, escalate=True)
+    first = count(models.Alert, models.Alert.kind == "escalation")
+    assessed(client, level=4, escalate=True)
+    assert count(models.Alert, models.Alert.kind == "escalation") == first
+
+
+def test_no_new_escalation_alerts_soon_after_confirmed_escalation(client):
+    a = assessed(client, level=4, escalate=True)
+    review(client, a, final_level=4, final_escalate=True)
+    with db.SessionLocal() as s:
+        s.execute(update(models.Alert).values(status="closed"))
+        s.commit()
+    before = count(models.Alert, models.Alert.kind == "escalation")
+    assessed(client, level=4, escalate=True)
+    assert count(models.Alert, models.Alert.kind == "escalation") == before
