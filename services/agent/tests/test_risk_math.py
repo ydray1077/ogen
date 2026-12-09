@@ -9,10 +9,10 @@ NOW = datetime(2026, 12, 9, tzinfo=timezone.utc)
 SCALE = yaml.safe_load(skills_info.read("scale.yaml"))
 
 
-def entry(days_ago, types=("violence",), kind="incident", red_flag=False):
+def entry(days_ago, types=("violence",), kind="incident", red_flag=False, role=None):
     d = NOW.timestamp() - days_ago * 86400
     return {"occurred_at": datetime.fromtimestamp(d, timezone.utc).isoformat(), "types": list(types), "kind": kind,
-            "red_flag": red_flag, "description": "x"}
+            "red_flag": red_flag, "description": "x", "my_role": role}
 
 
 def test_patterns_count_incidents_only():
@@ -31,7 +31,8 @@ def test_patterns_sessions_only():
 
 def test_code_scores():
     assert rm.code_scores({"incidents_30": 3, "incidents_prev_30": 0})["frequency"] == 3
-    assert rm.code_scores({"incidents_30": 1, "incidents_prev_30": 0}) == {"frequency": 1, "trend": 2}
+    assert rm.code_scores({"incidents_30": 1, "incidents_prev_30": 0}) == {"frequency": 1, "trend": 0}
+    assert rm.code_scores({"incidents_30": 2, "incidents_prev_30": 1})["trend"] == 2
     assert rm.code_scores({"incidents_30": 3, "incidents_prev_30": 1})["trend"] == 3
     assert rm.code_scores({"incidents_30": 1, "incidents_prev_30": 1})["trend"] == 1
     assert rm.code_scores({"incidents_30": 0, "incidents_prev_30": 2})["trend"] == 0
@@ -83,3 +84,36 @@ def test_why_top_three_with_numbers_and_quotes():
     assert w[0]["text"] == "דחף ילד במדרגות"
     assert "3" in w[1]["text"] and "30" in w[1]["text"]
     assert "0" in w[2]["text"]
+
+
+def test_one_incident_no_history_is_level_1():
+    p = rm.patterns({"incidents": [entry(2)]}, NOW)
+    zero = {k: {"score": 0} for k in ("severity", "role", "red_flag_signs", "protective_factors")}
+    assert rm.score(rm.code_scores(p), zero, SCALE, has_red_flag=False)[1] == 1
+
+
+def test_witness_entries_do_not_count():
+    p = rm.patterns({"incidents": [entry(2, role="witness"), entry(3, role="witness"), entry(4, role="initiator")]}, NOW)
+    assert p["incidents_30"] == 1 and p["witness_30"] == 2
+
+
+def test_red_flags_counted_in_90_days_only():
+    p = rm.patterns({"incidents": [entry(200, red_flag=True), entry(10)]}, NOW)
+    assert p["red_flags"] == 0
+    p2 = rm.patterns({"incidents": [entry(20, red_flag=True)]}, NOW)
+    assert p2["red_flags"] == 1 and p2["last_red_flag"].startswith("2026-11-19")
+
+
+def test_red_flag_floor_is_visible_and_explained():
+    zero = {k: {"score": 0, "quotes": [], "unsupported": True}
+            for k in ("severity", "role", "red_flag_signs", "protective_factors")}
+    eff = rm.effective(zero, SCALE, has_red_flag=True)
+    assert eff["red_flag_signs"]["score"] == 2 and eff["red_flag_signs"]["source"] == "red_flag_rule"
+    p = {"incidents_30": 0, "incidents_prev_30": 0, "repeated_types": {}, "last_red_flag": "2026-11-19T00:00:00+00:00"}
+    w = rm.why({"frequency": 0, "trend": 0}, zero, p, SCALE, has_red_flag=True)
+    assert w[0]["dimension"] == "red_flag_signs" and "19/11/2026" in w[0]["text"]
+
+
+def test_repeated_types_use_90_day_window():
+    p = rm.patterns({"incidents": [entry(200), entry(210), entry(5, ("threat",)), entry(6, ("threat",))]}, NOW)
+    assert p["repeated_types"] == {"threat": 2}

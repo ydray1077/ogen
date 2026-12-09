@@ -15,16 +15,22 @@ def _when(e: dict) -> datetime:
 
 
 def patterns(file: dict, now: datetime) -> dict:
+    """Counts behind the frequency and trend scores. Only incidents the student was part of count: entries
+    where they were (as inferred earlier) a witness are listed apart. Red flags count for 90 days."""
     entries = file["incidents"]
-    incidents = [e for e in entries if e.get("kind", "incident") == "incident"]
     in_days = lambda e, a, b: now - timedelta(days=b) <= _when(e) < now - timedelta(days=a)  # noqa: E731
-    types = Counter(t for e in incidents for t in e["types"])
+    incidents = [e for e in entries if e.get("kind", "incident") == "incident"]
+    involved = [e for e in incidents if e.get("my_role") != "witness"]
+    recent_types = Counter(t for e in involved if in_days(e, 0, 90) for t in e["types"])
+    flags = sorted((e for e in entries if e.get("red_flag") and in_days(e, 0, 90)), key=_when)
     return {
-        "incidents_30": sum(in_days(e, 0, 30) for e in incidents),
-        "incidents_prev_30": sum(in_days(e, 30, 60) for e in incidents),
-        "incidents_90": sum(in_days(e, 0, 90) for e in incidents),
-        "repeated_types": {t: n for t, n in types.items() if n >= 2},
-        "red_flags": sum(1 for e in entries if e.get("red_flag")),
+        "incidents_30": sum(in_days(e, 0, 30) for e in involved),
+        "incidents_prev_30": sum(in_days(e, 30, 60) for e in involved),
+        "incidents_90": sum(in_days(e, 0, 90) for e in involved),
+        "witness_30": sum(in_days(e, 0, 30) for e in incidents if e.get("my_role") == "witness"),
+        "repeated_types": {t: n for t, n in recent_types.items() if n >= 2},
+        "red_flags": len(flags),
+        "last_red_flag": flags[-1]["occurred_at"] if flags else None,
         "sessions_30": sum(in_days(e, 0, 30) for e in entries if e.get("kind") == "session"),
     }
 
@@ -32,7 +38,9 @@ def patterns(file: dict, now: datetime) -> dict:
 def code_scores(p: dict) -> dict:
     now, prev = p["incidents_30"], p["incidents_prev_30"]
     rise = now - prev
-    trend = 3 if rise >= 2 else 2 if rise == 1 else 1 if (rise == 0 and now > 0) else 0
+    # One incident with no history is not a trend: a rise counts only on top of earlier incidents or 2+ now.
+    real_rise = prev > 0 or now >= 2
+    trend = 3 if rise >= 2 else 2 if (rise == 1 and real_rise) else 1 if (rise == 0 and now > 0) else 0
     return {"frequency": min(now, 3), "trend": trend}
 
 
@@ -59,11 +67,18 @@ def level_for(total: float, scale: dict) -> int:
     return 1 + sum(total >= t for t in scale["thresholds"])
 
 
+def effective(model: dict, scale: dict, has_red_flag: bool) -> dict:
+    """The model dimensions as scored: a red-flag entry in the last 90 days lifts red_flag_signs to the floor,
+    and the stored dimension says so (source red_flag_rule), so what reviewers see is what was counted."""
+    out = {d: dict(model[d]) for d in MODEL_DIMS}
+    floor = scale["red_flag_floor"]
+    if has_red_flag and out["red_flag_signs"]["score"] < floor:
+        out["red_flag_signs"].update(score=floor, source="red_flag_rule")
+    return out
+
+
 def _model_scores(model: dict, scale: dict, has_red_flag: bool) -> dict:
-    s = {d: model[d]["score"] for d in MODEL_DIMS}
-    if has_red_flag:
-        s["red_flag_signs"] = max(s["red_flag_signs"], scale["red_flag_floor"])
-    return s
+    return {d: v["score"] for d, v in effective(model, scale, has_red_flag).items()}
 
 
 def score(code: dict, model: dict, scale: dict, has_red_flag: bool) -> tuple[float, int, bool]:
@@ -84,12 +99,17 @@ def why(code: dict, model: dict, p: dict, scale: dict, has_red_flag: bool = Fals
     for d, _ in contrib[:3]:
         if d == "frequency":
             rep = ", ".join(f"{TYPE_LABELS.get(t, t)} ×{n}" for t, n in p.get("repeated_types", {}).items())
-            text = f"{p['incidents_30']} אירועים חריגים ב-30 הימים האחרונים" + (f" ({rep})" if rep else "")
+            text = (f"{p['incidents_30']} אירועים חריגים ב-30 הימים האחרונים שבהם היה מעורב (לא כעד)"
+                    + (f"; חוזרים ב-90 יום: {rep}" if rep else ""))
         elif d == "trend":
             text = (f"{p['incidents_30']} אירועים ב-30 הימים האחרונים, לעומת {p['incidents_prev_30']} "
                     f"ב-30 הימים שלפניהם")
         else:
             quotes = model[d].get("quotes") or []
-            text = quotes[0] if quotes else "דגל אדום בתיק"
+            if quotes:
+                text = quotes[0]
+            else:
+                when = p.get("last_red_flag")
+                text = f"דגל אדום ברשומה מ-{_when({'occurred_at': when}).strftime('%d/%m/%Y')}" if when else "דגל אדום בתיק"
         out.append({"dimension": d, "text": text})
     return out

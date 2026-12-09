@@ -94,7 +94,8 @@ def build(llm, records, model_name: str = "", callbacks: list | None = None):
         red = s["patterns"]["red_flags"] > 0
         total, level, escalate = rm.score(s["code"], s["model"], scale, has_red_flag=red)
         role = s["raw"].get("inferred_role")
-        dims = {**{d: {"score": v, "source": "code"} for d, v in s["code"].items()}, **s["model"]}
+        dims = {**{d: {"score": v, "source": "code"} for d, v in s["code"].items()},
+                **rm.effective(s["model"], scale, has_red_flag=red)}
         return {"result": {
             "patterns": {**s["patterns"], "total": total}, "dimensions": dims,
             "why": rm.why(s["code"], s["model"], s["patterns"], scale, has_red_flag=red),
