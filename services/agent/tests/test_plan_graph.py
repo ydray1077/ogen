@@ -262,3 +262,13 @@ def test_restore_short_alias_letter():
     aliases = {"תלמידה א'": "תמר פרץ", "תלמיד ב'": "נועם לוי"}
     assert restore_names("הסיבה: א' אמרה. ב' נפגע.", aliases) == "הסיבה: תמר פרץ אמרה. נועם לוי נפגע."
     assert restore_names("לפי סעיף א' ובכיתה ב' ובשכבה ג'", aliases) == "לפי סעיף א' ובכיתה ב' ובשכבה ג'"
+
+
+@respx.mock
+def test_recommendation_over_four_screen_lines_is_asked_again(respx_mock):
+    long_rec = json.loads(RECOMMEND)
+    long_rec["recommendation"]["text"] = "משפט ארוך שחוזר על עצמו. " * 20     # ~500 chars, no line breaks
+    mock_ok(respx_mock)
+    llm = FakeLLM(ANALYZE, DUTIES, json.dumps(long_rec, ensure_ascii=False), RECOMMEND)
+    run(llm)
+    assert len(llm.prompts) == 4

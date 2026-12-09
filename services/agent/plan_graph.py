@@ -89,7 +89,7 @@ def _parse_obj(raw: str) -> dict:
     return data
 
 
-MAX_REC_LINES, MAX_REC_CHARS = 4, 600
+MAX_REC_LINES, MAX_REC_CHARS = 4, 380  # ~4 lines on screen (~55 words)
 
 
 def _parse_recommend(raw: str) -> dict:
