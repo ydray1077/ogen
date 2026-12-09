@@ -138,3 +138,15 @@ def test_worker_ignored_result_still_deletes(respx_mock):
     sqs.send_message(QueueUrl=url, MessageBody=json.dumps(MSG))
     w = worker.Worker(sqs, url, lambda: FakeLLM(RATING), RecordsClient(R, "agent-at-records-token"), model_name="m")
     assert w.process_one(wait=0) is True
+
+
+@respx.mock
+def test_reviewers_see_real_names_model_does_not(respx_mock):
+    put = mock_records(respx_mock)
+    llm = FakeLLM(RATING)
+    run(llm)
+    body = json.loads(put.calls.last.request.content)
+    shown = json.dumps(body["why"], ensure_ascii=False) + json.dumps(body["dimensions"], ensure_ascii=False)
+    assert "תלמיד ב'" not in shown and "תלמיד ג'" not in shown
+    assert "תמר דהן" in shown or "נועם פרץ" in shown
+    assert "תמר" not in llm.prompts[0]

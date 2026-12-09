@@ -25,6 +25,7 @@ class State(TypedDict, total=False):
     patterns: dict
     code: dict
     text: str
+    aliases: dict
     raw: dict
     model: dict
     result: dict
@@ -48,6 +49,21 @@ def _emotion(v) -> dict | None:
     return {"state": v["state"], "intensity": min(3, max(1, intensity))}
 
 
+def _restore(result: dict, aliases: dict[str, str]) -> dict:
+    def sub(t: str) -> str:
+        for alias in sorted(aliases, key=len, reverse=True):
+            t = t.replace(alias, aliases[alias])
+        return t
+
+    out = json.loads(json.dumps(result))
+    for w in out["why"]:
+        w["text"] = sub(w["text"])
+    for d in out["dimensions"].values():
+        if d.get("quotes"):
+            d["quotes"] = [sub(q) for q in d["quotes"]]
+    return out
+
+
 def build(llm, records, model_name: str = "", callbacks: list | None = None):
     scale = yaml.safe_load(skills_info.read("scale.yaml"))
 
@@ -59,8 +75,8 @@ def build(llm, records, model_name: str = "", callbacks: list | None = None):
         return {"patterns": p, "code": rm.code_scores(p)}
 
     def anon(s: State) -> State:
-        text, _ = anonymize(s["file"], records.students(), records.staff_names())
-        return {"text": text}
+        text, aliases = anonymize(s["file"], records.students(), records.staff_names())
+        return {"text": text, "aliases": aliases}
 
     def rate(s: State) -> State:
         human = (f"דפוסים שחושבו בקוד (לידיעה בלבד): {json.dumps(s['patterns'], ensure_ascii=False)}\n\n"
@@ -104,7 +120,8 @@ def build(llm, records, model_name: str = "", callbacks: list | None = None):
             "skill_version": skills_info.version(), "model": model_name or "unknown"}}
 
     def write(s: State) -> State:
-        return {"written": records.put_result(s["assessment_id"], s["result"])}
+        # Names never went to the model; reviewers, who already see the file, get them back in quotes and why.
+        return {"written": records.put_result(s["assessment_id"], _restore(s["result"], s["aliases"]))}
 
     g = StateGraph(State)
     steps = [("load", load), ("patterns", pats), ("anonymize", anon), ("rate", rate), ("check", check),
