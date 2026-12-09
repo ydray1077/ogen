@@ -102,7 +102,7 @@ def test_migration_refreshes_permission_check():
     with db.engine.begin() as c:
         c.execute(text("ALTER TABLE role_permissions DROP CONSTRAINT ck_permission_known"))
         c.execute(text("ALTER TABLE role_permissions ADD CONSTRAINT ck_permission_known "
-                       "CHECK (permission IN ('incident.create'))"))
+                       "CHECK (permission IN ('incident.create')) NOT VALID"))
     migrations.run(db.engine)
     with db.engine.begin() as c:
         rid = c.execute(text("select id from roles where name='רכזת'")).scalar()
