@@ -50,9 +50,10 @@ def _parse(raw: str) -> list[dict]:
 def build(llm, records, knowledge, model_name: str = "", callbacks: list | None = None):
     def load(s: State) -> State:
         f = records.file(s["student_id"])
-        if not f["incidents"]:
+        incidents = [i for i in f["incidents"] if i.get("kind", "incident") == "incident"]
+        if not incidents:  # sessions alone are context, not something a circular is searched for
             raise ApiError(409, "NOTHING_TO_PLAN", "No incidents logged for this student")
-        types = sorted({t for i in f["incidents"] for t in i["types"]})
+        types = sorted({t for i in incidents for t in i["types"]})
         return {"file": f, "types": types}
 
     def anon(s: State) -> State:

@@ -73,3 +73,10 @@ def test_types_and_order_newest_first():
 def test_empty_name_ignored():
     text, _ = anon("שקט", others=("", "רון ישראלי"))
     assert "שקט" in text
+
+
+def test_session_line_is_marked_session_not_types():
+    f = file_for(3, incidents=[{"id": 1, "kind": "session", "version": 1, "occurred_at": "2026-12-02T09:00:00+00:00",
+                                "types": [], "description": "שיחה שבועית, אמר שקשה לו", "red_flag": False, "my_role": None}])
+    text, _ = anonymize(f, [{"name": s["name"], "class_name": s["class_name"]} for s in STUDENTS], STAFF)
+    assert "| שיחה |" in text

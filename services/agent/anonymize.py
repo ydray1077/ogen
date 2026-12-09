@@ -34,8 +34,12 @@ def anonymize(file: dict, students: list[dict], staff_names: list[str]) -> tuple
     staff = [n for n in dict.fromkeys(x.strip() for x in staff_names) if n and n not in student_names]
 
     incidents = sorted(file["incidents"], key=lambda i: i["occurred_at"], reverse=True)
-    text = "\n".join(f"{i['occurred_at'][:10]} | {', '.join(TYPE_LABELS.get(t, t) for t in i['types'])} | "
-                     f"{i['description']}" for i in incidents)
+    def label(i: dict) -> str:
+        if i.get("kind") == "session":
+            return "שיחה"
+        return ", ".join(TYPE_LABELS.get(t, t) for t in i["types"])
+
+    text = "\n".join(f"{i['occurred_at'][:10]} | {label(i)} | {i['description']}" for i in incidents)
 
     # Who owns each token (full name, first name, surname).
     owners: dict[str, set[tuple[str, str]]] = defaultdict(set)   # token -> {(kind, full name)}
