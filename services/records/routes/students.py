@@ -1,7 +1,9 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from typing import Literal
+
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -33,8 +35,15 @@ class FileIncident(BaseModel):
     my_role: str | None
 
 
+class EmotionIn(BaseModel):
+    state: Literal["anger", "fear", "sadness", "shame", "unclear"]
+    intensity: int = Field(ge=1, le=3)
+
+
 class FileOut(BaseModel):
     student: StudentOut
+    emotion: dict | None = None
+    suggested_emotion: str | None = None
     incidents: list[FileIncident]
     assessments: list[dict]
     alerts: list[dict]
@@ -70,6 +79,12 @@ def student_file(student_id: int, a: Actor = Depends(require("student.view")),
         select(A, Rv).outerjoin(Rv, Rv.assessment_id == A.id)
         .where(A.student_id == student_id, A.status != "superseded")
         .order_by(A.created_at.desc(), A.id.desc()).limit(10)).all()
+    E, St = models.EmotionState, models.Staff
+    dial = session.execute(select(E, St.name).join(St, St.id == E.set_by).where(E.student_id == student_id)
+                           .order_by(E.set_at.desc(), E.id.desc()).limit(1)).first()
+    suggested = session.scalar(select(A.suggested_emotion).where(A.student_id == student_id,
+                                                                 A.suggested_emotion.is_not(None))
+                               .order_by(A.created_at.desc(), A.id.desc()).limit(1))
     session.add(models.AccessLog(staff_id=a.staff_id, service=a.service, student_id=student_id,
                                  action="view_file"))
     session.commit()
@@ -82,7 +97,10 @@ def student_file(student_id: int, a: Actor = Depends(require("student.view")),
                       "escalate": x.escalate, "why": x.why, "suggested_emotion": x.suggested_emotion,
                       "created_at": x.created_at, "final_level": r.final_level if r else None,
                       "review_reason": r.reason if r else None} for x, r in assess],
-        alerts=[])
+        alerts=[],
+        emotion=({"state": dial[0].state, "intensity": dial[0].intensity, "set_by_name": dial[1],
+                  "set_at": dial[0].set_at.isoformat()} if dial else None),
+        suggested_emotion=suggested)
 
 
 @router.get("/staff/names", response_model=list[str])
@@ -90,3 +108,14 @@ def staff_names(_: Actor = Depends(actor), session: Session = Depends(get_sessio
     """Names only, so the agent can remove them before text goes to a model."""
     return list(session.scalars(select(models.Staff.name).where(models.Staff.active.is_(True))
                                 .order_by(models.Staff.name)))
+
+
+@router.post("/students/{student_id}/emotion", status_code=201)
+def set_emotion(student_id: int, body: EmotionIn, a: Actor = Depends(require("emotion.set")),
+                session: Session = Depends(get_session)):
+    if not session.get(models.Student, student_id):
+        raise ApiError(404, "STUDENT_NOT_FOUND", "Unknown student", {"student_ids": [student_id]})
+    e = models.EmotionState(student_id=student_id, state=body.state, intensity=body.intensity, set_by=a.staff_id)
+    session.add(e)
+    session.commit()
+    return {"state": e.state, "intensity": e.intensity, "set_by_name": a.name}
