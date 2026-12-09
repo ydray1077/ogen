@@ -96,3 +96,14 @@ def test_seed_adds_new_permission_to_existing_role(client):
         s.commit()
         seed.run(s)
     assert client.post("/incidents", json=session_body(), headers=as_staff(COUNSELOR)).status_code == 201
+
+
+def test_migration_refreshes_permission_check():
+    with db.engine.begin() as c:
+        c.execute(text("ALTER TABLE role_permissions DROP CONSTRAINT ck_permission_known"))
+        c.execute(text("ALTER TABLE role_permissions ADD CONSTRAINT ck_permission_known "
+                       "CHECK (permission IN ('incident.create'))"))
+    migrations.run(db.engine)
+    with db.engine.begin() as c:
+        rid = c.execute(text("select id from roles where name='רכזת'")).scalar()
+        c.execute(text("insert into role_permissions values (:r, 'session.create')"), {"r": rid})
