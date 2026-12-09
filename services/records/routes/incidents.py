@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 import incidents
-from auth import Actor, actor, require
+from auth import Actor, actor
 from db import get_session
 from incidents import IncidentIn, IncidentOut
 
@@ -10,7 +10,7 @@ router = APIRouter()
 
 
 @router.post("/incidents", response_model=IncidentOut, status_code=201)
-def create_incident(body: IncidentIn, a: Actor = Depends(require("incident.create")),
+def create_incident(body: IncidentIn, a: Actor = Depends(actor),
                     session: Session = Depends(get_session)):
     return incidents.create(session, a, body)
 

@@ -6,7 +6,10 @@ import type { Student } from "@/lib/records";
 import MultiSelect from "@/components/MultiSelect";
 import { createIncident, type IncidentState } from "./actions";
 
-export default function IncidentForm({ students }: { students: Student[] }) {
+type Kind = "incident" | "session";
+
+export default function IncidentForm({ students, kinds }: { students: Student[]; kinds: Kind[] }) {
+  const [kind, setKind] = useState<Kind>(kinds[0]);
   const [state, action, pending] = useActionState<IncidentState, FormData>(createIncident, {});
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<number[]>([]);
@@ -22,27 +25,41 @@ export default function IncidentForm({ students }: { students: Student[] }) {
   if (state.ok) {
     return (
       <div className="card">
-        <p className="banner ok">האירוע נשמר</p>
+        <p className="banner ok">{kind === "session" ? "השיחה נשמרה" : "האירוע נשמר"}</p>
         {state.ok.red_flag && <p className="banner bad">נשלחה התראת דגל אדום</p>}
         <p>התיקים שעודכנו:</p>
         <ul>{state.ok.students.map((s) => <li key={s.id}><Link href={`/students/${s.id}`}>{s.name}</Link></li>)}</ul>
         <p className="muted">הערכת הסיכון תתווסף בהמשך.</p>
-        <a href="/incidents/new">תיעוד אירוע נוסף</a>
+        <a href="/incidents/new">תיעוד נוסף</a>
       </div>
     );
   }
 
   return (
     <form action={action} className="card">
+      <input type="hidden" name="kind" value={kind} />
+      {kinds.length > 1 && (
+        <fieldset className="kind-toggle">
+          <legend>מה מתעדים?</legend>
+          {kinds.map((k) => (
+            <label key={k}>
+              <input type="radio" name="kind-choice" value={k} checked={kind === k} onChange={() => setKind(k)} />
+              {k === "incident" ? "אירוע חריג" : "שיחה שגרתית"}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <label>תאריך<input id="date" name="date" type="date" defaultValue={today} max={today} required /></label>
         <label>שעה<input id="time" name="time" type="time" defaultValue={hhmm} required /></label>
-        <MultiSelect name="types" label="סוגי האירוע" options={INCIDENT_TYPES} placeholder="אפשר לבחור כמה סוגים" />
+        {kind === "incident" && (
+          <MultiSelect name="types" label="סוגי האירוע" options={INCIDENT_TYPES} placeholder="אפשר לבחור כמה סוגים" />
+        )}
       </div>
       {state.fields?.occurred_at && <p className="err">{state.fields.occurred_at}</p>}
       {state.fields?.types && <p className="err">{state.fields.types}</p>}
       <fieldset style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 6 }}>
-        <legend style={{ fontWeight: 500 }}>תלמידים מעורבים</legend>
+        <legend style={{ fontWeight: 500 }}>{kind === "session" ? "עם מי התקיימה השיחה" : "תלמידים מעורבים"}</legend>
         {picked.length > 0 && (
           <div className="chips">
             {picked.map((id) => {
@@ -66,12 +83,13 @@ export default function IncidentForm({ students }: { students: Student[] }) {
         ))}
         {state.fields?.student_ids && <p className="err">{state.fields.student_ids}</p>}
       </fieldset>
-      <label>תיאור האירוע
-        <textarea id="description" name="description" required placeholder="מה קרה, מי היה מעורב, מה נאמר" />
+      <label>{kind === "session" ? "סיכום השיחה" : "תיאור האירוע"}
+        <textarea id="description" name="description" required
+          placeholder={kind === "session" ? "על מה דיברתם, מה נאמר, מה ההמשך" : "מה קרה, מי היה מעורב, מה נאמר"} />
       </label>
       {state.fields?.description && <p className="err">{state.fields.description}</p>}
       {state.error && <p className="err" role="alert">{state.error}</p>}
-      <button type="submit" disabled={pending || picked.length === 0}>{pending ? "שומר…" : "שמירת האירוע"}</button>
+      <button type="submit" disabled={pending || picked.length === 0}>{pending ? "שומר…" : kind === "session" ? "שמירת השיחה" : "שמירת האירוע"}</button>
     </form>
   );
 }

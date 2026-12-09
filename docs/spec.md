@@ -13,7 +13,7 @@ Case management for a school's management team: log unusual incidents, get an ac
 
 | In scope | Out of scope |
 |---|---|
-| Log an incident: date, time, students (from a list), one or more types, description; it lands on every involved student's profile | Access for parents or students |
+| Log an entry, either an **unusual incident** (date, time, students from a list, one or more types, description) or a **regular counseling session** (date, time, student(s), summary). It lands on every involved student's profile | Access for parents or students |
 | **Risk agent:** after each incident, rates each involved student on our scale and decides whether to raise the file to management | Several schools per deployment |
 | A professional reviews every assessment | Real identity provider (simple login for now) |
 | **Action plan:** must / must not / recommended; each line shows the exact paragraph and which circular and section it comes from | Chat with the circulars |
@@ -52,7 +52,7 @@ sequenceDiagram
   R->>R: escalation alert, alert rules → in-app + SNS email
 ```
 
-1. **Save.** The incident lands on each involved student's profile, with one `pending` assessment per student. A red-flag word, or "self-harm concern" among the types, creates a `red_flag` alert at once.
+1. **Save.** The entry (incident or session) lands on each involved student's profile, with one `pending` assessment per student: **every entry triggers an assessment**, so something said in passing in a routine session is read too. A red-flag word (in either kind), or "self-harm concern" among an incident's types, creates a `red_flag` alert at once.
 2. **Assess.** Per student, the agent:
    - infers their part (initiator, target, witness, involved),
    - rates the rubric dimensions with quotes,
@@ -104,8 +104,8 @@ FastAPI + `uv` backends, Next.js frontend, HTTP between services, a DB per servi
 
 | # | Functional |
 |---|---|
-| FR1 | Log an incident: date, time, ≥ 1 student, ≥ 1 type picked together (violence, harassment, threat, verbal abuse, self-harm concern, other), description |
-| FR2 | The incident shows on every involved student's profile, newest first |
+| FR1 | Log an entry. **Incident:** date, time, ≥ 1 student, ≥ 1 type picked together (violence, harassment, threat, verbal abuse, self-harm concern, other), description. **Session:** date, time, ≥ 1 student, summary, no types |
+| FR2 | Entries show on every involved student's profile, newest first, marked "incident" or "session". Sessions are context for the agent (red flags, protective factors, mood); they never count toward incident patterns or incident-type alert rules |
 | FR3 | Red-flag alert at once to everyone with `alerts.red_flag` |
 | FR4 | Agent assesses each involved student: role, dimensions with quotes, level, escalate, suggested emotion, and a "why flagged" block: the 2–3 biggest reasons, each with its numbers or quote |
 | FR5 | Reviewers confirm or change assessments; changes need a reason; the agent's version is kept |
@@ -118,7 +118,7 @@ FastAPI + `uv` backends, Next.js frontend, HTTP between services, a DB per servi
 |---|---|
 | NFR1 | Synthetic data only: seed and a generator script, a fixed "demo system, all data is synthetic" bar on every screen, and a line on the login page asking not to enter real details. The browser talks only to the frontend server; services listen on localhost |
 | NFR1b | The model never sees names or classes: the agent sends the file with students replaced by "תלמיד א'", "תלמיד ב'" |
-| NFR2 | Every endpoint checks a permission: `incident.create`, `incident.edit`, `student.view` (file, plans, dial), `emotion.set`, `assessment.review` (queue, retry, close red flag), `plan.create`, `alerts.receive`, `alerts.red_flag`, `roles.manage`. Services use per-service tokens; on plans the agent forwards the staff id and the access log records both |
+| NFR2 | Every endpoint checks a permission: `incident.create`, `session.create`, `incident.edit` (both kinds), `student.view` (file, plans, dial), `emotion.set`, `assessment.review` (queue, retry, close red flag), `plan.create`, `alerts.receive`, `alerts.red_flag`, `roles.manage`. Services use per-service tokens; on plans the agent forwards the staff id and the access log records both |
 | NFR3 | Errors are JSON `{error: {code, message, details}}` |
 | NFR4 | Timeouts: 5 s between services, 60 s for Bedrock; 1 retry |
 | NFR5 | Assessment idempotent per (incident, incident version, student); writes to superseded assessments are ignored; 3 failures → DLQ |
@@ -196,7 +196,7 @@ erDiagram
 |---|---|
 | role, role_permission, staff | role: id, name · role_permission: role_id, permission · staff: id, name, email, password_hash, role_id, active |
 | student | id, name, class, level (1–4), level_since |
-| incident | id, version, occurred_at, types (one or more), description, created_by, red_flag |
+| incident | id, kind (`incident`, `session`), version, occurred_at, types (one or more for incidents, none for sessions), description, created_by, red_flag |
 | participant | incident_id, incident_version, student_id, inferred_role |
 | assessment | id, incident_id, incident_version, student_id, patterns (json), dimensions (json + quotes), why (json), level, escalate, suggested_emotion, skill_version, model, status (`pending`, `pending_review`, `confirmed`, `changed`, `superseded`, `failed`) |
 | review | assessment_id, reviewer_id, final_level, final_escalate, reason |

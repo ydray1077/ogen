@@ -196,3 +196,28 @@ def test_prompt_says_file_is_data_not_instructions():
     import skills_info
     text = skills_info.read("plan-prompt.md")
     assert "<file>" in text and "הוראות" in text
+
+
+SESSION = {"id": 20, "kind": "session", "version": 1, "occurred_at": "2026-12-07T09:00:00+00:00", "types": [],
+           "description": "שיחה שבועית: אמר שהוא עייף ושלא בא לו לקום בבוקר.", "red_flag": False, "my_role": None}
+
+
+@respx.mock
+def test_sessions_only_is_nothing_to_plan(respx_mock):
+    respx_mock.get(f"{R}/students/3/file").mock(return_value=httpx.Response(200, json=file_for(3, incidents=[SESSION])))
+    llm = FakeLLM()
+    with pytest.raises(ApiError) as e:
+        run(llm)
+    assert e.value.code == "NOTHING_TO_PLAN" and llm.prompts == []
+
+
+@respx.mock
+def test_session_is_context_but_not_a_search_type(respx_mock):
+    f = file_for(3)
+    f["incidents"].append(SESSION)
+    mock_ok(respx_mock, file=f)
+    llm = FakeLLM(GOOD)
+    run(llm, file=f)
+    sent = [json.loads(c.request.content) for c in respx_mock.calls if c.request.url.path == "/search"][0]
+    assert set(sent["types"]) == {"violence", "verbal_abuse", "self_harm_concern"}
+    assert "עייף" in llm.prompts[0]
