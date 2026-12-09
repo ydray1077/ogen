@@ -35,6 +35,13 @@ class SnsNotifier:
         self.client.publish(TopicArn=self.topic_arn, Subject=m["subject"], Message=m["body"])
 
 
+def aws_config():
+    """SNS and SQS calls happen next to a user's request or in a background loop: fail fast, never hang."""
+    from botocore.config import Config
+
+    return Config(connect_timeout=2, read_timeout=5, retries={"max_attempts": 1, "mode": "standard"})
+
+
 def from_request(request: Request) -> Notifier:
     n = getattr(request.app.state, "notifier", None)
     if n is None:
@@ -42,7 +49,7 @@ def from_request(request: Request) -> Notifier:
         if s.sns_topic_arn:
             import boto3
 
-            n = SnsNotifier(boto3.client("sns", region_name=s.aws_region), s.sns_topic_arn)
+            n = SnsNotifier(boto3.client("sns", region_name=s.aws_region, config=aws_config()), s.sns_topic_arn)
         else:
             n = NullNotifier()
         request.app.state.notifier = n

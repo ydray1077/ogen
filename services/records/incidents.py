@@ -100,7 +100,8 @@ def _red_flag_recipients(session: Session) -> list[int]:
 
 
 def _write_version(session: Session, actor: Actor, incident: models.Incident, version: int,
-                   body: IncidentIn, students: list[models.Student]) -> models.IncidentVersion:
+                   body: IncidentIn, students: list[models.Student],
+                   before: tuple[list[str], list[int]] | None = None) -> models.IncidentVersion:
     terms = red_flags.check(body.description, body.types)
     v = models.IncidentVersion(incident_id=incident.id, version=version, occurred_at=body.occurred_at,
                                types=body.types, description=body.description, red_flag=bool(terms),
@@ -120,7 +121,7 @@ def _write_version(session: Session, actor: Actor, incident: models.Incident, ve
             alerting.add(session, staff_id=staff_id, incident_id=incident.id, incident_version=version,
                          kind="red_flag", reason=reason)
     if incident.kind == "incident":
-        rules.on_incident(session, v, [s.id for s in students])
+        rules.on_incident(session, v, [s.id for s in students], before)
     session.add(models.Outbox(event_type="IncidentLogged", payload={
         "incident_id": incident.id, "kind": incident.kind, "version": version,
         "student_ids": [s.id for s in students],
@@ -176,7 +177,8 @@ def edit(session: Session, actor: Actor, incident_id: int, body: IncidentIn) -> 
     al = models.Alert
     session.execute(update(al).where(al.incident_id == incident.id, ~al.reason.endswith(EDITED_MARK))
                     .values(reason=al.reason + EDITED_MARK))
+    before = (list(current.types), current_ids)
     incident.current_version += 1
-    v = _write_version(session, actor, incident, incident.current_version, body, students)
+    v = _write_version(session, actor, incident, incident.current_version, body, students, before)
     session.commit()
     return _out(incident, v, students)

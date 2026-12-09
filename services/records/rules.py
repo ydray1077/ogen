@@ -23,11 +23,19 @@ def _incident_dates(session: Session, student_id: int, type_: str) -> list:
     return [when for when, types in rows if type_ in types]
 
 
-def on_incident(session: Session, version: models.IncidentVersion, student_ids: list[int]) -> int:
+def on_incident(session: Session, version: models.IncidentVersion, student_ids: list[int],
+                before: tuple[list[str], list[int]] | None = None) -> int:
+    """On an edit (`before` = the previous types and students), a rule fires only for what the edit added:
+    a type the incident did not have, or a student who was not in it. A wording fix fires nothing."""
+    old_types, old_ids = before if before else ([], [])
+
+    def is_new(type_: str, sid: int) -> bool:
+        return before is None or type_ not in old_types or sid not in old_ids
+
     fired = 0
     for r in _rules(session, "type"):
         if r.params["type"] in version.types:
-            for sid in student_ids:
+            for sid in (x for x in student_ids if is_new(r.params["type"], x)):
                 alerting.add(session, staff_id=r.staff_id, student_id=sid, incident_id=version.incident_id,
                              incident_version=version.version, kind="rule",
                              reason=f"כלל: אירוע מסוג {r.params['type']}")
@@ -36,9 +44,9 @@ def on_incident(session: Session, version: models.IncidentVersion, student_ids: 
         t, n, days = r.params["type"], r.params["n"], r.params.get("days", 30)
         if t not in version.types:
             continue
-        for sid in student_ids:
+        for sid in (x for x in student_ids if is_new(t, x)):
             since = version.occurred_at - timedelta(days=days)
-            recent = [d for d in _incident_dates(session, sid, t) if d >= since]
+            recent = [d for d in _incident_dates(session, sid, t) if since <= d <= version.occurred_at]
             if len(recent) == n:
                 alerting.add(session, staff_id=r.staff_id, student_id=sid, incident_id=version.incident_id,
                              incident_version=version.version, kind="rule",

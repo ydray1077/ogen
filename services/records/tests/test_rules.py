@@ -109,3 +109,37 @@ def test_sns_message_has_no_student_details():
     msg = notify.message("escalation")
     assert "עוגן" in msg["body"] and "תלמיד" not in msg["subject"]
     notify.SnsNotifier(sns, arn).publish("escalation")  # does not raise
+
+
+def edit(client, inc_id, **kw):
+    return client.put(f"/incidents/{inc_id}", json=incident_body(**kw), headers=as_staff(COUNSELOR))
+
+
+def test_edit_typo_does_not_refire_type_rule(client, notifier):
+    add_rule(client, kind="type", params={"type": "violence"})
+    inc = log(client).json()
+    assert len(rule_alerts()) == 1
+    edit(client, inc["id"], student_ids=[1], types=["violence"], description="תיקון ניסוח")
+    assert len(rule_alerts()) == 1
+
+
+def test_edit_adding_type_or_student_fires_for_the_new_part_only(client, notifier):
+    add_rule(client, kind="type", params={"type": "threat"})
+    inc = log(client, types=("violence",)).json()
+    edit(client, inc["id"], student_ids=[1], types=["violence", "threat"])
+    assert [a.student_id for a in rule_alerts()] == [1]
+    edit(client, inc["id"], student_ids=[1, 2], types=["violence", "threat"])
+    assert sorted(a.student_id for a in rule_alerts()) == [1, 2]
+
+
+def test_edit_does_not_refire_count_rule(client, notifier):
+    add_rule(client, kind="count", params={"type": "violence", "n": 1})
+    inc = log(client).json()
+    assert len(rule_alerts()) == 1
+    edit(client, inc["id"], student_ids=[1], types=["violence"], description="פרטים נוספים")
+    assert len(rule_alerts()) == 1
+
+
+def test_aws_clients_fail_fast():
+    cfg = notify.aws_config()
+    assert cfg.connect_timeout <= 2 and cfg.read_timeout <= 5 and cfg.retries["max_attempts"] <= 1

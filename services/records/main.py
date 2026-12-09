@@ -25,7 +25,9 @@ async def lifespan(app: FastAPI):
 
         import relay
 
-        sqs = boto3.client("sqs", region_name=s.aws_region)
+        import notify
+
+        sqs = boto3.client("sqs", region_name=s.aws_region, config=notify.aws_config())
 
         def _relay():
             with db.SessionLocal() as session:
