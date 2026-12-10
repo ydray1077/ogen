@@ -9,7 +9,7 @@ import jobs
 from config import settings
 
 import errors
-from routes import alert_rules, alerts, assessments, auth, incidents, plans, review, roles, students
+from routes import alert_rules, alerts, assessments, auth, incidents, plans, review, roles, steps, students
 
 def _fail_stuck():
     with db.SessionLocal() as s:
@@ -41,7 +41,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="records", version="0.1.0", lifespan=lifespan)
 errors.install(app)
-for r in (auth, incidents, students, alerts, plans, assessments, review, alert_rules, roles):
+for r in (auth, incidents, students, alerts, plans, assessments, review, alert_rules, roles, steps):
     app.include_router(r.router)
 
 

@@ -4,6 +4,7 @@ ALL: frozenset[str] = frozenset({
     "incident.edit",
     "student.view",
     "assessment.review",
+    "steps.record",
     "plan.create",
     "alerts.receive",
     "alerts.red_flag",

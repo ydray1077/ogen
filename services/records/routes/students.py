@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 import models
 from auth import Actor, actor, require
 from db import get_session
+from routes.steps import StepOut, for_file
 from errors import ApiError
 
 router = APIRouter()
@@ -28,6 +29,7 @@ class FileIncident(BaseModel):
     id: int
     kind: str
     from_session: bool = False
+    steps: list[StepOut] = []
     version: int
     occurred_at: datetime
     types: list[str]
@@ -73,13 +75,15 @@ def student_file(student_id: int, a: Actor = Depends(require("student.view")),
         select(A, Rv).outerjoin(Rv, Rv.assessment_id == A.id)
         .where(A.student_id == student_id, A.status != "superseded")
         .order_by(A.created_at.desc(), A.id.desc()).limit(10)).all()
+    steps = for_file(session, student_id, [v.incident_id for v, *_ in rows])
     session.add(models.AccessLog(staff_id=a.staff_id, service=a.service, student_id=student_id,
                                  action="view_file"))
     session.commit()
     return FileOut(
         student=StudentOut.model_validate(student, from_attributes=True),
         incidents=[FileIncident(id=v.incident_id, kind=kind, from_session=fs, version=v.version, occurred_at=v.occurred_at, types=v.types,
-                                description=v.description, red_flag=v.red_flag, my_role=role)
+                                description=v.description, red_flag=v.red_flag, my_role=role,
+                                steps=steps.get(v.incident_id, []))
                    for v, role, kind, fs in rows],
         assessments=[{"id": x.id, "incident_id": x.incident_id, "status": x.status, "level": x.level,
                       "escalate": x.escalate, "why": x.why,

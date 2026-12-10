@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
@@ -187,6 +187,20 @@ class AlertRule(Base):
     kind: Mapped[str] = mapped_column(String(20))
     params: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = now_column()
+
+
+class TreatmentStep(Base):
+    """What staff did about an entry, for one student. Editable; no history is kept."""
+    __tablename__ = "treatment_steps"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    text: Mapped[str] = mapped_column(Text)
+    taken_on: Mapped[date]
+    created_by: Mapped[int] = mapped_column(ForeignKey("staff.id"))
+    created_at: Mapped[datetime] = now_column()
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("staff.id"))
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AppMeta(Base):
