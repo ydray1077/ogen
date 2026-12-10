@@ -18,7 +18,6 @@ export const levelLabel = (l: number | null) => (l === null ? "לא הוערך" 
 
 export function errorText(status: number): string {
   if (status === 403) return "אין לך הרשאה לפעולה הזו";
-  if (status === 422) return "יש לבדוק את הטקסט והתאריך (לא בעתיד)";
   return "משהו השתבש, נסו שוב";
 }
 

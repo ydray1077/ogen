@@ -100,3 +100,30 @@ def test_default_taken_on_is_today(client):
 def test_write_is_access_logged(client):
     add(client, entry(client))
     assert any(r.action == "add_step" and r.student_id == 1 for r in rows(models.AccessLog))
+
+
+def test_add_step_needs_student_view_too(client):
+    import db
+    from sqlalchemy import delete, select
+    inc = entry(client)
+    with db.SessionLocal() as s:
+        rid = s.scalar(select(models.Role.id).where(models.Role.name == "רכזת"))
+        s.execute(delete(models.RolePermission).where(models.RolePermission.role_id == rid,
+                                                      models.RolePermission.permission == "student.view"))
+        s.commit()
+    assert add(client, inc, who=COORDINATOR).status_code == 403
+
+
+def test_service_without_staff_cannot_add_step(client):
+    import os
+    from conftest import SERVICE
+    inc = entry(client)
+    os.environ["SERVICE_PERMISSIONS"] = "frontend:steps.record|student.view"
+    try:
+        from config import settings
+        settings.cache_clear() if hasattr(settings, "cache_clear") else None
+        r = client.post(f"/incidents/{inc}/students/1/steps", json={"text": "x"}, headers=SERVICE)
+    finally:
+        os.environ.pop("SERVICE_PERMISSIONS", None)
+        settings.cache_clear() if hasattr(settings, "cache_clear") else None
+    assert r.status_code == 403

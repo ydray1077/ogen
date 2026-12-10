@@ -15,9 +15,12 @@ function StepForm({ studentId, incidentId, step, onDone }:
       <input type="hidden" name="student_id" value={studentId} />
       <input type="hidden" name="incident_id" value={incidentId} />
       {step && <input type="hidden" name="step_id" value={step.id} />}
-      <textarea name="text" required maxLength={2000} rows={3} defaultValue={step?.text} aria-label="מה נעשה" />
+      {/* key remounts the fields after a failed save, so they show what was typed rather than the reset value */}
+      <textarea key={`t${state.tries ?? 0}`} name="text" required maxLength={2000} rows={3}
+        defaultValue={state.text ?? step?.text} aria-label="מה נעשה" />
       <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-        תאריך <input type="date" name="taken_on" required max={today()} defaultValue={step?.taken_on ?? today()} />
+        תאריך <input key={`d${state.tries ?? 0}`} type="date" name="taken_on" required max={today()}
+          defaultValue={state.taken_on ?? step?.taken_on ?? today()} />
       </label>
       {state.error && <p className="banner bad" role="alert" style={{ margin: 0 }}>{state.error}</p>}
       <div style={{ display: "flex", gap: 6 }}>

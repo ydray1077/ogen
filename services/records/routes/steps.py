@@ -54,6 +54,10 @@ def _check_date(d: date) -> None:
 @router.post("/incidents/{incident_id}/students/{student_id}/steps", status_code=201, response_model=StepOut)
 def add_step(incident_id: int, student_id: int, body: StepIn, a: Actor = Depends(require("steps.record")),
              session: Session = Depends(get_session)):
+    if a.staff_id is None:
+        raise ApiError(403, "FORBIDDEN", "Steps are written by staff")
+    if "student.view" not in a.permissions:
+        raise ApiError(403, "FORBIDDEN", "Missing permission", {"permission": "student.view"})
     incident = session.get(models.Incident, incident_id)
     if not incident:
         raise ApiError(404, "INCIDENT_NOT_FOUND", "Unknown incident")
