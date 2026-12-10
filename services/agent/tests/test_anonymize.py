@@ -90,3 +90,37 @@ def test_alias_follows_gender():
     text, aliases = anonymize(f, students, [])
     assert text.endswith("תלמידה א' דחפה את תלמיד ב' ואת תלמיד/ה ג'")
     assert aliases == {"תלמידה א'": "רותם לוי", "תלמיד ב'": "דני כהן", "תלמיד/ה ג'": "שי פרץ"}
+
+
+def _with_steps(steps, with_steps=True, staff=("נועה ברק",)):
+    students = [{"name": "דני כהן", "class_name": "ח1"}]
+    inc = {**INC("דני כהן קילל"), "steps": steps}
+    return anonymize({"student": {"id": 1, **students[0]}, "incidents": [inc]}, students, list(staff),
+                     with_steps=with_steps)[0]
+
+
+def test_steps_in_text_only_when_asked():
+    steps = [{"text": "שיחה עם ההורים", "taken_on": "2026-12-02", "author_name": "נועה ברק"}]
+    assert "צעדים שננקטו: 2026-12-02 שיחה עם ההורים" in _with_steps(steps)
+    assert "צעדים שננקטו" not in _with_steps(steps, with_steps=False)
+
+
+def test_step_staff_names_anonymized():
+    text = _with_steps([{"text": "נועה ברק שוחחה עם דני כהן", "taken_on": "2026-12-02", "author_name": "נועה ברק"}])
+    assert "נועה" not in text and "דני" not in text and "שוחחה עם תלמיד א'" in text
+
+
+def test_no_steps_says_none():
+    assert "צעדים שננקטו: אין" in _with_steps([])
+
+
+def test_missing_steps_key_is_none():
+    students = [{"name": "דני כהן", "class_name": "ח1"}]
+    text, _ = anonymize({"student": {"id": 1, **students[0]}, "incidents": [INC("קילל")]}, students, [],
+                        with_steps=True)
+    assert "צעדים שננקטו: אין" in text
+
+
+def test_multiline_step_stays_on_its_entry():
+    text = _with_steps([{"text": "שורה א\nשורה ב", "taken_on": "2026-12-02", "author_name": "x"}])
+    assert "שורה א שורה ב" in text

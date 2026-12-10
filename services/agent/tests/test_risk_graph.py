@@ -149,3 +149,13 @@ def test_reviewers_see_real_names_model_does_not(respx_mock):
     assert "תלמיד ב'" not in shown and "תלמיד ג'" not in shown
     assert "תמר דהן" in shown or "נועם פרץ" in shown
     assert "תמר" not in llm.prompts[0]
+
+
+@respx.mock
+def test_risk_text_has_no_steps(respx_mock):
+    f = file_for(3)
+    f["incidents"][0]["steps"] = [{"text": "היועצת שוחחה עם ההורים", "taken_on": "2026-12-02", "author_name": "x"}]
+    mock_records(respx_mock, file=f)
+    llm = FakeLLM(RATING)
+    run(llm)
+    assert "צעדים שננקטו" not in llm.prompts[0] and "שוחחה עם ההורים" not in llm.prompts[0]

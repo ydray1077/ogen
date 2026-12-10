@@ -146,7 +146,7 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         return {"file": f, "types": types, "grade": _grade(f["student"].get("class_name"))}
 
     def anon(s: State) -> State:
-        text, aliases = anonymize(s["file"], records.students(), records.staff_names())
+        text, aliases = anonymize(s["file"], records.students(), records.staff_names(), with_steps=True)
         return {"text": text, "aliases": aliases}
 
     def analyze(s: State) -> State:
@@ -158,7 +158,8 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
             if not isinstance(c, dict) or not str(c.get("query") or "").strip():
                 continue
             t = c.get("type") if c.get("type") in allowed else s["types"][0]
-            concerns.append({"title": str(c.get("title") or ""), "type": t, "query": str(c["query"])[:300]})
+            concerns.append({"title": str(c.get("title") or ""), "type": t, "query": str(c["query"])[:300],
+                             "handled": c.get("handled") is True})
         if not concerns:  # the model found nothing: one concern per incident type, asked with the latest entry
             latest = s["text"].split("\n")[0]
             concerns = [{"title": TYPE_LABELS.get(t, t), "type": t, "query": f"{TYPE_LABELS.get(t, t)}: {latest}"[:300]}
@@ -176,7 +177,7 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
 
     def duties(s: State) -> State:
         by_concern = "\n\n".join(
-            f"סוגיה: {c['title']}\n" + _sources([h for h in s["circ"].values() if h["concern"] == c["title"]])
+            f"סוגיה: {c['title']}{' (טופלה: נרשמו צעדים)' if c.get('handled') else ''}\n" + _sources([h for h in s["circ"].values() if h["concern"] == c["title"]])
             for c in s["concerns"])
         human = f"{skills_info.read('plan-duties.md')}\n\nהסעיפים לכל סוגיה:\n{by_concern}"
         return {"duties": ask([shared(s), HumanMessage(human)], "plan-duties", _parse)}

@@ -27,8 +27,16 @@ def _token_pattern(token: str) -> str:
     return rf"(?<![{_EDGE}])(?P<pre>{prefix}){re.escape(token)}(?![{_EDGE}])"
 
 
-def anonymize(file: dict, students: list[dict], staff_names: list[str]) -> tuple[str, dict[str, str]]:
-    """Returns (text for the model, alias → real student name)."""
+def _steps_line(i: dict) -> str:
+    steps = i.get("steps") or []
+    done = "; ".join(f"{s.get('taken_on', '')} {' '.join(str(s.get('text', '')).split())}" for s in steps)
+    return f"\n  צעדים שננקטו: {done or 'אין'}"
+
+
+def anonymize(file: dict, students: list[dict], staff_names: list[str],
+              with_steps: bool = False) -> tuple[str, dict[str, str]]:
+    """Returns (text for the model, alias → real student name). with_steps adds each entry's treatment
+    steps under it (the plan reads them; the risk assessment does not)."""
     me = file["student"]["name"].strip()
     student_names = [me] + [n for n in dict.fromkeys(s["name"].strip() for s in students) if n and n != me]
     staff = [n for n in dict.fromkeys(x.strip() for x in staff_names) if n and n not in student_names]
@@ -39,7 +47,8 @@ def anonymize(file: dict, students: list[dict], staff_names: list[str]) -> tuple
             return "שיחה"
         return ", ".join(TYPE_LABELS.get(t, t) for t in i["types"])
 
-    text = "\n".join(f"{i['occurred_at'][:10]} | {label(i)} | {i['description']}" for i in incidents)
+    text = "\n".join(f"{i['occurred_at'][:10]} | {label(i)} | {i['description']}"
+                     + (_steps_line(i) if with_steps else "") for i in incidents)
 
     # Who owns each token (full name, first name, surname).
     owners: dict[str, set[tuple[str, str]]] = defaultdict(set)   # token -> {(kind, full name)}

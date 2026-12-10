@@ -272,3 +272,26 @@ def test_recommendation_over_four_screen_lines_is_asked_again(respx_mock):
     llm = FakeLLM(ANALYZE, DUTIES, json.dumps(long_rec, ensure_ascii=False), RECOMMEND)
     run(llm)
     assert len(llm.prompts) == 4
+
+
+@respx.mock
+def test_handled_concern_marked_in_duties_prompt(respx_mock):
+    f = file_for(3)
+    f["incidents"][0]["steps"] = [{"text": "היועצת שוחחה עם ההורים", "taken_on": "2026-12-02", "author_name": "x"}]
+    mock_ok(respx_mock, file=f)
+    analyze = json.loads(ANALYZE)
+    analyze["concerns"][1]["handled"] = True
+    llm = FakeLLM(json.dumps(analyze, ensure_ascii=False), DUTIES, RECOMMEND)
+    run(llm, file=f)
+    assert "צעדים שננקטו: 2026-12-02 היועצת שוחחה עם ההורים" in llm.prompts[1]
+    assert "סוגיה: אלימות (טופלה" in llm.prompts[1] and "סוגיה: אמירה אובדנית\n" in llm.prompts[1]
+
+
+@respx.mock
+def test_handled_must_be_bool(respx_mock):
+    mock_ok(respx_mock)
+    analyze = json.loads(ANALYZE)
+    analyze["concerns"][1]["handled"] = "yes"
+    llm = FakeLLM(json.dumps(analyze, ensure_ascii=False), DUTIES, RECOMMEND)
+    run(llm)
+    assert "(טופלה" not in llm.prompts[1]
