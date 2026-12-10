@@ -14,7 +14,6 @@ from errors import ApiError
 from plan_graph import _fence, restore_names, text_of
 
 ROLES = {"initiator", "target", "witness", "involved"}
-EMOTIONS = {"anger", "fear", "sadness", "shame", "unclear"}
 
 
 class State(TypedDict, total=False):
@@ -38,15 +37,6 @@ def _parse(raw: str) -> dict:
         raise ValueError("not an object with dimensions")
     return data
 
-
-def _emotion(v) -> dict | None:
-    if not isinstance(v, dict) or v.get("state") not in EMOTIONS:
-        return None
-    try:
-        intensity = int(v.get("intensity", 1))
-    except (TypeError, ValueError):
-        return None
-    return {"state": v["state"], "intensity": min(3, max(1, intensity))}
 
 
 def _restore(result: dict, aliases: dict[str, str]) -> dict:
@@ -113,7 +103,7 @@ def build(llm, records, model_name: str = "", callbacks: list | None = None):
         return {"result": {
             "patterns": {**s["patterns"], "total": total}, "dimensions": dims,
             "why": rm.why(s["code"], s["model"], s["patterns"], scale, has_red_flag=red),
-            "level": level, "escalate": escalate, "suggested_emotion": _emotion(s["raw"].get("suggested_emotion")),
+            "level": level, "escalate": escalate,
             "inferred_role": role if role in ROLES else None,
             "skill_version": skills_info.version(), "model": model_name or "unknown"}}
 

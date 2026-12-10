@@ -8,7 +8,7 @@ AGENT = {"X-Service-Token": "test-agent-token"}
 def result(**kw):
     return {"patterns": {"incidents_30": 1}, "dimensions": {"severity": {"score": 2, "quotes": ["דחף"]}},
             "why": [{"dimension": "severity", "text": "דחף ילד בהפסקה"}], "level": 2, "escalate": False,
-            "suggested_emotion": {"state": "anger", "intensity": 2}, "inferred_role": "initiator",
+            "inferred_role": "initiator",
             "skill_version": "abc", "model": "m", **kw}
 
 

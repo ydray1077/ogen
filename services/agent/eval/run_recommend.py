@@ -38,7 +38,7 @@ class CaseRecords(golden.FakeRecords):
                            "occurred_at": f"{start - timedelta(days=5 * i)}T09:00:00+00:00", "types": inc["types"],
                            "description": inc["description"], "red_flag": False, "my_role": None}
                           for i, inc in enumerate(c["incidents"])],
-            "assessments": [], "alerts": [], "emotion": None,
+            "assessments": [], "alerts": [],
         }
 
 

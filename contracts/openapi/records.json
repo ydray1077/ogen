@@ -151,60 +151,6 @@
         "title": "CountRule",
         "type": "object"
       },
-      "Emotion": {
-        "properties": {
-          "intensity": {
-            "maximum": 3.0,
-            "minimum": 1.0,
-            "title": "Intensity",
-            "type": "integer"
-          },
-          "state": {
-            "enum": [
-              "anger",
-              "fear",
-              "sadness",
-              "shame",
-              "unclear"
-            ],
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state",
-          "intensity"
-        ],
-        "title": "Emotion",
-        "type": "object"
-      },
-      "EmotionIn": {
-        "properties": {
-          "intensity": {
-            "maximum": 3.0,
-            "minimum": 1.0,
-            "title": "Intensity",
-            "type": "integer"
-          },
-          "state": {
-            "enum": [
-              "anger",
-              "fear",
-              "sadness",
-              "shame",
-              "unclear"
-            ],
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state",
-          "intensity"
-        ],
-        "title": "EmotionIn",
-        "type": "object"
-      },
       "Entry": {
         "properties": {
           "date": {
@@ -317,18 +263,6 @@
             "title": "Assessments",
             "type": "array"
           },
-          "emotion": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Emotion"
-          },
           "incidents": {
             "items": {
               "$ref": "#/components/schemas/FileIncident"
@@ -338,17 +272,6 @@
           },
           "student": {
             "$ref": "#/components/schemas/StudentOut"
-          },
-          "suggested_emotion": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Suggested Emotion"
           }
         },
         "required": [
@@ -894,16 +817,6 @@
           "skill_version": {
             "title": "Skill Version",
             "type": "string"
-          },
-          "suggested_emotion": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Emotion"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "why": {
             "items": {
@@ -2023,53 +1936,6 @@
           }
         },
         "summary": "List Students"
-      }
-    },
-    "/students/{student_id}/emotion": {
-      "post": {
-        "operationId": "set_emotion_students__student_id__emotion_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "student_id",
-            "required": true,
-            "schema": {
-              "title": "Student Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EmotionIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Set Emotion"
       }
     },
     "/students/{student_id}/file": {

@@ -111,7 +111,6 @@ class Assessment(Base):
     why: Mapped[list | None] = mapped_column(JSON)
     level: Mapped[int | None]
     escalate: Mapped[bool | None]
-    suggested_emotion: Mapped[str | None] = mapped_column(String(40))
     skill_version: Mapped[str | None] = mapped_column(String(64))
     model: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = now_column()
@@ -188,17 +187,6 @@ class AlertRule(Base):
     kind: Mapped[str] = mapped_column(String(20))
     params: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = now_column()
-
-
-class EmotionState(Base):
-    __tablename__ = "emotion_states"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    student_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"))
-    state: Mapped[str] = mapped_column(String(20))
-    intensity: Mapped[int]
-    source: Mapped[str] = mapped_column(String(10), default="staff")
-    set_by: Mapped[int] = mapped_column(ForeignKey("staff.id"))
-    set_at: Mapped[datetime] = now_column()
 
 
 class AppMeta(Base):

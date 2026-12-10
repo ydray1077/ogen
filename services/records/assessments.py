@@ -11,18 +11,12 @@ import models
 from errors import ApiError
 
 
-class Emotion(BaseModel):
-    state: Literal["anger", "fear", "sadness", "shame", "unclear"]
-    intensity: int = Field(ge=1, le=3)
-
-
 class ResultIn(BaseModel):
     patterns: dict
     dimensions: dict
     why: list[dict]
     level: int = Field(ge=1, le=4)
     escalate: bool
-    suggested_emotion: Emotion | None = None
     inferred_role: Literal["initiator", "target", "witness", "involved"] | None = None
     skill_version: str
     model: str
@@ -68,7 +62,6 @@ def write_result(session: Session, assessment_id: int, body: ResultIn) -> dict:
         return {"ignored": True, "status": a.status}
     a.patterns, a.dimensions, a.why = body.patterns, body.dimensions, body.why
     a.level, a.escalate = body.level, body.escalate
-    a.suggested_emotion = body.suggested_emotion.state if body.suggested_emotion else None
     a.skill_version, a.model, a.status = body.skill_version, body.model, "pending_review"
     if body.inferred_role:
         P = models.Participant

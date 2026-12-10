@@ -30,7 +30,7 @@ def queue(_: Actor = Depends(require("assessment.review")), session: Session = D
         .where(A.status.in_(["pending_review", "failed"])).order_by(A.created_at.desc(), A.id.desc())).all()
     return [{"id": a.id, "status": a.status, "student_id": a.student_id, "student_name": name, "class_name": cls,
              "kind": kind, "incident_id": a.incident_id, "level": a.level, "escalate": a.escalate, "why": a.why,
-             "dimensions": a.dimensions, "patterns": a.patterns, "suggested_emotion": a.suggested_emotion,
+             "dimensions": a.dimensions, "patterns": a.patterns,
              "created_at": a.created_at} for a, name, cls, kind in out]
 
 

@@ -45,17 +45,6 @@ def text_of(content) -> str:
     return "".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type", "text") == "text")
 
 
-EMOTION_LABELS = {"anger": "כעס", "fear": "פחד / חרדה", "sadness": "עצב / הסתגרות", "shame": "בושה",
-                  "unclear": "לא ברור"}
-
-
-def _dial(e: dict | None) -> str:
-    """The staff-confirmed emotional state, label and intensity only (never who set it)."""
-    if not e or e.get("state") not in EMOTION_LABELS or e["state"] == "unclear":
-        return "לא ברור"
-    return f"{EMOTION_LABELS[e['state']]} (עוצמה {e.get('intensity', 1)})"
-
-
 def restore_names(text: str, aliases: dict[str, str]) -> str:
     """Aliases back to names for staff. Matched by the alias letter, whatever gender form the model used
     ("תלמיד א'" for "תלמידה א'"). A letter the file never gave becomes "תלמיד אחר", so staff are never
@@ -195,8 +184,6 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
     def recommend(s: State) -> State:
         agreed = "\n".join(f"- {d.get('kind')}: {d.get('text')}" for d in s["duties"] if isinstance(d, dict))
         human = (f"{skills_info.read('plan-recommend.md')}\n\nצעדי חובה ואיסור שכבר נקבעו:\n{agreed or '(אין)'}\n\n"
-                 f"מצב רגשי שאושר: {_dial(s['file'].get('emotion'))}\n\n"
-                 f"גישות לפי מצב רגשי:\n{skills_info.read('emotion-approaches.md')}\n\n"
                  f"קטעים ממקורות מקצועיים:\n{_sources(list(s['psych'].values()))}\n\n"
                  f"קטעים מחוזרי המנכ\"ל (אפשר להישען גם עליהם):\n{_sources(list(s['circ'].values()))}")
         out = ask([shared(s), HumanMessage(human)], "plan-recommend", _parse_recommend)

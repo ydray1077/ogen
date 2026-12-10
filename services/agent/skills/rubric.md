@@ -10,7 +10,6 @@
 
 בנוסף:
 - inferred_role — תפקיד תלמיד א' ברשומה האחרונה: initiator, target, witness או involved.
-- suggested_emotion — המצב הרגשי שהתיק מרמז עליו: state אחד מ-anger, fear, sadness, shame, unclear, ו-intensity 1 עד 3. אם אין בסיס — unclear.
 
 החזר JSON בלבד, בלי טקסט נוסף:
-{"dimensions": {"severity": {"score": 0, "quotes": []}, "role": {"score": 0, "quotes": []}, "red_flag_signs": {"score": 0, "quotes": []}, "protective_factors": {"score": 0, "quotes": []}}, "inferred_role": "involved", "suggested_emotion": {"state": "unclear", "intensity": 1}}
+{"dimensions": {"severity": {"score": 0, "quotes": []}, "role": {"score": 0, "quotes": []}, "red_flag_signs": {"score": 0, "quotes": []}, "protective_factors": {"score": 0, "quotes": []}}, "inferred_role": "involved"}

@@ -228,14 +228,14 @@ def test_not_found_types_from_corpus_coverage(respx_mock):
 
 
 @respx.mock
-def test_confirmed_dial_reaches_recommend_only_by_label(respx_mock):
+def test_recommend_has_no_emotion_dial(respx_mock):
     f = file_for(3)
-    f["emotion"] = {"state": "fear", "intensity": 3, "set_by_name": "נועה ברק", "set_at": "2026-12-08T10:00:00"}
+    f["emotion"] = {"state": "fear", "intensity": 3, "set_by_name": "נועה ברק"}   # an old records service
     mock_ok(respx_mock, file=f)
     llm = FakeLLM(*REPLIES)
     run(llm, file=f)
-    assert "מצב רגשי שאושר: פחד / חרדה (עוצמה 3)" in llm.prompts[2]
-    assert "נועה" not in "\n".join(llm.prompts)
+    prompts = "\n".join(llm.prompts)
+    assert "מצב רגשי שאושר" not in prompts and "גישות לפי מצב רגשי" not in prompts and "נועה" not in prompts
 
 
 @respx.mock
