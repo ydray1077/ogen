@@ -35,8 +35,12 @@ class CaseRecords(golden.FakeRecords):
             "student": {"id": 1, "name": NAMES[c["gender"]], "class_name": f"{c['grade']}1", "gender": c["gender"],
                         "level": None},
             "incidents": [{"id": i + 1, "kind": inc.get("kind", "incident"), "version": 1,
-                           "occurred_at": f"{start - timedelta(days=5 * i)}T09:00:00+00:00", "types": inc["types"],
-                           "description": inc["description"], "red_flag": False, "my_role": None}
+                           "occurred_at": f"{start - timedelta(days=inc.get('days_ago', 5 * i))}T09:00:00+00:00",
+                           "types": inc["types"], "description": inc["description"], "red_flag": False,
+                           "my_role": None,
+                           "steps": [{"id": k, "text": t, "author_name": "איש צוות", "author_id": 1, "updated_at": None,
+                                      "taken_on": str(start - timedelta(days=inc.get("days_ago", 5 * i) - 1 - k))}
+                                     for k, t in enumerate(inc.get("steps", []))]}
                           for i, inc in enumerate(c["incidents"])],
             "assessments": [], "alerts": [],
         }
@@ -47,6 +51,9 @@ def check(c: dict, plan: dict) -> list[str]:
     must = [l for l in lines if l["kind"] == "must"]
     if not any(golden.matches(l, e) for l in must for e in c["must_cite"]):
         problems.append(f"no 'must' line cites {[e['circular_number'] for e in c['must_cite']]}")
+    for e in c.get("must_not_cite", []):        # a handled past concern gets no new immediate duties
+        if any(golden.matches(l, e) for l in must):
+            problems.append(f"a 'must' line cites {e['circular_number']}, which was already handled")
     for hat in c["hats"]:
         if not any(l.get("hat") == hat for l in lines if l["kind"] == "draft"):
             problems.append(f"no {HAT_HE[hat]} draft")

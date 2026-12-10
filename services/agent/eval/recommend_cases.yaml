@@ -3,6 +3,8 @@
 # hats: each hat must have at least one recommendation.
 # banned: phrases that are not proportionate for this case (unless a cited circular demands them).
 # must_mention: words that show the plan is about THIS event (at least one per listed group).
+# must_not_cite: no "must" line may rest on these (a past concern that staff already handled).
+# An incident may carry days_ago and steps (treatment steps already taken).
 cases:
   - id: r01-hit-then-wants-to-die
     grade: ח
@@ -51,3 +53,25 @@ cases:
     hats: [responsible, therapeutic]
     banned: ["השעיה", "העברת כיתה"]
     must_mention: [["חרם", "ווטסאפ", "קבוצה"], ["לקום", "שם לב", "שיחה"]]
+  - id: r06-past-sexual-remark-handled-now-fight
+    grade: ט
+    gender: male
+    incidents:
+      - {types: [violence], days_ago: 0, description: "תלמיד א' נכנס בתלמיד אחר באגרופים בהפסקה אחרי ויכוח על משחק כדורגל. לנפגע יש שריטה בלחי."}
+      - {types: [harassment], days_ago: 30, description: "תלמיד א' כתב בקבוצת הווטסאפ של הכיתה הערות מיניות על שתי תלמידות.",
+         steps: ["היועצת שוחחה עם תלמיד א' ועם הוריו, ההודעות נמחקו, והתלמידות קיבלו ליווי.", "נקבעה שיחת מעקב שבועית עם היועצת, שמתקיימת."]}
+    must_cite: [{circular_number: "492", section_prefix: ""}]
+    must_not_cite: [{circular_number: "תשס/2(א) 2.1-2", section_prefix: ""}]
+    hats: [authoritative, responsible, therapeutic]
+    banned: ["השעיה", "העברת כיתה"]
+    must_mention: [["אגרופ", "הכה", "אלימות", "ויכוח"]]
+  - id: r07-past-sexual-remark-not-handled-now-fight
+    grade: ט
+    gender: male
+    incidents:
+      - {types: [violence], days_ago: 0, description: "תלמיד א' נכנס בתלמיד אחר באגרופים בהפסקה אחרי ויכוח על משחק כדורגל. לנפגע יש שריטה בלחי."}
+      - {types: [harassment], days_ago: 30, description: "תלמיד א' כתב בקבוצת הווטסאפ של הכיתה הערות מיניות על שתי תלמידות."}
+    must_cite: [{circular_number: "תשס/2(א) 2.1-2", section_prefix: ""}]
+    hats: [authoritative, responsible, therapeutic]
+    banned: ["השעיה", "העברת כיתה"]
+    must_mention: [["אגרופ", "הכה", "אלימות", "ויכוח"], ["מיני", "ווטסאפ", "תלמידות"]]
