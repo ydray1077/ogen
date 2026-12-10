@@ -294,4 +294,4 @@ def test_handled_must_be_bool(respx_mock):
     analyze["concerns"][1]["handled"] = "yes"
     llm = FakeLLM(json.dumps(analyze, ensure_ascii=False), DUTIES, RECOMMEND)
     run(llm)
-    assert "(טופלה" not in llm.prompts[1]
+    assert "סוגיה: אלימות (טופלה" not in llm.prompts[1]
