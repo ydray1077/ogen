@@ -4,6 +4,7 @@ import { currentUser } from "@/lib/auth";
 import { ASSESSMENT_STATUS, DIMENSIONS, fmtDate, GENDERS, INCIDENT_TYPES, levelLabel } from "@/lib/labels";
 import { call, RecordsError, type Plan, type StudentFile } from "@/lib/records";
 import PlanSection from "./PlanSection";
+import StepsCell from "./StepsCell";
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await currentUser();
@@ -53,7 +54,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           <h2 style={{ marginTop: 0 }}>אירועים ושיחות</h2>
           {incidents.length === 0 ? <p className="muted">אין רשומות בתיק.</p> : (
             <table>
-              <thead><tr><th>מתי</th><th>סוג</th><th>תיאור</th></tr></thead>
+              <thead><tr><th>מתי</th><th>סוג</th><th>תיאור</th><th>צעדים שננקטו</th></tr></thead>
               <tbody>
                 {incidents.map((i) => (
                   <tr key={`${i.id}-${i.version}`}>
@@ -63,6 +64,8 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                       {i.kind !== "session" && <div>{i.types.map((t) => INCIDENT_TYPES[t] ?? t).join(", ")}</div>}
                       {i.red_flag && <div className="flag">דגל אדום</div>}</td>
                     <td style={{ whiteSpace: "pre-wrap" }}>{i.description}</td>
+                    <td><StepsCell studentId={student.id} incidentId={i.id} steps={i.steps ?? []} myId={me.staff_id}
+                      canAdd={me.permissions.includes("steps.record")} canEditAll={me.permissions.includes("incident.edit")} /></td>
                   </tr>
                 ))}
               </tbody>

@@ -18,6 +18,7 @@ export const levelLabel = (l: number | null) => (l === null ? "לא הוערך" 
 
 export function errorText(status: number): string {
   if (status === 403) return "אין לך הרשאה לפעולה הזו";
+  if (status === 422) return "יש לבדוק את הטקסט והתאריך (לא בעתיד)";
   return "משהו השתבש, נסו שוב";
 }
 
@@ -38,7 +39,7 @@ export const GENDERS: Record<string, string> = { male: "ז", female: "נ", other
 
 export const PERMISSIONS: Record<string, string> = {
   "incident.create": "תיעוד אירוע חריג", "session.create": "תיעוד שיחה", "incident.edit": "עריכת רשומות של אחרים",
-  "student.view": "צפייה בתיקים", "assessment.review": "בדיקת הערכות",
+  "student.view": "צפייה בתיקים", "steps.record": "תיעוד צעדי טיפול", "assessment.review": "בדיקת הערכות",
   "plan.create": "בניית תוכנית פעולה", "alerts.receive": "קבלת התראות וכללים", "alerts.red_flag": "קבלת דגלים אדומים",
   "roles.manage": "ניהול תפקידים",
 };

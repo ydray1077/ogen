@@ -40,8 +40,10 @@ async function request<T>(t: Target, path: string, init: RequestInit & { staffId
 
 export type Me = { staff_id: number; name: string; role: string; permissions: string[] };
 export type Student = { id: number; name: string; class_name: string; gender: "male" | "female" | "other"; level: number | null };
+export type Step = { id: number; text: string; taken_on: string; author_id: number; author_name: string; updated_at: string | null };
 export type FileIncident = {
   id: number; kind: "incident" | "session"; from_session?: boolean; version: number; occurred_at: string; types: string[]; description: string; red_flag: boolean; my_role: string | null;
+  steps?: Step[];
 };
 export type Why = { dimension: string; text: string };
 export type AssessmentSummary = {
