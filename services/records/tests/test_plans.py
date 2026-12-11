@@ -128,3 +128,35 @@ def test_highlight_outside_the_quote_422(client):
         r = client.post("/students/3/plans", json=plan(lines=[{**LINE, "highlights": bad}]),
                         headers=as_agent(COUNSELOR))
         assert r.status_code == 422, bad
+
+
+SCHOOL = {"kind": "school", "text": "המחנך מעדכן את ההורים בשיחה", "chunk_id": 900, "circular_number": "school-regulations",
+          "circular_title": "תקנון בית הספר", "section": "3", "section_title": "פרק ג", "quote": "פרק ג: המחנך מעדכן הורים.",
+          "collection": "regulations", "publisher": "בית הספר"}
+CONFLICT = {"note": "החוזר מחייב לעדכן הורים באותו יום; התקנון מאפשר עד סוף השבוע",
+            "school": {"chunk_id": 901, "quote": "הורים יעודכנו עד סוף השבוע.", "section": "2",
+                       "section_title": "פרק ב", "highlights": [[0, 10]]},
+            "circular": {"chunk_id": 12, "quote": LINE["quote"], "circular_number": "418",
+                         "circular_title": "אובדנות ילדים ובני נוער", "section": "4.1", "section_title": "יידוע",
+                         "effective_date": "2022-07-31", "highlights": []}}
+
+
+def test_plan_keeps_school_lines_and_conflicts(client):
+    r = client.post("/students/3/plans", json=plan(lines=[LINE, SCHOOL], school_conflicts=[CONFLICT]),
+                    headers=as_agent(COUNSELOR))
+    assert r.status_code == 201
+    got = client.get("/students/3/plans/latest", headers=as_staff(COUNSELOR)).json()
+    assert got["lines"][1]["kind"] == "school" and got["lines"][1]["collection"] == "regulations"
+    assert got["school_conflicts"][0]["note"].startswith("החוזר מחייב")
+    assert got["school_conflicts"][0]["school"]["highlights"] == [[0, 10]]
+
+
+def test_plan_without_regulations_has_no_conflicts(client):
+    client.post("/students/3/plans", json=plan(), headers=as_agent(COUNSELOR))
+    assert client.get("/students/3/plans/latest", headers=as_staff(COUNSELOR)).json()["school_conflicts"] == []
+
+
+def test_conflict_highlight_outside_quote_422(client):
+    bad = {**CONFLICT, "school": {**CONFLICT["school"], "highlights": [[0, 999]]}}
+    r = client.post("/students/3/plans", json=plan(school_conflicts=[bad]), headers=as_agent(COUNSELOR))
+    assert r.status_code == 422

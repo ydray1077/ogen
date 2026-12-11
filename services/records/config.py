@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     queue_url: str | None = None
     sns_topic_arn: str | None = None
     aws_region: str = "us-east-1"
+    # The knowledge service holds the school regulations; records only checks who may see or change them.
+    knowledge_url: str | None = None
+    knowledge_token: str | None = None
 
     @field_validator("service_tokens")
     @classmethod

@@ -165,6 +165,7 @@ class Plan(Base):
     recommendation: Mapped[dict | None] = mapped_column(JSON)
     removed_lines: Mapped[int] = mapped_column(default=0)
     not_found_types: Mapped[list] = mapped_column(JSON, default=list)
+    school_conflicts: Mapped[list] = mapped_column(JSON, default=list)  # school regulations vs. a circular
     skill_version: Mapped[str] = mapped_column(String(64))
     model: Mapped[str] = mapped_column(String(120))
     created_by: Mapped[int] = mapped_column(ForeignKey("staff.id"))

@@ -9,4 +9,5 @@ ALL: frozenset[str] = frozenset({
     "alerts.receive",
     "alerts.red_flag",
     "roles.manage",
+    "school.manage",   # upload, replace and remove the school regulations
 })

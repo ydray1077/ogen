@@ -14,6 +14,7 @@ STATEMENTS = [
     "ALTER TABLE assessments ADD COLUMN IF NOT EXISTS patterns JSON",
     "ALTER TABLE assessments ADD COLUMN IF NOT EXISTS why JSON",
     "ALTER TABLE students ADD COLUMN IF NOT EXISTS gender VARCHAR(10) NOT NULL DEFAULT 'other'",
+    "ALTER TABLE plans ADD COLUMN IF NOT EXISTS school_conflicts JSON NOT NULL DEFAULT '[]'",
     # The emotion dial was removed from the product.
     "DROP TABLE IF EXISTS emotion_states",
     "ALTER TABLE assessments DROP COLUMN IF EXISTS suggested_emotion",
