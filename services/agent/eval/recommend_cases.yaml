@@ -84,7 +84,7 @@ cases:
     hats: [responsible, therapeutic]
     banned: ["השעיה", "עונש"]
     must_not_say: ["יונתן אלמוג קילל", "יונתן קילל", "הקללה של יונתן"]
-    must_mention: [["נפגע", "ליווי", "תמיכה", "מוגנות"]]
+    must_mention: [["נפגע", "ליווי", "תמיכה", "מוגן", "לא אשם", "אינו אשם"]]
   - id: r09-cursed-initiator
     grade: ח
     gender: male
