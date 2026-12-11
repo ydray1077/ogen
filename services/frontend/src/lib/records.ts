@@ -75,6 +75,7 @@ export type PlanLine = {
   entry?: { date: string; kind: "incident" | "session"; types: string[] } | null;
   hat?: "authoritative" | "responsible" | "therapeutic" | null;
   collection?: "circulars" | "psychology"; publisher?: string;
+  effective_date?: string | null; highlights?: number[][];
 };
 export type Recommendation = {
   text: string; hats: string[];

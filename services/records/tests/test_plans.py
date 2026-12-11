@@ -112,3 +112,19 @@ def test_recommendation_too_long_422(client):
 
 def test_plan_without_recommendation_still_ok(client):
     assert client.post("/students/3/plans", json=plan(), headers=as_agent(COUNSELOR)).status_code == 201
+
+
+def test_plan_line_keeps_highlights_and_in_force_date(client):
+    line = {**LINE, "highlights": [[3, 12], [14, 20]], "effective_date": "2022-07-31"}
+    r = client.post("/students/3/plans", json=plan(lines=[line, LINE]), headers=as_agent(COUNSELOR))
+    assert r.status_code == 201
+    got = client.get("/students/3/plans/latest", headers=as_staff(COUNSELOR)).json()["lines"]
+    assert got[0]["highlights"] == [[3, 12], [14, 20]] and got[0]["effective_date"] == "2022-07-31"
+    assert got[1]["highlights"] == [] and got[1]["effective_date"] is None
+
+
+def test_highlight_outside_the_quote_422(client):
+    for bad in ([[5, 3]], [[0, 999]], [[-1, 2]], [[1, 2, 3]]):
+        r = client.post("/students/3/plans", json=plan(lines=[{**LINE, "highlights": bad}]),
+                        headers=as_agent(COUNSELOR))
+        assert r.status_code == 422, bad

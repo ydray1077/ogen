@@ -30,3 +30,17 @@ def test_ingest_twice_no_duplicates(loaded):
         ingest.run(s, FIX, FakeEmbedder(), FakeTagger())
     assert count(models.ChunkRow) == before
     assert count(models.CircularRow) == 3
+
+
+def test_dates_only_sets_dates_without_touching_chunks(embedder):
+    import models
+    from fakes import FakeTagger
+    with db.SessionLocal() as s:
+        ingest.run(s, FIX, embedder, FakeTagger())
+        s.get(models.CircularRow, "111").effective_date = None
+        s.commit()
+        before = s.query(models.ChunkRow).count()
+        calls = len(getattr(embedder, "calls", []))
+        assert ingest.set_dates(s, FIX) == {"111": "2023-05-28", "222": "1999-10-03", "333": None}
+        assert str(s.get(models.CircularRow, "111").effective_date) == "2023-05-28"
+        assert s.query(models.ChunkRow).count() == before and len(getattr(embedder, "calls", [])) == calls

@@ -41,6 +41,10 @@ CHUNKS = [
      "tags": ["other"], "score": 0.6, "collection": "circulars", "publisher": ""},
 ]
 
+DATES = {"418": "2022-07-31", "492": "2023-05-28", "443": "2022-09-08"}
+for _c in CHUNKS:
+    _c["effective_date"] = DATES.get(_c["circular_number"])
+
 
 PSYCH = [
     {"chunk_id": 9001, "collection": "psychology", "circular_number": "IL7", "publisher": "שפ\"י",

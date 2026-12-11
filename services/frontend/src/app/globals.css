@@ -46,6 +46,7 @@ th, td { text-align: start; padding: 8px; border-bottom: 1px solid var(--line); 
 .ms-panel label { display: flex; gap: 8px; align-items: center; font-weight: 400; padding: 6px 10px; cursor: pointer; }
 .demo-bar { background: var(--danger-bg); color: var(--danger); text-align: center; padding: 6px 12px; font-size: .9rem; font-weight: 500; }
 .plan-line { display: grid; gap: 6px; }
+mark.basis { background: #fff176; color: #1b2330; padding: 0 2px; border-radius: 2px; }
 .quote { margin: 0; padding: 8px 12px; border-inline-start: 3px solid var(--accent); background: var(--bg); border-radius: 4px; display: grid; gap: 4px; font-size: .92rem; }
 .kind-toggle { border: 0; padding: 0; margin: 0; display: flex; gap: 16px; flex-wrap: wrap; }
 .kind-toggle legend { font-weight: 500; margin-bottom: 4px; }

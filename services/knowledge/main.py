@@ -62,6 +62,7 @@ class ChunkOut(BaseModel):
     section_title: str
     text: str
     tags: list[str]
+    effective_date: str | None = None   # circulars: the date in force from (ISO); the newer wins a conflict
 
 
 class Hit(ChunkOut):
@@ -71,7 +72,8 @@ class Hit(ChunkOut):
 def _out(row: models.ChunkRow, src: models.CircularRow) -> dict:
     return dict(chunk_id=row.id, collection=row.collection, circular_number=row.circular_number,
                 circular_title=src.title, publisher=src.publisher, section=row.section,
-                section_title=row.section_title, text=row.text, tags=row.tags)
+                section_title=row.section_title, text=row.text, tags=row.tags,
+                effective_date=src.effective_date.isoformat() if src.effective_date else None)
 
 
 QUERY_CACHE_SIZE = 512

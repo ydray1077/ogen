@@ -17,6 +17,25 @@ class Circular:
     title: str
     label: str
     url: str
+    effective_date: str | None = None   # ISO date the circular is in force from: the newer one wins a conflict
+
+
+_VALID_FROM = re.compile(r"תקפה מתאריך:\s*(\d{1,2})\.(\d{1,2})\.(\d{4})")
+_MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר",
+           "דצמבר"]
+_HEBREW_DATE = re.compile(r"(\d{1,2})\s+ב(" + "|".join(_MONTHS) + r")\s+(\d{4})")
+
+
+def effective_date(header: str) -> str | None:
+    """The date a circular is in force from, read from its header: "הוראה תקפה מתאריך: 28.5.2023", else the
+    first written date ("31 ביולי 2022", as in the publication line or an old circular's "3 באוקטובר 1999")."""
+    if m := _VALID_FROM.search(header):
+        d, mo, y = m.groups()
+        return f"{y}-{int(mo):02d}-{int(d):02d}"
+    if m := _HEBREW_DATE.search(header):
+        d, month, y = m.groups()
+        return f"{y}-{_MONTHS.index(month) + 1:02d}-{int(d):02d}"
+    return None
 
 
 @dataclass(frozen=True)
@@ -128,7 +147,10 @@ def read(root: Path, limit: int = 900) -> list[tuple[Circular, list[Chunk]]]:
         if number in seen:
             continue
         seen.add(number)
-        circ = Circular(number=number, title=title, label=m.get("siduri_label") or "", url=m.get("url_given") or "")
+        header = "\n".join((root / s["file"]).read_text(encoding="utf-8") for s in m["sections"]
+                           if s["order"] == 0 and (root / s["file"]).is_file())
+        circ = Circular(number=number, title=title, label=m.get("siduri_label") or "", url=m.get("url_given") or "",
+                        effective_date=effective_date(header))
         chunks: list[Chunk] = []
         for s in sorted(m["sections"], key=lambda s: s["order"]):
             path = root / s["file"]

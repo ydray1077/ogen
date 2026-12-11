@@ -1,10 +1,13 @@
 "use client";
 import { useRef } from "react";
+import { inForce, quoteParts } from "@/lib/plan";
 import type { PlanLine } from "@/lib/records";
 
 /** The circular paragraph behind a plan line, shown only on demand, in a dialog. */
 export default function SourceButton({ line }: { line: PlanLine }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const parts = quoteParts(line.quote, line.highlights);
+  const marked = parts.some((p) => p.mark);
   return (
     <>
       <button type="button" className="secondary small" onClick={() => dialog.current?.showModal()}>
@@ -24,10 +27,16 @@ export default function SourceButton({ line }: { line: PlanLine }) {
                 <strong>חוזר מנכ&quot;ל {line.circular_number}</strong>
                 <div className="muted">{line.circular_title}</div>
                 <div className="muted">{line.section ? `סעיף ${line.section} · ` : ""}{line.section_title}</div>
+                {line.effective_date && <div className="muted">בתוקף מ־{inForce(line.effective_date)}</div>}
               </>
             )}
           </header>
-          <blockquote className="quote"><p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{line.quote}</p></blockquote>
+          {marked && <p className="muted" style={{ margin: 0 }}>מסומן בצהוב: המשפטים שעליהם הצעד נשען.</p>}
+          <blockquote className="quote">
+            <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>
+              {parts.map((p, i) => (p.mark ? <mark key={i} className="basis">{p.text}</mark> : <span key={i}>{p.text}</span>))}
+            </p>
+          </blockquote>
           <form method="dialog"><button type="submit">סגירה</button></form>
         </div>
       </dialog>

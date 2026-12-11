@@ -1,5 +1,7 @@
+import datetime
+
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import ForeignKey, Integer, String, Text
+from sqlalchemy import Date, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -23,6 +25,7 @@ class CircularRow(Base):
     commercial_ok: Mapped[bool] = mapped_column(default=False, server_default="false")
     topics: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list, server_default="{}")
     hats: Mapped[list[str]] = mapped_column(ARRAY(String(20)), default=list, server_default="{}")
+    effective_date: Mapped[datetime.date | None] = mapped_column(Date, nullable=True)  # circulars: in force from
 
 
 class ChunkRow(Base):

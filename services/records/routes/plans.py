@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -33,6 +33,16 @@ class PlanLine(BaseModel):
     hat: Literal["authoritative", "responsible", "therapeutic"] | None = None
     collection: Literal["circulars", "psychology"] = "circulars"
     publisher: str = ""
+    effective_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    # [start, end] spans of the quote the line is based on, shown in yellow in the circular
+    highlights: list[list[int]] = Field(default=[], max_length=3)
+
+    @model_validator(mode="after")
+    def _spans_inside_quote(self):
+        for span in self.highlights:
+            if len(span) != 2 or not 0 <= span[0] < span[1] <= len(self.quote):
+                raise ValueError("each highlight is [start, end] inside the quote")
+        return self
 
 
 class Source(BaseModel):
@@ -44,6 +54,7 @@ class Source(BaseModel):
     section_title: str
     collection: Literal["circulars", "psychology"] = "circulars"
     publisher: str = ""
+    effective_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
 class Recommendation(BaseModel):

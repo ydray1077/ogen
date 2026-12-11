@@ -10,7 +10,7 @@ from langgraph.graph import END, StateGraph
 import skills_info
 from anonymize import TYPE_LABELS, anonymize
 from errors import ApiError
-from verify import check, check_recommended
+from verify import check, check_recommended, drop_superseded
 
 K_PER_CONCERN = 4
 K_PSYCH = 3
@@ -32,6 +32,7 @@ class State(TypedDict, total=False):
     circ: dict
     psych: dict
     duties: list[dict]
+    conflicts: list
     recs: list[dict]
     rec: dict
     kept: list[dict]
@@ -76,6 +77,13 @@ def _parse(raw: str, key: str = "lines") -> list:
     return value
 
 
+def _parse_duties(raw: str) -> dict:
+    data = _parse_obj(raw)
+    if not isinstance(data["lines"], list):
+        raise ValueError("lines is not a list")
+    return data
+
+
 def _parse_obj(raw: str) -> dict:
     data = json.loads(raw[raw.index("{"):raw.rindex("}") + 1])
     if not isinstance(data, dict):
@@ -111,10 +119,21 @@ def _edit_ok(old: str, new, rec: bool = False) -> bool:
     return not rec or (new.count("\n") < MAX_REC_LINES and len(new.strip()) <= MAX_REC_CHARS)
 
 
+def _in_force(iso: str | None) -> str:
+    if not iso:
+        return ""
+    y, m, d = iso.split("-")
+    return f", בתוקף מ-{int(d)}.{int(m)}.{y}"
+
+
 def _sources(chunks: list[dict]) -> str:
+    """Sections for the model, newest circular first (stable within a date), each with its in-force date: when two
+    circulars overlap or contradict, the newer one is the one to follow."""
+    chunks = sorted(chunks, key=lambda c: c.get("effective_date") or "", reverse=True)
     out = []
     for c in chunks:
-        where = (f"חוזר מנכ\"ל {c['circular_number']}, סעיף {c['section']}" if c.get("collection", "circulars") == "circulars"
+        where = (f"חוזר מנכ\"ל {c['circular_number']}{_in_force(c.get('effective_date'))}, סעיף {c['section']}"
+                 if c.get("collection", "circulars") == "circulars"
                  else f"{c.get('publisher', '')} — {c['circular_title']}, {c['section']}")
         out.append(f"[{c['chunk_id']}] ({where})\n{c['text']}")
     return "\n\n".join(out) or "(לא נמצאו קטעים)"
@@ -198,7 +217,8 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
             f"סוגיה: {c['title']}{' (טופלה: נרשמו צעדים)' if c.get('handled') else ''}\n" + _sources([h for h in s["circ"].values() if h["concern"] == c["title"]])
             for c in s["concerns"])
         human = f"{skills_info.read('plan-duties.md')}\n\nהסעיפים לכל סוגיה:\n{by_concern}"
-        return {"duties": ask([shared(s), HumanMessage(human)], "plan-duties", _parse)}
+        data = ask([shared(s), HumanMessage(human)], "plan-duties", _parse_duties)
+        return {"duties": data["lines"], "conflicts": data.get("conflicts") or []}
 
     def recommend(s: State) -> State:
         agreed = "\n".join(f"- {d.get('kind')}: {d.get('text')}" for d in s["duties"] if isinstance(d, dict))
@@ -240,7 +260,9 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         return {"recs": _polished(s["recs"], "d", edited), "rec": rec}
 
     def verify_node(s: State) -> State:
-        kept, removed = check(s["duties"], s["circ"], set(s["types"]), kinds=("must", "must_not"))
+        duties, superseded = drop_superseded(s["duties"], s.get("conflicts"), s["circ"])
+        kept, removed = check(duties, s["circ"], set(s["types"]), kinds=("must", "must_not"))
+        removed += superseded
         pool = {**s["circ"], **s["psych"]}
         recs, removed_r = check_recommended(s["recs"], pool, HATS)
         for d in recs:
@@ -254,7 +276,8 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
                          "circular_title": pool[i]["circular_title"], "section": pool[i]["section"],
                          "section_title": pool[i]["section_title"],
                          "collection": pool[i].get("collection", "circulars"),
-                         "publisher": pool[i].get("publisher", "")} for i in ids]}
+                         "publisher": pool[i].get("publisher", ""),
+                         "effective_date": pool[i].get("effective_date")} for i in ids]}
         by_date: dict[str, dict] = {}
         for e in sorted(s["file"]["incidents"], key=lambda e: e["occurred_at"]):
             by_date[e["occurred_at"][:10]] = {"date": e["occurred_at"][:10], "kind": e.get("kind", "incident"),

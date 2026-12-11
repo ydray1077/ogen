@@ -400,3 +400,41 @@ def test_edit_returns_only_changed_texts(respx_mock):
     assert body["lines"][2]["text"] == "להקשיב לאורי ביטון בלי להתווכח"
     assert body["recommendation"]["text"] == ("קודם ביטחון ואחר כך גבול: היועצת נשארת היום עם אורי ביטון, "
                                               "ורק אחר כך שיחה עם תמר דהן.")
+
+
+def test_sources_show_in_force_date_newest_first():
+    from data import CHUNKS
+    from plan_graph import _sources
+    text = _sources([CHUNKS[0], CHUNKS[1]])                       # 418 (2022), then 492 (2023)
+    assert text.index("[102]") < text.index("[101]")
+    assert "בתוקף מ-28.5.2023" in text and "בתוקף מ-31.7.2022" in text
+
+
+@respx.mock
+def test_duties_prompt_states_the_newest_circular_rule(respx_mock):
+    mock_ok(respx_mock)
+    llm = FakeLLM(*REPLIES)
+    run(llm)
+    assert "העדכני ביותר" in llm.prompts[1] and "conflicts" in llm.prompts[1] and "basis" in llm.prompts[1]
+
+
+@respx.mock
+def test_declared_overlap_drops_the_older_circular_line(respx_mock):
+    duties = json.loads(DUTIES)
+    duties["conflicts"] = [[101, 102]]                           # 418 (2022) vs 492 (2023): 492 wins
+    save = mock_ok(respx_mock)
+    run(FakeLLM(ANALYZE, json.dumps(duties, ensure_ascii=False), RECOMMEND))
+    body = json.loads(save.calls.last.request.content)
+    assert [l["chunk_id"] for l in body["lines"] if l["kind"] == "must"] == [102]
+    assert body["removed_lines"] == 3
+
+
+@respx.mock
+def test_basis_becomes_highlights_on_the_saved_line(respx_mock):
+    duties = json.loads(DUTIES)
+    duties["lines"][0]["basis"] = ["יש ליידע את מנהל בית הספר"]
+    save = mock_ok(respx_mock)
+    run(FakeLLM(ANALYZE, json.dumps(duties, ensure_ascii=False), RECOMMEND))
+    line = json.loads(save.calls.last.request.content)["lines"][0]
+    assert line["quote"][slice(*line["highlights"][0])] == "יש ליידע את מנהל בית הספר"
+    assert line["effective_date"] == "2022-07-31"
