@@ -5,6 +5,8 @@ import { ASSESSMENT_STATUS, DIMENSIONS, fmtDate, GENDERS, INCIDENT_TYPES, levelL
 import { call, RecordsError, type Plan, type StudentFile } from "@/lib/records";
 import PlanSection from "./PlanSection";
 import StepsCell from "./StepsCell";
+import RolesEditor from "./RolesEditor";
+import { roleLabel } from "@/lib/roles";
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await currentUser();
@@ -62,8 +64,15 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                     <td>
                       <span className={i.kind === "session" ? "chip" : "chip incident"}>{i.kind === "session" ? "שיחה" : i.from_session ? "שיחה שהפכה לאירוע" : "אירוע חריג"}</span>
                       {i.kind !== "session" && <div>{i.types.map((t) => INCIDENT_TYPES[t] ?? t).join(", ")}</div>}
+                      {i.kind !== "session" && <div className="muted">תפקיד: {roleLabel(i.my_role)}</div>}
                       {i.red_flag && <div className="flag">דגל אדום</div>}</td>
-                    <td style={{ whiteSpace: "pre-wrap" }}>{i.description}</td>
+                    <td>
+                      <div style={{ whiteSpace: "pre-wrap" }}>{i.description}</div>
+                      {i.kind !== "session" && (i.participants?.length ?? 0) > 0
+                        && (me.permissions.includes("incident.create") || me.permissions.includes("incident.edit")) && (
+                        <RolesEditor studentId={student.id} incidentId={i.id} participants={i.participants ?? []} />
+                      )}
+                    </td>
                     <td><StepsCell studentId={student.id} incidentId={i.id} steps={i.steps ?? []} myId={me.staff_id}
                       canAdd={me.permissions.includes("steps.record")} canEditAll={me.permissions.includes("incident.edit")} /></td>
                   </tr>
