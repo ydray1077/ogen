@@ -111,7 +111,7 @@ def test_too_long_recommendation_is_asked_again(respx_mock):
     save = mock_ok(respx_mock)
     llm = FakeLLM(ANALYZE, DUTIES, json.dumps(long_rec, ensure_ascii=False), RECOMMEND)
     run(llm)
-    assert len(llm.prompts) == 4 and "4" in llm.prompts[3]
+    assert len(llm.prompts) == 5 and "4" in llm.prompts[3]          # 5th: the language edit
     assert json.loads(save.calls.last.request.content)["recommendation"]["text"].count("\n") <= 3
 
 
@@ -271,7 +271,7 @@ def test_recommendation_over_four_screen_lines_is_asked_again(respx_mock):
     mock_ok(respx_mock)
     llm = FakeLLM(ANALYZE, DUTIES, json.dumps(long_rec, ensure_ascii=False), RECOMMEND)
     run(llm)
-    assert len(llm.prompts) == 4
+    assert len(llm.prompts) == 5 and "עריכה לשונית" not in llm.prompts[3]     # 4th: recommend again; 5th: edit
 
 
 @respx.mock
@@ -310,3 +310,66 @@ def test_duties_ranked_together_and_saved_in_that_order(respx_mock):
     assert "must ו-must_not יחד" in llm.prompts[1]          # the prompt asks for one ranked list
     lines = json.loads(save.calls.last.request.content)["lines"]
     assert [l["kind"] for l in lines if l["kind"] != "draft"] == ["must_not", "must", "must"]
+
+
+EDIT = json.dumps({"texts": {
+    "m0": "יש ליידע מיד את המנהל, כי תלמיד א' אמר שהוא רוצה למות.",
+    "d0": "להקשיב לתלמיד א' בלי להתווכח איתו.",
+    "rec": "קודם ביטחון ואחר כך גבול: היועצת נשארת היום עם תלמיד א' ומקשיבה לו בלי להתווכח.\n"
+           "כשיירגע, תתקיים שיחה מאחה עם תלמיד ב' על הקללה."}}, ensure_ascii=False)
+
+
+@respx.mock
+def test_edit_polishes_the_text_staff_see(respx_mock):
+    save = mock_ok(respx_mock)
+    llm = FakeLLM(*REPLIES, EDIT)
+    run(llm)
+    body = json.loads(save.calls.last.request.content)
+    assert body["lines"][0]["text"] == "יש ליידע מיד את המנהל, כי אורי ביטון אמר שהוא רוצה למות."
+    assert body["lines"][2]["text"] == "להקשיב לאורי ביטון בלי להתווכח איתו."
+    assert body["lines"][1]["text"] == "לברר עם נועם פרץ מה קרה"              # not in the edit: kept
+    assert body["recommendation"]["text"].startswith("קודם ביטחון ואחר כך גבול: היועצת נשארת היום עם אורי ביטון")
+    assert body["lines"][0]["chunk_id"] == 101 and body["recommendation"]["hats"] == ["therapeutic", "authoritative"]
+
+
+@respx.mock
+def test_edit_gets_the_hebrew_skill_and_only_aliases(respx_mock):
+    mock_ok(respx_mock)
+    llm = FakeLLM(*REPLIES, EDIT)
+    run(llm)
+    edit = llm.prompts[3]
+    assert "Hebrew Content Writer" in edit and "Ktiv Maleh" in edit         # the installed skill
+    assert "עריכה לשונית" in edit                                          # how it applies here
+    assert '"m0"' in edit and '"d0"' in edit and '"rec"' in edit
+    for n in [s["name"] for s in STUDENTS] + STAFF:
+        for part in n.split():
+            assert part not in edit
+    system = llm.messages[3][0].content
+    assert isinstance(system, list) and {"cachePoint": {"type": "default"}} in system
+
+
+@respx.mock
+def test_edit_that_changes_who_is_who_is_ignored(respx_mock):
+    bad = json.dumps({"texts": {"m0": "ליידע מיד את המנהל כי תלמיד ב' אמר שהוא רוצה למות",
+                                "d0": "להקשיב לתלמידה א' בלי להתווכח",
+                                "rec": "קודם ביטחון. " * 40}}, ensure_ascii=False)
+    save = mock_ok(respx_mock)
+    run(FakeLLM(*REPLIES, bad))
+    body = json.loads(save.calls.last.request.content)
+    assert body["lines"][0]["text"] == "ליידע מיד את המנהל כי אורי ביטון אמר שהוא רוצה למות"
+    assert body["lines"][2]["text"] == "להקשיב לאורי ביטון בלי להתווכח"
+    assert body["recommendation"]["text"].startswith("קודם ביטחון ואז גבול")   # too long: original kept
+
+
+@respx.mock
+def test_edit_failure_keeps_the_plan(respx_mock):
+    save = mock_ok(respx_mock)
+    run(FakeLLM(*REPLIES, "not json", "still not json"))
+    body = json.loads(save.calls.last.request.content)
+    assert body["lines"][0]["text"] == "ליידע מיד את המנהל כי אורי ביטון אמר שהוא רוצה למות"
+
+
+def test_skill_version_covers_the_hebrew_skill():
+    import skills_info
+    assert "Hebrew Content Writer" in skills_info.hebrew_writer()
+    assert "hebrew-grammar" not in skills_info.hebrew_writer()[:50]
