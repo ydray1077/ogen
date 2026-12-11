@@ -41,6 +41,7 @@ export const PERMISSIONS: Record<string, string> = {
   "student.view": "צפייה בתיקים", "steps.record": "תיעוד צעדי טיפול", "assessment.review": "בדיקת הערכות",
   "plan.create": "בניית תוכנית פעולה", "alerts.receive": "קבלת התראות וכללים", "alerts.red_flag": "קבלת דגלים אדומים",
   "roles.manage": "ניהול תפקידים",
+  "school.manage": "ניהול תקנון בית הספר",
 };
 
 export type Rule = { id: number; kind: "type" | "count" | "level"; params: Record<string, string | number> };
