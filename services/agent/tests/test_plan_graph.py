@@ -1,4 +1,5 @@
 import json
+import threading
 
 import httpx
 import pytest
@@ -18,13 +19,23 @@ def _text(m) -> str:
 
 
 class FakeLLM:
-    def __init__(self, *replies):
+    """Replies in order. The Hebrew edit runs alongside recommend, so its calls get their own queue (`edits`) and
+    are recorded apart; with no edit reply left the call fails and the plan keeps its text."""
+    def __init__(self, *replies, edits=()):
         self.replies, self.prompts, self.messages = list(replies), [], []
+        self.edits, self.edit_prompts, self.edit_messages = list(edits), [], []
+        self.lock = threading.Lock()
 
     def invoke(self, messages, config=None):
-        self.messages.append(messages)
-        self.prompts.append("\n".join(_text(m) for m in messages))
-        return type("Msg", (), {"content": self.replies.pop(0)})()
+        prompt = "\n".join(_text(m) for m in messages)
+        with self.lock:
+            if "עריכה לשונית" in prompt:
+                self.edit_messages.append(messages)
+                self.edit_prompts.append(prompt)
+                return type("Msg", (), {"content": self.edits.pop(0)})()
+            self.messages.append(messages)
+            self.prompts.append(prompt)
+            return type("Msg", (), {"content": self.replies.pop(0)})()
 
 
 ANALYZE = json.dumps({"summary": "תלמיד א' קילל את תלמיד ב' ואמר שהוא רוצה למות", "concerns": [
@@ -111,7 +122,7 @@ def test_too_long_recommendation_is_asked_again(respx_mock):
     save = mock_ok(respx_mock)
     llm = FakeLLM(ANALYZE, DUTIES, json.dumps(long_rec, ensure_ascii=False), RECOMMEND)
     run(llm)
-    assert len(llm.prompts) == 5 and "4" in llm.prompts[3]          # 5th: the language edit
+    assert len(llm.prompts) == 4 and "4" in llm.prompts[3]
     assert json.loads(save.calls.last.request.content)["recommendation"]["text"].count("\n") <= 3
 
 
@@ -185,6 +196,8 @@ def test_invalid_json_retries_then_502(respx_mock):
 def test_reads_text_after_reasoning_block(respx_mock):
     class Reasoning(FakeLLM):
         def invoke(self, messages, config=None):
+            if "עריכה לשונית" in "\n".join(_text(m) for m in messages):
+                raise RuntimeError("no edit in this test")
             self.prompts.append("x")
             return type("Msg", (), {"content": [{"type": "reasoning_content", "reasoning_content": {"text": "t"}},
                                                 {"type": "text", "text": self.replies.pop(0)}]})()
@@ -271,7 +284,7 @@ def test_recommendation_over_four_screen_lines_is_asked_again(respx_mock):
     mock_ok(respx_mock)
     llm = FakeLLM(ANALYZE, DUTIES, json.dumps(long_rec, ensure_ascii=False), RECOMMEND)
     run(llm)
-    assert len(llm.prompts) == 5 and "עריכה לשונית" not in llm.prompts[3]     # 4th: recommend again; 5th: edit
+    assert len(llm.prompts) == 4
 
 
 @respx.mock
@@ -322,7 +335,7 @@ EDIT = json.dumps({"texts": {
 @respx.mock
 def test_edit_polishes_the_text_staff_see(respx_mock):
     save = mock_ok(respx_mock)
-    llm = FakeLLM(*REPLIES, EDIT)
+    llm = FakeLLM(*REPLIES, edits=[EDIT, EDIT])
     run(llm)
     body = json.loads(save.calls.last.request.content)
     assert body["lines"][0]["text"] == "יש ליידע מיד את המנהל, כי אורי ביטון אמר שהוא רוצה למות."
@@ -335,17 +348,18 @@ def test_edit_polishes_the_text_staff_see(respx_mock):
 @respx.mock
 def test_edit_gets_the_hebrew_skill_and_only_aliases(respx_mock):
     mock_ok(respx_mock)
-    llm = FakeLLM(*REPLIES, EDIT)
+    llm = FakeLLM(*REPLIES, edits=[EDIT, EDIT])
     run(llm)
-    edit = llm.prompts[3]
-    assert "Hebrew Content Writer" in edit and "Ktiv Maleh" in edit         # the installed skill
-    assert "עריכה לשונית" in edit                                          # how it applies here
-    assert '"m0"' in edit and '"d0"' in edit and '"rec"' in edit
-    for n in [s["name"] for s in STUDENTS] + STAFF:
-        for part in n.split():
-            assert part not in edit
-    system = llm.messages[3][0].content
-    assert isinstance(system, list) and {"cachePoint": {"type": "default"}} in system
+    duties, recs = (_text(m[-1]) for m in llm.edit_messages)               # duties first, alongside recommend
+    assert '"m0"' in duties and '"d0"' not in duties
+    assert '"d0"' in recs and '"rec"' in recs and '"m0"' not in recs
+    for edit in llm.edit_prompts:
+        assert "Hebrew Content Writer" in edit and "Ktiv Maleh" in edit     # the installed skill
+        for n in [s["name"] for s in STUDENTS] + STAFF:
+            for part in n.split():
+                assert part not in edit
+    for msgs in llm.edit_messages:
+        assert {"cachePoint": {"type": "default"}} in msgs[0].content
 
 
 @respx.mock
@@ -354,7 +368,7 @@ def test_edit_that_changes_who_is_who_is_ignored(respx_mock):
                                 "d0": "להקשיב לתלמידה א' בלי להתווכח",
                                 "rec": "קודם ביטחון. " * 40}}, ensure_ascii=False)
     save = mock_ok(respx_mock)
-    run(FakeLLM(*REPLIES, bad))
+    run(FakeLLM(*REPLIES, edits=[bad, bad]))
     body = json.loads(save.calls.last.request.content)
     assert body["lines"][0]["text"] == "ליידע מיד את המנהל כי אורי ביטון אמר שהוא רוצה למות"
     assert body["lines"][2]["text"] == "להקשיב לאורי ביטון בלי להתווכח"
@@ -364,7 +378,7 @@ def test_edit_that_changes_who_is_who_is_ignored(respx_mock):
 @respx.mock
 def test_edit_failure_keeps_the_plan(respx_mock):
     save = mock_ok(respx_mock)
-    run(FakeLLM(*REPLIES, "not json", "still not json"))
+    run(FakeLLM(*REPLIES, edits=["not json", "still not json"]))
     body = json.loads(save.calls.last.request.content)
     assert body["lines"][0]["text"] == "ליידע מיד את המנהל כי אורי ביטון אמר שהוא רוצה למות"
 
@@ -373,3 +387,16 @@ def test_skill_version_covers_the_hebrew_skill():
     import skills_info
     assert "Hebrew Content Writer" in skills_info.hebrew_writer()
     assert "hebrew-grammar" not in skills_info.hebrew_writer()[:50]
+
+
+@respx.mock
+def test_edit_returns_only_changed_texts(respx_mock):
+    only_rec = json.dumps({"texts": {"rec": "קודם ביטחון ואחר כך גבול: היועצת נשארת היום עם תלמיד א', "
+                                            "ורק אחר כך שיחה עם תלמיד ב'."}},
+                          ensure_ascii=False)
+    save = mock_ok(respx_mock)
+    run(FakeLLM(*REPLIES, edits=[json.dumps({"texts": {}}), only_rec]))
+    body = json.loads(save.calls.last.request.content)
+    assert body["lines"][2]["text"] == "להקשיב לאורי ביטון בלי להתווכח"
+    assert body["recommendation"]["text"] == ("קודם ביטחון ואחר כך גבול: היועצת נשארת היום עם אורי ביטון, "
+                                              "ורק אחר כך שיחה עם תמר דהן.")

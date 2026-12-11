@@ -1,4 +1,5 @@
-"""Action plan: load → anonymize → analyze → search → duties → recommend → edit (Hebrew) → verify → save."""
+"""Action plan: load → anonymize → analyze → search → duties → recommend → edit (Hebrew; duties edited alongside recommend) → verify → save."""
+import itertools
 import json
 import re
 from typing import Any, TypedDict
@@ -207,37 +208,36 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         out = ask([shared(s), HumanMessage(human)], "plan-recommend", _parse_recommend)
         return {"recs": out["drafts"], "rec": out["recommendation"]}
 
-    def edit(s: State) -> State:
-        """Language edit of every text staff will see, with the installed hebrew-content-writer skill. Runs on the
-        anonymized text (before names are restored) and before verify, which still gates every line. It only
-        improves the Hebrew: if it fails, or an edited text breaks a guard, the original text stays."""
-        texts = {f"m{i}": d["text"] for i, d in enumerate(s["duties"]) if isinstance(d, dict) and _text_of(d)}
-        texts |= {f"d{i}": d["text"] for i, d in enumerate(s["recs"]) if isinstance(d, dict) and _text_of(d)}
-        texts["rec"] = s["rec"]["text"]
+    def polish(texts: dict[str, str]) -> dict[str, str]:
+        """Language edit with the installed hebrew-content-writer skill, on anonymized text. Returns only the texts
+        it changed that pass the guards; if the edit fails, nothing changes — it never blocks a plan."""
+        if not texts:
+            return {}
         system = SystemMessage(content=[{"type": "text", "text": skills_info.hebrew_writer()},
                                         {"type": "text", "text": skills_info.read("plan-edit.md")},
                                         {"cachePoint": {"type": "default"}}])
         human = HumanMessage(json.dumps(texts, ensure_ascii=False, indent=1))
         try:
-            edited = ask([system, human], "plan-edit", lambda raw: _parse_obj(raw)["texts"])
+            edited = ask([system, human], "plan-edit", lambda raw: dict(_parse_obj(raw)["texts"]))
         except ApiError:
             return {}
-        if not isinstance(edited, dict):
-            return {}
+        return {k: v.strip() for k, v in edited.items()
+                if k in texts and v != texts[k] and _edit_ok(texts[k], v, rec=k == "rec")}
 
-        def apply(lines: list, prefix: str) -> list:
-            out = []
-            for i, d in enumerate(lines):
-                key = f"{prefix}{i}"
-                if key in texts and _edit_ok(texts[key], edited.get(key)):
-                    d = {**d, "text": edited[key].strip()}
-                out.append(d)
-            return out
+    def _polished(lines: list, prefix: str, edited: dict) -> list:
+        return [{**d, "text": edited[f"{prefix}{i}"]} if f"{prefix}{i}" in edited else d for i, d in enumerate(lines)]
 
-        rec = s["rec"]
-        if _edit_ok(rec["text"], edited.get("rec"), rec=True):
-            rec = {**rec, "text": edited["rec"].strip()}
-        return {"duties": apply(s["duties"], "m"), "recs": apply(s["recs"], "d"), "rec": rec}
+    def edit_duties(s: State) -> State:
+        """Runs alongside recommend, so the edit adds little to the plan's time."""
+        texts = {f"m{i}": d["text"] for i, d in enumerate(s["duties"]) if isinstance(d, dict) and _text_of(d)}
+        return {"duties": _polished(s["duties"], "m", polish(texts))}
+
+    def edit_recs(s: State) -> State:
+        texts = {f"d{i}": d["text"] for i, d in enumerate(s["recs"]) if isinstance(d, dict) and _text_of(d)}
+        texts["rec"] = s["rec"]["text"]
+        edited = polish(texts)
+        rec = {**s["rec"], "text": edited["rec"]} if "rec" in edited else s["rec"]
+        return {"recs": _polished(s["recs"], "d", edited), "rec": rec}
 
     def verify_node(s: State) -> State:
         kept, removed = check(s["duties"], s["circ"], set(s["types"]), kinds=("must", "must_not"))
@@ -274,12 +274,17 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
 
     g = StateGraph(State)
     steps = [("load", load), ("anonymize", anon), ("analyze", analyze), ("retrieve", retrieve), ("duties", duties),
-             ("recommend", recommend), ("edit", edit), ("verify", verify_node), ("save", save)]
+             ("recommend", recommend), ("edit_recs", edit_recs), ("verify", verify_node), ("save", save)]
     for name, fn in steps:
         g.add_node(name, fn)
+    g.add_node("edit_duties", edit_duties)
     g.set_entry_point("load")
-    for (a, _), (b, _) in zip(steps, steps[1:]):
+    for (a, _), (b, _) in itertools.pairwise(steps[:6]):
         g.add_edge(a, b)
+    g.add_edge("recommend", "edit_recs")
+    g.add_edge("duties", "edit_duties")                    # in parallel with recommend
+    g.add_edge(["edit_duties", "edit_recs"], "verify")     # verify waits for both edits
+    g.add_edge("verify", "save")
     g.add_edge("save", END)
     return g.compile()
 
