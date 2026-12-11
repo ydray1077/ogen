@@ -6,10 +6,11 @@ only the sections found for each concern)."""
 import datetime
 import io
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import PurePath
 from typing import Protocol
 
-from sqlalchemy import delete
+from sqlalchemy import delete, text as sql
 from sqlalchemy.orm import Session
 
 import corpus
@@ -23,7 +24,12 @@ COLLECTION = "regulations"
 FULL_LIMIT = 12_000        # characters of extracted text that still go into the prompt in full (about 4–5 pages)
 MAX_BYTES = 10 * 1024 * 1024
 MAX_PAGES = 60
-MIN_PAGE_TEXT = 40         # a PDF page with less text than this is treated as scanned and read as an image
+MAX_SCANNED_PAGES = 15    # pages read as images, one model call each: keeps an upload within the request timeout
+MAX_TEXT = 400_000        # characters of extracted text
+MAX_IMAGE_SIDE = 7_900     # Bedrock rejects images over 8000 px a side or 3.75 MB
+MAX_IMAGE_BYTES = 3_500_000
+MIN_PAGE_TEXT = 40
+READ_WORKERS = 4         # a PDF page with less text than this is treated as scanned and read as an image
 SECTION_LIMIT = 900
 
 IMAGES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp"}
@@ -41,7 +47,7 @@ class ClaudeReader:
     """Reads Hebrew from images with Claude on Bedrock (AWS Textract does not read Hebrew)."""
 
     def __init__(self, client):
-        self.client = client
+        self.client = client  # its read timeout must allow a full page of Hebrew (see main.reader)
 
     def read_image(self, data, fmt):
         resp = self.client.converse(
@@ -50,6 +56,38 @@ class ClaudeReader:
                                                    {"text": READ_PROMPT}]}],
             inferenceConfig={"maxTokens": 8000})
         return "".join(b.get("text", "") for b in resp["output"]["message"]["content"] if isinstance(b, dict))
+
+
+def _fit(data: bytes, fmt: str) -> tuple[bytes, str]:
+    """Shrinks an image the model would reject for its size. A photo from a phone is often over the limit."""
+    from PIL import Image, UnidentifiedImageError
+
+    try:
+        img = Image.open(io.BytesIO(data))
+        img.load()
+    except (UnidentifiedImageError, OSError) as e:
+        raise ApiError(422, "BAD_FILE", "The image could not be opened") from e
+    if max(img.size) <= MAX_IMAGE_SIDE and len(data) <= MAX_IMAGE_BYTES:
+        return data, fmt
+    img.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
+    img = img.convert("RGB")
+    for quality in (90, 80, 70, 60, 50):
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=quality)
+        if buf.tell() <= MAX_IMAGE_BYTES:
+            return buf.getvalue(), "jpeg"
+        img.thumbnail((img.width * 3 // 4, img.height * 3 // 4))
+    raise ApiError(422, "BAD_FILE", "The image is too large to read")
+
+
+def _read(reader: Reader, data: bytes, fmt: str) -> str:
+    data, fmt = _fit(data, fmt)
+    try:
+        return reader.read_image(data, fmt)
+    except Exception as e:
+        if getattr(e, "response", {}).get("Error", {}).get("Code") == "ValidationException":
+            raise ApiError(422, "BAD_FILE", "The model could not read this image") from e
+        raise
 
 
 def _clean(text: str) -> str:
@@ -67,14 +105,20 @@ def _pdf(data: bytes, reader: Reader) -> str:
         raise ApiError(422, "BAD_FILE", "The PDF could not be opened") from e
     if len(doc) > MAX_PAGES:
         raise ApiError(413, "TOO_MANY_PAGES", f"At most {MAX_PAGES} pages", {"pages": len(doc)})
-    pages = []
-    for page in doc:
+    pages: list[str] = []
+    scans: dict[int, bytes] = {}
+    for i, page in enumerate(doc):
         text = page.get_textpage().get_text_range()
         if len(text.strip()) < MIN_PAGE_TEXT:
+            if len(scans) >= MAX_SCANNED_PAGES:
+                raise ApiError(413, "TOO_MANY_SCANNED_PAGES", f"At most {MAX_SCANNED_PAGES} scanned pages")
             buf = io.BytesIO()
             page.render(scale=2).to_pil().save(buf, format="PNG")
-            text = reader.read_image(buf.getvalue(), "png")
+            scans[i] = buf.getvalue()
         pages.append(text)
+    with ThreadPoolExecutor(READ_WORKERS) as pool:   # scanned pages are read side by side, in page order
+        for i, text in zip(scans, pool.map(lambda png: _read(reader, png, "png"), scans.values()), strict=True):
+            pages[i] = text
     return "\n\n".join(pages)
 
 
@@ -101,7 +145,7 @@ def extract(name: str, data: bytes, reader: Reader) -> str:
     elif ext == ".pdf":
         text = _pdf(data, reader)
     elif ext in IMAGES:
-        text = reader.read_image(data, IMAGES[ext])
+        text = _read(reader, data, IMAGES[ext])
     elif ext == ".doc":
         raise ApiError(415, "DOC_NOT_SUPPORTED", "Old .doc files are not supported; save the file as DOCX")
     else:
@@ -110,6 +154,8 @@ def extract(name: str, data: bytes, reader: Reader) -> str:
     text = _clean(text)
     if not text:
         raise ApiError(422, "NO_TEXT", "No readable text was found in the file")
+    if len(text) > MAX_TEXT:
+        raise ApiError(413, "TEXT_TOO_LONG", "The regulations are too long", {"chars": len(text)})
     return text
 
 
@@ -133,7 +179,11 @@ def remove(session: Session) -> bool:
 def store(session: Session, name: str, text: str, embedder) -> dict:
     """Replaces any previous regulations. Embeds before deleting, so a Bedrock failure keeps the old file."""
     pieces = corpus.split(text, SECTION_LIMIT)
-    vectors = embedder.embed(pieces, "document")
+    try:
+        vectors = embedder.embed(pieces, "document")
+    except Exception as e:  # Bedrock down or throttled
+        raise ApiError(503, "EMBEDDINGS_UNAVAILABLE", "Embedding service did not answer") from e
+    session.execute(sql("SELECT pg_advisory_xact_lock(7311)"))  # two uploads at once: one after the other
     remove(session)
     session.flush()
     session.add(models.CircularRow(number=NUMBER, title=TITLE, label=name, url="", collection=COLLECTION,

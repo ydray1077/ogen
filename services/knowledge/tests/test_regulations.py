@@ -80,7 +80,7 @@ def test_extract_pdf_scanned_page_goes_to_reader():
 
 def test_extract_image_goes_to_reader():
     reader = FakeReader()
-    assert "אסור להשאיר" in regulations.extract("scan.JPG", b"\xff\xd8fake", reader)
+    assert "אסור להשאיר" in regulations.extract("scan.JPG", _png(20, 20), reader)
     assert reader.calls == ["jpeg"]
 
 
@@ -93,7 +93,7 @@ def test_extract_rejects(name, code):
 
 def test_extract_no_text():
     with pytest.raises(ApiError) as e:
-        regulations.extract("t.png", b"x", FakeReader(text="  "))
+        regulations.extract("t.png", _png(20, 20), FakeReader(text="  "))
     assert e.value.code == "NO_TEXT"
 
 
@@ -151,3 +151,53 @@ def test_store_long_text_is_search_mode(embedder):
     with db.SessionLocal() as s:
         meta = regulations.store(s, "long.md", text, FakeEmbedder())
     assert meta["mode"] == "search" and meta["sections"] > 1
+
+
+def _png(w, h) -> bytes:
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), "white").save(buf, format="PNG")
+    return buf.getvalue()
+
+
+class SizeReader(FakeReader):
+    def read_image(self, data, fmt):
+        from PIL import Image
+        self.size = Image.open(io.BytesIO(data)).size
+        return super().read_image(data, fmt)
+
+
+def test_big_image_is_downscaled_before_reading():
+    reader = SizeReader()
+    regulations.extract("photo.png", _png(9000, 300), reader)
+    assert max(reader.size) <= regulations.MAX_IMAGE_SIDE
+
+
+def test_model_rejecting_the_image_is_bad_file_not_retry(client):
+    class Rejecting:
+        def read_image(self, data, fmt):
+            err = Exception("bad image")
+            err.response = {"Error": {"Code": "ValidationException"}}
+            raise err
+    from main import app
+    app.state.reader = Rejecting()
+    try:
+        r = client.put("/regulations", headers=AGENT, json={"filename": "a.png", "content_b64": base64.b64encode(_png(10, 10)).decode()})
+    finally:
+        app.state.reader = None
+    assert r.status_code == 422 and r.json()["error"]["code"] == "BAD_FILE"
+
+
+def test_too_many_scanned_pages(monkeypatch):
+    monkeypatch.setattr(regulations, "MAX_SCANNED_PAGES", 0)
+    with pytest.raises(ApiError) as e:
+        regulations.extract("t.pdf", _pdf(None), FakeReader())
+    assert e.value.code == "TOO_MANY_SCANNED_PAGES"
+
+
+def test_db_failure_is_not_reported_as_embeddings(client, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("db down")
+    monkeypatch.setattr(regulations, "remove", boom)
+    with pytest.raises(RuntimeError):
+        _put(client)

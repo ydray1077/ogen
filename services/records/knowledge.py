@@ -4,7 +4,7 @@ import httpx
 from config import settings
 from errors import ApiError
 
-TIMEOUT = 120  # reading a scanned file with Claude can take a while
+TIMEOUT = 170  # reading a scanned file with Claude can take a while; nginx allows 180 s
 
 
 class Knowledge:

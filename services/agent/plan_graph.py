@@ -288,11 +288,12 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         removed += superseded
         conflicts = check_conflicts(s.get("school_conflicts"), regs, s["circ"])
         for c in conflicts:
-            c["note"] = restore_names(c["note"], s["aliases"])
-        school, removed_s = check_school(school_lines, regs, {c["school"]["chunk_id"] for c in conflicts})
+            c["note"] = restore_names(c["note"], s["aliases"])[:400]
+        overridden = {c["school"]["chunk_id"] for c in conflicts}   # the circular prevails: never cite these
+        school, removed_s = check_school(school_lines, regs, overridden)
         removed += removed_s
         kept += school
-        pool = {**s["circ"], **s["psych"], **regs}
+        pool = {**s["circ"], **s["psych"], **{i: c for i, c in regs.items() if i not in overridden}}
         recs, removed_r = check_recommended(s["recs"], pool, HATS)
         for d in recs:
             d["kind"] = "draft"

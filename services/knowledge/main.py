@@ -156,7 +156,8 @@ def reader(request: Request):
     if getattr(request.app.state, "reader", None) is None:
         import bedrock
 
-        request.app.state.reader = regulations.ClaudeReader(bedrock.runtime_client(settings().aws_region))
+        request.app.state.reader = regulations.ClaudeReader(
+            bedrock.runtime_client(settings().aws_region, read_timeout=120))  # a dense page takes a while
     return request.app.state.reader
 
 
@@ -208,10 +209,7 @@ def put_regulations(body: RegulationsIn, _: str = Depends(service), session: Ses
         raise
     except Exception as e:  # Bedrock down or throttled while reading an image
         raise ApiError(503, "READER_UNAVAILABLE", "The text reader did not answer") from e
-    try:
-        meta = regulations.store(session, body.filename, text, emb)
-    except Exception as e:
-        raise ApiError(503, "EMBEDDINGS_UNAVAILABLE", "Embedding service did not answer") from e
+    meta = regulations.store(session, body.filename, text, emb)
     return RegulationsOut(**{k: v for k, v in meta.items() if k != "sections"})
 
 

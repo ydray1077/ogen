@@ -505,3 +505,27 @@ def test_long_regulations_are_searched_per_concern(respx_mock):
     regs = [s for s in searches(respx_mock) if s.get("collection") == "regulations"]
     assert len(regs) == 2 and regs[0]["types"] == []
     assert "[9501]" in llm.prompts[1] and "[9502]" not in llm.prompts[1]
+
+
+@respx.mock
+def test_recommendation_never_rests_on_a_regulation_that_contradicts_a_circular(respx_mock):
+    save = mock_ok(respx_mock)
+    _with_regs(respx_mock, regulations("full"))
+    rec = json.loads(RECOMMEND)
+    rec["drafts"].append({"hat": "responsible", "text": "לעדכן הורים עד סוף השבוע", "chunk_id": 9502})
+    rec["recommendation"]["chunk_ids"] = [9001, 9502, 9501]
+    run(FakeLLM(ANALYZE, SCHOOL_DUTIES, json.dumps(rec, ensure_ascii=False)))
+    body = json.loads(save.calls.last.request.content)
+    assert [s["chunk_id"] for s in body["recommendation"]["sources"]] == [9001, 9501]
+    assert all(l["chunk_id"] != 9502 for l in body["lines"])
+
+
+@respx.mock
+def test_conflict_note_fits_after_names_are_restored(respx_mock):
+    save = mock_ok(respx_mock)
+    _with_regs(respx_mock, regulations("full"))
+    duties = json.loads(SCHOOL_DUTIES)
+    duties["school_conflicts"][0]["note"] = ("תלמיד א' " * 60).strip()
+    run(FakeLLM(ANALYZE, json.dumps(duties, ensure_ascii=False), RECOMMEND))
+    note = json.loads(save.calls.last.request.content)["school_conflicts"][0]["note"]
+    assert len(note) <= 400 and "אורי ביטון" in note

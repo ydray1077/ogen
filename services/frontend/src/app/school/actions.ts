@@ -7,7 +7,7 @@ import { requireStaff } from "@/lib/session";
 
 export type SchoolState = { error?: string; ok?: string };
 
-const UPLOAD_TIMEOUT_MS = 150_000; // a scanned file is read page by page by the model
+const UPLOAD_TIMEOUT_MS = 175_000; // a scanned file is read page by page by the model
 
 function message(e: unknown): string {
   if (!(e instanceof RecordsError)) return errorText(500);
@@ -16,8 +16,10 @@ function message(e: unknown): string {
     case "UNSUPPORTED_FORMAT": return "אפשר להעלות PDF, MD, DOCX או תמונה (PNG, JPG).";
     case "FILE_TOO_LARGE": return "הקובץ גדול מ-10 MB.";
     case "TOO_MANY_PAGES": return "הקובץ ארוך מדי (יותר מ-60 עמודים).";
+    case "TOO_MANY_SCANNED_PAGES": return "יש בקובץ יותר מ-15 עמודים סרוקים. העלו קובץ עם טקסט (למשל DOCX או PDF שנשמר מ-Word).";
+    case "TEXT_TOO_LONG": return "התקנון ארוך מדי לקריאה.";
     case "NO_TEXT": return "לא נמצא טקסט קריא בקובץ. נסו קובץ ברור יותר.";
-    case "BAD_FILE": return "לא הצלחנו לפתוח את הקובץ. ודאו שהוא תקין.";
+    case "BAD_FILE": return "לא הצלחנו לקרוא את הקובץ. ודאו שהוא תקין ושהסיומת מתאימה לסוג הקובץ.";
     case "NO_REGULATIONS": return "אין תקנון להסרה.";
     case "READER_UNAVAILABLE": case "EMBEDDINGS_UNAVAILABLE": case "KNOWLEDGE_UNAVAILABLE":
       return "שירות קריאת התקנון אינו זמין כרגע. נסו שוב בעוד כמה דקות.";

@@ -15,7 +15,8 @@ export default function SourceButton({ line }: { line: PlanLine }) {
           : line.collection === "regulations" ? `מקור בתקנון בית הספר, סעיף ${line.section}`
           : <>מקור בחוזר מנכ&quot;ל {line.circular_number}</>}
       </button>
-      <dialog ref={dialog} className="source-dialog" aria-label="מקור בחוזר מנכ״ל"
+      <dialog ref={dialog} className="source-dialog"
+        aria-label={line.collection === "regulations" ? "מקור בתקנון בית הספר" : line.collection === "psychology" ? "מקור מקצועי" : "מקור בחוזר מנכ״ל"}
         onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}>
         <div className="source-body">
           <header>
