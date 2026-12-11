@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inForce, modeLabel, planSteps, quoteParts, schoolSteps, uploadProblem } from "./plan.ts";
+import { dialOptions, inForce, modeLabel, nearestOption, planSteps, quoteParts, schoolSteps, uploadProblem } from "./plan.ts";
 
 test("steps are the must and must-not lines, in the order the agent ranked them", () => {
   const lines = [
@@ -49,4 +49,36 @@ test("upload check: allowed formats, old .doc and size", () => {
 test("mode label says how the agent reads the regulations", () => {
   assert.match(modeLabel("full"), /במלואו/);
   assert.match(modeLabel("search"), /חיפוש/);
+});
+
+const SRC = { chunk_id: 1, quote: "ק", circular_number: "492", circular_title: "ח", section: "1", section_title: "ס", collection: "circulars" as const, publisher: "" };
+
+test("dial: general at 12, then authoritative 3, responsible 6, therapeutic 9", () => {
+  const plan = {
+    recommendation: { text: "כללי", hats: ["therapeutic"], sources: [SRC] },
+    lines: [
+      { ...SRC, kind: "draft" as const, hat: "therapeutic" as const, text: "טיפולי" },
+      { ...SRC, kind: "must" as const, text: "חובה" },
+      { ...SRC, kind: "draft" as const, hat: "authoritative" as const, text: "סמכותי" },
+    ],
+  };
+  const opts = dialOptions(plan);
+  assert.deepEqual(opts.map((o) => [o.key, o.label, o.angle]), [
+    ["general", "כללית", 0], ["authoritative", "סמכותית", 90], ["responsible", "אחראית", 180], ["therapeutic", "טיפולית", 270],
+  ]);
+  assert.equal(opts[0].text, "כללי");
+  assert.equal(opts[1].text, "סמכותי");
+  assert.equal(opts[2].text, null);                 // no draft for this tone: greyed out
+  assert.equal(opts[3].sources[0].chunk_id, 1);
+});
+
+test("dial: a drag snaps to the nearest position that has a recommendation", () => {
+  const opts = [
+    { key: "general", angle: 0, text: "א" }, { key: "authoritative", angle: 90, text: "ב" },
+    { key: "responsible", angle: 180, text: null }, { key: "therapeutic", angle: 270, text: "ד" },
+  ];
+  assert.equal(nearestOption(opts, 80), "authoritative");
+  assert.equal(nearestOption(opts, 350), "general");
+  assert.equal(nearestOption(opts, 300), "therapeutic");
+  assert.equal(nearestOption(opts, 175), "authoritative");  // responsible is empty: the nearest available wins
 });

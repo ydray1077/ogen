@@ -5,10 +5,8 @@ import { inForce, planSteps, quoteParts, schoolSteps } from "@/lib/plan";
 import type { ConflictSide, Plan, PlanLine } from "@/lib/records";
 import { buildPlan, type BuildState } from "./actions";
 import SourceButton from "./SourceButton";
-import SourcesButton from "./SourcesButton";
+import ToneDial from "./ToneDial";
 
-const HATS: Record<string, string> = { authoritative: "סמכותי", responsible: "אחראי", therapeutic: "טיפולי" };
-const HAT_ORDER = ["authoritative", "responsible", "therapeutic"];
 
 function EntryLine({ l }: { l: PlanLine }) {
   if (!l.entry) return null;
@@ -54,11 +52,7 @@ export default function PlanSection({ studentId, plan, canBuild }: { studentId: 
           <div style={{ display: "grid", gap: 8 }}>
             <h3 style={{ margin: 0 }}>המלצה</h3>
             {plan.recommendation ? (
-              <div className="recommendation">
-                <div className="chips">{plan.recommendation.hats.map((h) => <span key={h} className="chip">{HATS[h] ?? h}</span>)}</div>
-                <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{plan.recommendation.text}</p>
-                <div><SourcesButton sources={plan.recommendation.sources} /></div>
-              </div>
+              <ToneDial key={plan.id} plan={{ ...plan, recommendation: plan.recommendation }} />
             ) : (
               plan.lines.filter((l) => l.kind === "recommended").map((l, i) => (
                 <div key={i} className="plan-line"><p style={{ margin: 0 }}>{l.text}</p><div><SourceButton line={l} /></div></div>
@@ -121,21 +115,6 @@ export default function PlanSection({ studentId, plan, canBuild }: { studentId: 
                 </div>
               ))}
             </div>
-          )}
-          {plan.lines.some((l) => l.kind === "draft") && (
-            <details>
-              <summary>טיוטות לפי טונציה</summary>
-              <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
-                {plan.lines.filter((l) => l.kind === "draft")
-                  .sort((a, b) => HAT_ORDER.indexOf(a.hat ?? "") - HAT_ORDER.indexOf(b.hat ?? ""))
-                  .map((l, i) => (
-                    <div key={i} className="plan-line">
-                      <p style={{ margin: 0 }}><span className="chip" style={{ marginInlineEnd: 6 }}>{HATS[l.hat ?? ""] ?? l.hat}</span>{l.text}</p>
-                      <div><SourceButton line={l} /></div>
-                    </div>
-                  ))}
-              </div>
-            </details>
           )}
           {plan.removed_lines > 0 && <p className="muted">{plan.removed_lines} שורות הוסרו כי לא נמצא להן מקור מתאים</p>}
           {plan.not_found_types.length > 0 && (

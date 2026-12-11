@@ -60,3 +60,31 @@ export function modeLabel(mode: string): string {
     ? "תקנון קצר: הסוכן קורא אותו במלואו בכל תוכנית."
     : "תקנון ארוך: הסוכן מאתר בו בחיפוש את הסעיפים שנוגעים לכל מקרה.";
 }
+
+/** One position on the recommendation dial: the general recommendation at 12 o'clock, then each tone. */
+export type DialOption<S> = { key: string; label: string; angle: number; text: string | null; sources: S[] };
+
+const DIAL: { key: string; label: string; angle: number }[] = [
+  { key: "general", label: "כללית", angle: 0 },
+  { key: "authoritative", label: "סמכותית", angle: 90 },
+  { key: "responsible", label: "אחראית", angle: 180 },
+  { key: "therapeutic", label: "טיפולית", angle: 270 },
+];
+
+type DialLine = { kind: string; hat?: string | null; text: string };
+
+/** The dial's four positions from a saved plan. A tone with no draft has text null (shown greyed out). */
+export function dialOptions<S, L extends DialLine>(plan: { recommendation?: { text: string; sources: S[] } | null; lines: L[] },
+  toSource: (line: L) => S = (l) => l as unknown as S): DialOption<S>[] {
+  return DIAL.map((d) => {
+    if (d.key === "general") return { ...d, text: plan.recommendation?.text ?? null, sources: plan.recommendation?.sources ?? [] };
+    const draft = plan.lines.find((l) => l.kind === "draft" && l.hat === d.key);
+    return { ...d, text: draft?.text ?? null, sources: draft ? [toSource(draft)] : [] };
+  });
+}
+
+/** The position a drag ends on: the nearest one (by angle, around the circle) that has a recommendation. */
+export function nearestOption(options: { key: string; angle: number; text: string | null }[], angle: number): string {
+  const gap = (a: number) => { const d = Math.abs(((a - angle) % 360 + 360) % 360); return Math.min(d, 360 - d); };
+  return options.filter((o) => o.text !== null).sort((a, b) => gap(a.angle) - gap(b.angle))[0]?.key ?? "general";
+}
