@@ -214,3 +214,8 @@ def test_sections_follow_the_chapters():
 def test_sections_without_headings_still_split():
     got = regulations.sections("שורה ראשונה\n\n" + "מילה " * 300)
     assert len(got) >= 2 and got[0][0] == "שורה ראשונה"
+
+
+def test_sections_follow_numbered_clauses():
+    text = "תקנון מקיף\nמבוא.\nסעיף א' - התנהגות\nאין לנהוג באלימות.\nסעיף ב' – טלפון נייד\nחל איסור להשתמש בטלפון."
+    assert [t for t, _ in regulations.sections(text)] == ["תקנון מקיף", "סעיף א' - התנהגות", "סעיף ב' – טלפון נייד"]

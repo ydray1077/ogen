@@ -168,8 +168,8 @@ def _title(piece: str) -> str:
     return first[:80]
 
 
-# A chapter starts at a markdown heading or a line like "פרק 2" / "פרק ב'".
-_HEADING = re.compile(r"^(?:#{1,6}[ \t]+\S.*|פרק[ \t]+\S+.*)$", re.M)
+# A chapter starts at a markdown heading or a line like "פרק 2", "פרק ב'" or "סעיף א' - התנהגות".
+_HEADING = re.compile(r"^(?:#{1,6}[ \t]+\S.*|(?:פרק|סעיף)[ \t]+\S+.*)$", re.M)
 
 
 def sections(text: str) -> list[tuple[str, str]]:
