@@ -13,7 +13,6 @@ from anonymize import anonymize
 from errors import ApiError
 from plan_graph import _fence, restore_names, text_of
 
-ROLES = {"initiator", "target", "witness", "involved"}
 
 
 class State(TypedDict, total=False):
@@ -97,14 +96,12 @@ def build(llm, records, model_name: str = "", callbacks: list | None = None):
     def scored(s: State) -> State:
         red = s["patterns"]["red_flags"] > 0
         total, level, escalate = rm.score(s["code"], s["model"], scale, has_red_flag=red)
-        role = s["raw"].get("inferred_role")
         dims = {**{d: {"score": v, "source": "code"} for d, v in s["code"].items()},
                 **rm.effective(s["model"], scale, has_red_flag=red)}
         return {"result": {
             "patterns": {**s["patterns"], "total": total}, "dimensions": dims,
             "why": rm.why(s["code"], s["model"], s["patterns"], scale, has_red_flag=red),
             "level": level, "escalate": escalate,
-            "inferred_role": role if role in ROLES else None,
             "skill_version": skills_info.version(), "model": model_name or "unknown"}}
 
     def write(s: State) -> State:

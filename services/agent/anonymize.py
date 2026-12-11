@@ -17,6 +17,8 @@ TYPE_LABELS = {
     "violence": "אלימות", "harassment": "הטרדה", "threat": "איום", "verbal_abuse": "אלימות מילולית",
     "self_harm_concern": "חשש לפגיעה עצמית", "other": "אחר",
 }
+ROLE_LABELS = {"initiator": "פוגע/ת", "target": "נפגע/ת", "witness": "עד/ה", "involved": "מעורב/ת"}
+UNMARKED = "לא סומן"
 LETTERS = "אבגדהוזחטיכלמנסעפצקרשת"
 STAFF_WORD = "איש צוות"
 _EDGE = "א-ת0-9"
@@ -33,6 +35,14 @@ def _steps_line(i: dict) -> str:
     return f"\n  צעדים שננקטו: {done or 'אין'}"
 
 
+def _roles_line(i: dict) -> str:
+    """Who did what, as the staff marked it. Built from real names, so it is anonymized with the rest."""
+    if i.get("kind") == "session" or not i.get("participants"):
+        return ""
+    people = ", ".join(f"{p['name']} ({ROLE_LABELS.get(p.get('role'), UNMARKED)})" for p in i["participants"])
+    return f"\n  מעורבים: {people}"
+
+
 def anonymize(file: dict, students: list[dict], staff_names: list[str],
               with_steps: bool = False) -> tuple[str, dict[str, str]]:
     """Returns (text for the model, alias → real student name). with_steps adds each entry's treatment
@@ -47,7 +57,7 @@ def anonymize(file: dict, students: list[dict], staff_names: list[str],
             return "שיחה"
         return ", ".join(TYPE_LABELS.get(t, t) for t in i["types"])
 
-    text = "\n".join(f"{i['occurred_at'][:10]} | {label(i)} | {i['description']}"
+    text = "\n".join(f"{i['occurred_at'][:10]} | {label(i)} | {i['description']}" + _roles_line(i)
                      + (_steps_line(i) if with_steps else "") for i in incidents)
 
     # Who owns each token (full name, first name, surname).

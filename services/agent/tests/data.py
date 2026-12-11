@@ -13,10 +13,14 @@ def file_for(student_id=3, incidents=None):
         "student": s,
         "incidents": incidents if incidents is not None else [
             {"id": 11, "version": 1, "occurred_at": "2026-12-01T09:00:00+00:00", "types": ["violence"],
-             "description": "אורי ביטון דחף את נועם בהפסקה בכיתה ח1.", "red_flag": False, "my_role": None},
+             "description": "אורי ביטון דחף את נועם בהפסקה בכיתה ח1.", "red_flag": False, "my_role": "initiator",
+             "participants": [{"student_id": 3, "name": "אורי ביטון", "role": "initiator"},
+                              {"student_id": 7, "name": "נועם פרץ", "role": "target"}]},
             {"id": 12, "version": 1, "occurred_at": "2026-12-06T10:00:00+00:00",
              "types": ["verbal_abuse", "self_harm_concern"],
-             "description": "אורי קילל את תמר דהן ואחר כך אמר שהוא רוצה למות.", "red_flag": True, "my_role": None},
+             "description": "אורי קילל את תמר דהן ואחר כך אמר שהוא רוצה למות.", "red_flag": True, "my_role": "initiator",
+             "participants": [{"student_id": 3, "name": "אורי ביטון", "role": "initiator"},
+                              {"student_id": 9, "name": "תמר דהן", "role": "target"}]},
         ],
         "assessments": [], "alerts": [],
     }

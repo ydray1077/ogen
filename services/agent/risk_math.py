@@ -16,18 +16,20 @@ def _when(e: dict) -> datetime:
 
 def patterns(file: dict, now: datetime) -> dict:
     """Counts behind the frequency and trend scores. Only incidents the student was part of count: entries
-    where they were (as inferred earlier) a witness are listed apart. Red flags count for 90 days."""
+    where they were a witness (as the staff marked it, or as the model guessed on older rows) are listed apart.
+    Red flags count for 90 days."""
+    role = lambda e: e.get("my_role") or e.get("inferred_role")  # noqa: E731
     entries = file["incidents"]
     in_days = lambda e, a, b: now - timedelta(days=b) <= _when(e) < now - timedelta(days=a)  # noqa: E731
     incidents = [e for e in entries if e.get("kind", "incident") == "incident"]
-    involved = [e for e in incidents if e.get("my_role") != "witness"]
+    involved = [e for e in incidents if role(e) != "witness"]
     recent_types = Counter(t for e in involved if in_days(e, 0, 90) for t in e["types"])
     flags = sorted((e for e in entries if e.get("red_flag") and in_days(e, 0, 90)), key=_when)
     return {
         "incidents_30": sum(in_days(e, 0, 30) for e in involved),
         "incidents_prev_30": sum(in_days(e, 30, 60) for e in involved),
         "incidents_90": sum(in_days(e, 0, 90) for e in involved),
-        "witness_30": sum(in_days(e, 0, 30) for e in incidents if e.get("my_role") == "witness"),
+        "witness_30": sum(in_days(e, 0, 30) for e in incidents if role(e) == "witness"),
         "repeated_types": {t: n for t, n in recent_types.items() if n >= 2},
         "red_flags": len(flags),
         "last_red_flag": flags[-1]["occurred_at"] if flags else None,

@@ -117,3 +117,9 @@ def test_red_flag_floor_is_visible_and_explained():
 def test_repeated_types_use_90_day_window():
     p = rm.patterns({"incidents": [entry(200), entry(210), entry(5, ("threat",)), entry(6, ("threat",))]}, NOW)
     assert p["repeated_types"] == {"threat": 2}
+
+
+def test_witness_falls_back_to_inferred():
+    old = {**entry(2), "my_role": None, "inferred_role": "witness"}
+    p = rm.patterns({"incidents": [old]}, NOW)
+    assert p["incidents_30"] == 0 and p["witness_30"] == 1

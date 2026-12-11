@@ -62,7 +62,7 @@ def test_shared_surname_between_staff_and_student_is_neutral():
 
 def test_types_and_order_newest_first():
     text, _ = anonymize(file_for(3), [{"name": s["name"], "class_name": s["class_name"]} for s in STUDENTS], STAFF)
-    first, second = text.strip().split("\n")[:2]
+    first, second = [line for line in text.strip().split("\n") if not line.startswith("  ")][:2]
     assert "2026-12-06" in first and "אלימות מילולית" in first and "חשש לפגיעה עצמית" in first
     assert "2026-12-01" in second
     for s in STUDENTS:
@@ -124,3 +124,26 @@ def test_missing_steps_key_is_none():
 def test_multiline_step_stays_on_its_entry():
     text = _with_steps([{"text": "שורה א\nשורה ב", "taken_on": "2026-12-02", "author_name": "x"}])
     assert "שורה א שורה ב" in text
+
+
+def _roles_text(parts, kind="incident"):
+    students = [{"name": "דני כהן", "class_name": "ח1"}, {"name": "טל אברהם", "class_name": "ח1"}]
+    inc = {**INC("קילל את דני כהן"), "kind": kind, "participants": parts}
+    f = {"student": {"id": 1, **students[0]}, "incidents": [inc]}
+    return anonymize(f, students, [])[0]
+
+
+def test_roles_line_anonymized():
+    text = _roles_text([{"student_id": 1, "name": "דני כהן", "role": "target"},
+                        {"student_id": 2, "name": "טל אברהם", "role": "initiator"}])
+    assert "מעורבים: תלמיד א' (נפגע/ת), תלמיד ב' (פוגע/ת)" in text
+    assert "דני" not in text and "טל" not in text
+
+
+def test_roles_line_unmarked():
+    text = _roles_text([{"student_id": 1, "name": "דני כהן", "role": None}])
+    assert "מעורבים: תלמיד א' (לא סומן)" in text
+
+
+def test_no_roles_line_for_session():
+    assert "מעורבים" not in _roles_text([{"student_id": 1, "name": "דני כהן", "role": None}], kind="session")

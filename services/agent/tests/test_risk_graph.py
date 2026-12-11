@@ -48,7 +48,7 @@ def test_assessment_written_with_level_and_why(respx_mock):
     assert 1 <= body["level"] <= 4
     assert body["why"] and body["why"][0]["dimension"] == "red_flag_signs"
     assert body["dimensions"]["red_flag_signs"]["quotes"] == ["הוא רוצה למות"]
-    assert body["patterns"]["incidents_30"] == 2 and body["inferred_role"] == "initiator"
+    assert body["patterns"]["incidents_30"] == 2 and "inferred_role" not in body
     assert "suggested_emotion" not in body
     assert "X-Staff-Id" not in put.calls.last.request.headers
 
@@ -83,7 +83,7 @@ def test_bad_values_are_clamped_not_fatal(respx_mock):
     body = json.loads(put.calls.last.request.content)
     assert body["dimensions"]["severity"]["score"] == 3
     assert body["dimensions"]["role"]["unsupported"] is True
-    assert body["inferred_role"] is None and "suggested_emotion" not in body
+    assert "inferred_role" not in body and "suggested_emotion" not in body
 
 
 @respx.mock
