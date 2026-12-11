@@ -35,6 +35,8 @@ class State(TypedDict, total=False):
     regs: dict        # school regulations given to the model (empty when the school uploaded none)
     duties: list[dict]
     conflicts: list
+    school: list          # lines from the school regulations (their own step; empty without regulations)
+    school_found: list    # conflicts the model reported, before the code checks them
     school_conflicts: list
     recs: list[dict]
     rec: dict
@@ -230,12 +232,23 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
             f"סוגיה: {c['title']}{' (טופלה: נרשמו צעדים)' if c.get('handled') else ''}\n" + _sources([h for h in s["circ"].values() if h["concern"] == c["title"]])
             for c in s["concerns"])
         human = f"{skills_info.read('plan-duties.md')}\n\nהסעיפים לכל סוגיה:\n{by_concern}"
-        if s.get("regs"):  # only when the school uploaded regulations: otherwise the prompt is as before
-            human += (f"\n\n{skills_info.read('plan-school.md')}\n\nסעיפי תקנון בית הספר:\n"
-                      f"{_sources(sorted(s['regs'].values(), key=lambda c: c['chunk_id']))}")
         data = ask([shared(s), HumanMessage(human)], "plan-duties", _parse_duties)
-        return {"duties": data["lines"], "conflicts": data.get("conflicts") or [],
-                "school_conflicts": data.get("school_conflicts") or []}
+        return {"duties": data["lines"], "conflicts": data.get("conflicts") or []}
+
+    def school(s: State) -> State:
+        """The school regulations, in a step of their own after the circular duties: they can only add to the
+        duties, never change or crowd them out. Runs alongside recommend; no regulations, no model call."""
+        if not s.get("regs"):
+            return {"school": [], "school_found": []}
+        agreed = "\n".join(f"- {d.get('kind')} [{d.get('chunk_id')}]: {d.get('text')}" for d in s["duties"]
+                            if isinstance(d, dict))
+        human = (f"{skills_info.read('plan-school.md')}\n\nצעדים שכבר נקבעו לפי חוזרי המנכ\"ל:\n{agreed or '(אין)'}\n\n"
+                 f"סעיפים מחוזרי המנכ\"ל:\n{_sources(list(s['circ'].values()))}\n\n"
+                 f"סעיפי תקנון בית הספר:\n{_sources(sorted(s['regs'].values(), key=lambda c: c['chunk_id']))}")
+        data = ask([shared(s), HumanMessage(human)], "plan-school", _parse_duties)
+        lines = [d for d in data["lines"] if isinstance(d, dict)]
+        texts = {f"s{i}": d["text"] for i, d in enumerate(lines) if _text_of(d)}
+        return {"school": _polished(lines, "s", polish(texts)), "school_found": data.get("school_conflicts") or []}
 
     def recommend(s: State) -> State:
         agreed = "\n".join(f"- {d.get('kind')}: {d.get('text')}" for d in s["duties"] if isinstance(d, dict))
@@ -281,18 +294,16 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
 
     def verify_node(s: State) -> State:
         regs = s.get("regs") or {}
-        school_lines = [d for d in s["duties"] if isinstance(d, dict) and d.get("kind") == "school"]
-        circ_lines = [d for d in s["duties"] if not (isinstance(d, dict) and d.get("kind") == "school")]
-        duties, superseded = drop_superseded(circ_lines, s.get("conflicts"), s["circ"])
+        duties, superseded = drop_superseded(s["duties"], s.get("conflicts"), s["circ"])
         kept, removed = check(duties, s["circ"], set(s["types"]), kinds=("must", "must_not"))
         removed += superseded
-        conflicts = check_conflicts(s.get("school_conflicts"), regs, s["circ"])
+        conflicts = check_conflicts(s.get("school_found"), regs, s["circ"])
         for c in conflicts:
             c["note"] = restore_names(c["note"], s["aliases"])[:400]
         overridden = {c["school"]["chunk_id"] for c in conflicts}   # the circular prevails: never cite these
-        school, removed_s = check_school(school_lines, regs, overridden)
+        school_kept, removed_s = check_school(s.get("school") or [], regs, overridden)
         removed += removed_s
-        kept += school
+        kept += school_kept
         pool = {**s["circ"], **s["psych"], **{i: c for i, c in regs.items() if i not in overridden}}
         recs, removed_r = check_recommended(s["recs"], pool, HATS)
         for d in recs:
@@ -332,12 +343,14 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
     for name, fn in steps:
         g.add_node(name, fn)
     g.add_node("edit_duties", edit_duties)
+    g.add_node("school", school)
     g.set_entry_point("load")
     for (a, _), (b, _) in itertools.pairwise(steps[:6]):
         g.add_edge(a, b)
     g.add_edge("recommend", "edit_recs")
     g.add_edge("duties", "edit_duties")                    # in parallel with recommend
-    g.add_edge(["edit_duties", "edit_recs"], "verify")     # verify waits for both edits
+    g.add_edge("duties", "school")                         # also in parallel: the regulations step
+    g.add_edge(["edit_duties", "edit_recs", "school"], "verify")   # verify waits for all three
     g.add_edge("verify", "save")
     g.add_edge("save", END)
     return g.compile()
