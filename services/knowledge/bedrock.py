@@ -40,9 +40,9 @@ class CohereEmbedder:
         return out
 
 
-def runtime_client(region: str):
+def runtime_client(region: str, read_timeout: int = 60):
     import boto3
     from botocore.config import Config
 
     return boto3.client("bedrock-runtime", region_name=region,
-                        config=Config(read_timeout=60, retries={"max_attempts": 2, "mode": "standard"}))
+                        config=Config(read_timeout=read_timeout, retries={"max_attempts": 2, "mode": "standard"}))

@@ -1,6 +1,9 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Query, Request
+import base64
+import binascii
+
+from fastapi import Depends, FastAPI, Query, Request, Response
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -10,6 +13,7 @@ from sqlalchemy.orm import Session
 import db
 import errors
 import models
+import regulations
 from config import settings
 from errors import ApiError
 
@@ -43,7 +47,7 @@ class SearchIn(BaseModel):
     query: str = Field(min_length=1)
     types: list[str] = []
     k: int = Field(default=8, ge=1, le=20)
-    collection: Literal["circulars", "psychology"] = "circulars"
+    collection: Literal["circulars", "psychology", "regulations"] = "circulars"
 
     @model_validator(mode="after")
     def _types_for_circulars(self):
@@ -119,7 +123,7 @@ def search(body: SearchIn, request: Request, _: str = Depends(service),
     dist = C.embedding.cosine_distance(q).label("dist")
     base = (select(C, K, dist).join(K, K.number == C.circular_number).where(C.collection == body.collection)
             .order_by(dist).limit(body.k))
-    if body.collection == "psychology":
+    if body.collection in ("psychology", "regulations"):
         return [Hit(**_out(c, src), score=round(1 - d, 4)) for c, src, d in session.execute(base).all()]
     typed = session.execute(base.where(C.tags.overlap(list(body.types)))).all()
     general = session.execute(base.where(C.tags.overlap(["general"]), ~C.tags.overlap(list(body.types)))).all()
@@ -146,3 +150,72 @@ def chunks(ids: str = Query(pattern=r"^\d+(,\d+)*$"), _: str = Depends(service),
     C, K = models.ChunkRow, models.CircularRow
     rows = session.execute(select(C, K).join(K, K.number == C.circular_number).where(C.id.in_(wanted))).all()
     return [ChunkOut(**_out(c, src)) for c, src in rows]
+
+
+def reader(request: Request):
+    if getattr(request.app.state, "reader", None) is None:
+        import bedrock
+
+        request.app.state.reader = regulations.ClaudeReader(
+            bedrock.runtime_client(settings().aws_region, read_timeout=120))  # a dense page takes a while
+    return request.app.state.reader
+
+
+class RegulationsIn(BaseModel):
+    filename: str = Field(min_length=1, max_length=200)
+    content_b64: str = Field(min_length=1)
+
+
+class RegulationsOut(BaseModel):
+    filename: str
+    uploaded_at: str
+    chars: int
+    mode: Literal["full", "search"]
+    text: str
+    sections: list[ChunkOut] | None = None
+
+
+def _meta(session: Session) -> models.RegulationMeta:
+    meta = session.get(models.RegulationMeta, 1)
+    if not meta:
+        raise ApiError(404, "NO_REGULATIONS", "The school has not uploaded regulations")
+    return meta
+
+
+@app.get("/regulations", response_model=RegulationsOut, response_model_exclude_none=True)
+def get_regulations(sections: bool = False, _: str = Depends(service), session: Session = Depends(db.get_session)):
+    meta = _meta(session)
+    out = RegulationsOut(**regulations.info(meta))
+    if sections:
+        C, K = models.ChunkRow, models.CircularRow
+        rows = session.execute(select(C, K).join(K, K.number == C.circular_number)
+                               .where(C.circular_number == regulations.NUMBER).order_by(C.ordinal)).all()
+        out.sections = [ChunkOut(**_out(c, src)) for c, src in rows]
+    return out
+
+
+@app.put("/regulations", response_model=RegulationsOut)
+def put_regulations(body: RegulationsIn, _: str = Depends(service), session: Session = Depends(db.get_session),
+                    emb=Depends(embedder), rd=Depends(reader)):
+    try:
+        data = base64.b64decode(body.content_b64, validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise ApiError(422, "VALIDATION", "content_b64 is not base64") from e
+    if len(data) > regulations.MAX_BYTES:
+        raise ApiError(413, "FILE_TOO_LARGE", "The file is larger than 10 MB", {"bytes": len(data)})
+    try:
+        text = regulations.extract(body.filename, data, rd)
+    except ApiError:
+        raise
+    except Exception as e:  # Bedrock down or throttled while reading an image
+        raise ApiError(503, "READER_UNAVAILABLE", "The text reader did not answer") from e
+    meta = regulations.store(session, body.filename, text, emb)
+    return RegulationsOut(**{k: v for k, v in meta.items() if k != "sections"})
+
+
+@app.delete("/regulations", status_code=204)
+def delete_regulations(_: str = Depends(service), session: Session = Depends(db.get_session)):
+    if not regulations.remove(session):
+        raise ApiError(404, "NO_REGULATIONS", "The school has not uploaded regulations")
+    session.commit()
+    return Response(status_code=204)

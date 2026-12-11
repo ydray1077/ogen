@@ -35,3 +35,28 @@ export function inForce(iso: string | null | undefined): string {
   const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? `${Number(m[3])}.${Number(m[2])}.${m[1]}` : "";
 }
+
+/** Steps from the school regulations: they only complement the circulars, so they are shown apart. */
+export function schoolSteps<T extends { kind: string }>(lines: T[]): T[] {
+  return lines.filter((l) => l.kind === "school");
+}
+
+export const REGULATION_FORMATS = [".pdf", ".md", ".txt", ".docx", ".png", ".jpg", ".jpeg", ".webp"];
+export const MAX_REGULATION_BYTES = 10 * 1024 * 1024;
+
+/** Why a file cannot be uploaded as the school regulations, or null if it can. Checked again by the server. */
+export function uploadProblem(name: string, size: number): string | null {
+  if (!name || size === 0) return "בחרו קובץ להעלאה.";
+  const ext = name.slice(name.lastIndexOf(".")).toLowerCase();
+  if (ext === ".doc") return "קובץ DOC ישן אינו נתמך. שמרו אותו ב-Word כ-DOCX והעלו שוב.";
+  if (!REGULATION_FORMATS.includes(ext)) return "אפשר להעלות PDF, MD, DOCX או תמונה (PNG, JPG).";
+  if (size > MAX_REGULATION_BYTES) return "הקובץ גדול מ-10 MB.";
+  return null;
+}
+
+/** How the agent reads the regulations, chosen by their length when they were uploaded. */
+export function modeLabel(mode: string): string {
+  return mode === "full"
+    ? "תקנון קצר: הסוכן קורא אותו במלואו בכל תוכנית."
+    : "תקנון ארוך: הסוכן מאתר בו בחיפוש את הסעיפים שנוגעים לכל מקרה.";
+}

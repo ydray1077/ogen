@@ -71,6 +71,9 @@ class ReplayKnowledge:
     def coverage(self, types):
         return {t: 1 for t in types}
 
+    def regulations(self):
+        return None
+
 
 class RecordingKnowledge:
     """Wraps the real knowledge client and keeps what it returned."""
@@ -86,6 +89,10 @@ class RecordingKnowledge:
 
     def coverage(self, types):
         return self.inner.coverage(types)
+
+    def regulations(self):
+        """The eval measures the circulars alone, whatever regulations the school uploaded."""
+        return None
 
 
 def run_case(c: dict, llm, knowledge, callbacks=None, model_name="") -> dict:

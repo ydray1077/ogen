@@ -5,6 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 EMBED_MODEL = "cohere.embed-multilingual-v3"
 TAG_MODEL = "us.anthropic.claude-haiku-5-5"
 EMBED_DIM = 1024
+VISION_MODEL = "us.anthropic.claude-sonnet-5-5"   # reads Hebrew from scanned regulations
 
 
 class Settings(BaseSettings):

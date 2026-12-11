@@ -21,14 +21,18 @@ def _text(m) -> str:
 class FakeLLM:
     """Replies in order. The Hebrew edit runs alongside recommend, so its calls get their own queue (`edits`) and
     are recorded apart; with no edit reply left the call fails and the plan keeps its text."""
-    def __init__(self, *replies, edits=()):
+    def __init__(self, *replies, edits=(), school=()):
         self.replies, self.prompts, self.messages = list(replies), [], []
+        self.school, self.school_prompts = list(school), []   # the regulations step runs alongside recommend
         self.edits, self.edit_prompts, self.edit_messages = list(edits), [], []
         self.lock = threading.Lock()
 
     def invoke(self, messages, config=None):
         prompt = "\n".join(_text(m) for m in messages)
         with self.lock:
+            if "שלב התקנון" in prompt:
+                self.school_prompts.append(prompt)
+                return type("Msg", (), {"content": self.school.pop(0)})()
             if "עריכה לשונית" in prompt:
                 self.edit_messages.append(messages)
                 self.edit_prompts.append(prompt)
@@ -72,6 +76,8 @@ def _search(req):
 
 
 def mock_ok(router, file=None, chunks=None, coverage=None):
+    router.get(f"{K}/regulations").mock(return_value=httpx.Response(
+        404, json={"error": {"code": "NO_REGULATIONS", "message": "none", "details": {}}}))
     router.get(f"{K}/coverage").mock(side_effect=lambda req: httpx.Response(200, json=coverage or {
         t: 5 for t in req.url.params["types"].split(",")}))
     router.get(f"{R}/students/3/file").mock(return_value=httpx.Response(200, json=file or file_for(3)))
@@ -438,3 +444,111 @@ def test_basis_becomes_highlights_on_the_saved_line(respx_mock):
     line = json.loads(save.calls.last.request.content)["lines"][0]
     assert line["quote"][slice(*line["highlights"][0])] == "יש ליידע את מנהל בית הספר"
     assert line["effective_date"] == "2022-07-31"
+
+
+from data import REG_SECTIONS, regulations  # noqa: E402
+
+REG_DUTIES = json.dumps({"lines": [
+    {"kind": "must", "text": "ליידע מיד את המנהל כי תלמיד א' אמר שהוא רוצה למות", "chunk_id": 101, "entry": "2026-12-06"},
+]}, ensure_ascii=False)
+SCHOOL = json.dumps({"lines": [
+    {"kind": "school", "text": "המחנך משוחח עם תלמיד א' היום ומתעד ביומן הכיתה", "chunk_id": 9501, "entry": "2026-12-06",
+     "basis": ["המחנך משוחח עם התלמיד המעורב ביום האירוע"]},
+    {"kind": "school", "text": "לעדכן את ההורים עד סוף השבוע", "chunk_id": 9502},
+    {"kind": "must", "text": "שורת חובה על התקנון", "chunk_id": 9501},
+], "school_conflicts": [{"school_chunk": 9502, "circular_chunk": 101, "note": "החוזר מחייב יידוע מיד; התקנון עד סוף השבוע",
+                         "school_basis": ["ההורים יעודכנו עד סוף השבוע"], "circular_basis": ["יש ליידע את מנהל בית הספר"]}]},
+    ensure_ascii=False)
+
+
+def _with_regs(router, regs):
+    router.get(f"{K}/regulations").mock(return_value=httpx.Response(200, json=regs))
+    base = _search
+
+    def search(req):
+        if json.loads(req.content).get("collection") == "regulations":
+            return httpx.Response(200, json=REG_SECTIONS[:1])
+        return base(req)
+    router.post(f"{K}/search").mock(side_effect=search)
+
+
+@respx.mock
+def test_no_regulations_leaves_prompts_unchanged(respx_mock):
+    save = mock_ok(respx_mock)
+    llm = FakeLLM(*REPLIES)
+    run(llm)
+    assert not any("תקנון" in p for p in llm.prompts)
+    assert not any(s.get("collection") == "regulations" for s in searches(respx_mock))
+    assert json.loads(save.calls.last.request.content)["school_conflicts"] == []
+
+
+@respx.mock
+def test_short_regulations_go_into_the_prompt_in_full(respx_mock):
+    save = mock_ok(respx_mock)
+    _with_regs(respx_mock, regulations("full"))
+    llm = FakeLLM(ANALYZE, REG_DUTIES, RECOMMEND, school=[SCHOOL])
+    run(llm)
+    duties_prompt, rec_prompt, [school_prompt] = llm.prompts[1], llm.prompts[2], llm.school_prompts
+    assert "תקנון" not in duties_prompt                    # the circular step never sees the regulations
+    assert "[9501]" in school_prompt and "[9502]" in school_prompt and "גוברים על התקנון" in school_prompt
+    assert "[101]" in school_prompt                        # it sees the agreed duties and their circulars
+    assert "[9502]" in rec_prompt
+    assert not any(s.get("collection") == "regulations" for s in searches(respx_mock))
+    body = json.loads(save.calls.last.request.content)
+    school = [l for l in body["lines"] if l["kind"] == "school"]
+    assert [l["chunk_id"] for l in school] == [9501]                 # 9502 is in a conflict
+    assert "אורי ביטון" in school[0]["text"] and school[0]["highlights"]
+    assert all(l["chunk_id"] != 9501 for l in body["lines"] if l["kind"] == "must")
+    [c] = body["school_conflicts"]
+    assert c["school"]["chunk_id"] == 9502 and c["circular"]["circular_number"] == "418"
+    assert c["school"]["highlights"] and c["circular"]["highlights"]
+
+
+@respx.mock
+def test_long_regulations_are_searched_per_concern(respx_mock):
+    mock_ok(respx_mock)
+    _with_regs(respx_mock, regulations("search"))
+    llm = FakeLLM(ANALYZE, REG_DUTIES, RECOMMEND, school=[SCHOOL])
+    run(llm)
+    regs = [s for s in searches(respx_mock) if s.get("collection") == "regulations"]
+    assert len(regs) == 2 and regs[0]["types"] == []
+    assert "[9501]" in llm.school_prompts[0] and "[9502]" not in llm.school_prompts[0]
+
+
+@respx.mock
+def test_recommendation_never_rests_on_a_regulation_that_contradicts_a_circular(respx_mock):
+    save = mock_ok(respx_mock)
+    _with_regs(respx_mock, regulations("full"))
+    rec = json.loads(RECOMMEND)
+    rec["drafts"].append({"hat": "responsible", "text": "לעדכן הורים עד סוף השבוע", "chunk_id": 9502})
+    rec["recommendation"]["chunk_ids"] = [9001, 9502, 9501]
+    run(FakeLLM(ANALYZE, REG_DUTIES, json.dumps(rec, ensure_ascii=False), school=[SCHOOL]))
+    body = json.loads(save.calls.last.request.content)
+    assert [s["chunk_id"] for s in body["recommendation"]["sources"]] == [9001, 9501]
+    assert all(l["chunk_id"] != 9502 for l in body["lines"])
+
+
+@respx.mock
+def test_conflict_note_fits_after_names_are_restored(respx_mock):
+    save = mock_ok(respx_mock)
+    _with_regs(respx_mock, regulations("full"))
+    school = json.loads(SCHOOL)
+    school["school_conflicts"][0]["note"] = ("תלמיד א' " * 60).strip()
+    run(FakeLLM(ANALYZE, REG_DUTIES, RECOMMEND, school=[json.dumps(school, ensure_ascii=False)]))
+    note = json.loads(save.calls.last.request.content)["school_conflicts"][0]["note"]
+    assert len(note) <= 400 and "אורי ביטון" in note
+
+
+
+@respx.mock
+def test_circular_step_is_the_same_with_or_without_regulations(respx_mock):
+    mock_ok(respx_mock)
+    without = FakeLLM(ANALYZE, REG_DUTIES, RECOMMEND)
+    run(without)
+    respx_mock.reset()
+    mock_ok(respx_mock)
+    _with_regs(respx_mock, regulations("full"))
+    with_regs = FakeLLM(ANALYZE, REG_DUTIES, RECOMMEND, school=[SCHOOL])
+    run(with_regs)
+    assert with_regs.prompts[:2] == without.prompts[:2]    # analyze and duties: identical prompts
+    assert without.school_prompts == []                    # no regulations, no extra model call

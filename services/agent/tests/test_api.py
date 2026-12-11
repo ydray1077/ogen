@@ -24,6 +24,7 @@ def test_api_builds_plan(respx_mock):
     respx_mock.get(f"{R}/students").mock(return_value=httpx.Response(200, json=STUDENTS))
     respx_mock.get(f"{R}/staff/names").mock(return_value=httpx.Response(200, json=STAFF))
     respx_mock.post(f"{K}/search").mock(side_effect=_search)
+    respx_mock.get(f"{K}/regulations").mock(return_value=httpx.Response(404, json={"error": {"code": "NO_REGULATIONS"}}))
     respx_mock.get(f"{K}/coverage").mock(return_value=httpx.Response(200, json={"violence": 3, "verbal_abuse": 2,
                                                                                "self_harm_concern": 4}))
     save = respx_mock.post(f"{R}/students/3/plans").mock(

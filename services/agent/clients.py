@@ -76,6 +76,14 @@ class KnowledgeClient:
         _raise_for(r)
         return r.json()
 
+    def regulations(self) -> dict | None:
+        """The school regulations with all their sections, or None if the school did not upload any."""
+        r = _call("GET", f"{self.base}/regulations", self.headers, "KNOWLEDGE_UNAVAILABLE", params={"sections": "true"})
+        if r.status_code == 404:
+            return None
+        _raise_for(r)
+        return r.json()
+
     def coverage(self, types: list[str]) -> dict[str, int]:
         r = _call("GET", f"{self.base}/coverage", self.headers, "KNOWLEDGE_UNAVAILABLE",
                   params={"types": ",".join(types)})

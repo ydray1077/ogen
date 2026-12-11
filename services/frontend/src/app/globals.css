@@ -63,3 +63,9 @@ button.small { padding: 3px 10px; font-size: .85rem; }
 .perm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; }
 .perm-grid label { display: flex; gap: 6px; align-items: center; font-weight: 400; }
 .recommendation { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-inline-start: 4px solid var(--accent); border-radius: 6px; background: var(--bg); }
+
+.conflicts { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--danger); border-inline-start: 4px solid var(--danger); border-radius: 6px; background: var(--danger-bg); }
+.conflicts h3 { margin: 0; color: var(--danger); }
+.conflict { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.conflict blockquote { margin: 0; }
+.regulations-text { white-space: pre-wrap; max-height: 420px; overflow: auto; background: var(--bg); padding: 12px; border-radius: 6px; }

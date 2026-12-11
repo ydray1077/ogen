@@ -1,7 +1,7 @@
 import datetime
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Date, ForeignKey, Integer, String, Text
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -41,3 +41,15 @@ class ChunkRow(Base):
     text: Mapped[str] = mapped_column(Text)
     tags: Mapped[list[str]] = mapped_column(ARRAY(String(40)))
     embedding = mapped_column(Vector(EMBED_DIM))
+
+
+class RegulationMeta(Base):
+    """The school's regulations file (one row, id 1), if uploaded. Its sections live in chunks, collection
+    "regulations"; `mode` is "full" (short: the agent reads every section) or "search"."""
+    __tablename__ = "regulations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    filename: Mapped[str] = mapped_column(Text)
+    uploaded_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True))
+    chars: Mapped[int]
+    mode: Mapped[str] = mapped_column(String(10))
+    text: Mapped[str] = mapped_column(Text)

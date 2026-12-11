@@ -56,3 +56,18 @@ PSYCH = [
      "text": "Restorative conversations ask the student who caused harm what happened and how to repair it.",
      "tags": ["violence"], "score": 0.6},
 ]
+
+
+REG_SECTIONS = [
+    {"chunk_id": 9501, "circular_number": "school-regulations", "circular_title": "תקנון בית הספר",
+     "section": "1", "section_title": "פרק א: אלימות", "text": "פרק א: אלימות. המחנך משוחח עם התלמיד המעורב ביום האירוע ומתעד ביומן הכיתה.",
+     "tags": ["general"], "collection": "regulations", "publisher": "בית הספר", "effective_date": None},
+    {"chunk_id": 9502, "circular_number": "school-regulations", "circular_title": "תקנון בית הספר",
+     "section": "2", "section_title": "פרק ב: הורים", "text": "פרק ב: הורים. ההורים יעודכנו עד סוף השבוע בכל אירוע חריג.",
+     "tags": ["general"], "collection": "regulations", "publisher": "בית הספר", "effective_date": None},
+]
+
+
+def regulations(mode="full", sections=None):
+    return {"filename": "tak.md", "uploaded_at": "2026-12-11T10:00:00+00:00", "chars": 150, "mode": mode,
+            "text": "...", "sections": REG_SECTIONS if sections is None else sections}

@@ -17,8 +17,10 @@ export default function SourcesButton({ sources }: { sources: Recommendation["so
           {sources.map((s) => (
             <section key={s.chunk_id} style={{ display: "grid", gap: 6 }}>
               <header>
-                <strong>{s.collection === "psychology" ? s.circular_title : <>חוזר מנכ&quot;ל {s.circular_number}</>}</strong>
+                <strong>{s.collection === "psychology" ? s.circular_title
+                  : s.collection === "regulations" ? "תקנון בית הספר" : <>חוזר מנכ&quot;ל {s.circular_number}</>}</strong>
                 <div className="muted">{s.collection === "psychology" ? `${s.publisher} · ${s.section}`
+                  : s.collection === "regulations" ? `סעיף ${s.section}${s.section_title ? ` · ${s.section_title}` : ""}`
                   : `${s.circular_title} · ${s.section ? `סעיף ${s.section} · ` : ""}${s.section_title}`}</div>
               </header>
               <blockquote className="quote"><p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{s.quote}</p></blockquote>
