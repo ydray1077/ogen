@@ -196,6 +196,17 @@
             "title": "Id",
             "type": "integer"
           },
+          "inferred_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inferred Role"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -215,6 +226,14 @@
             "format": "date-time",
             "title": "Occurred At",
             "type": "string"
+          },
+          "participants": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FileParticipant"
+            },
+            "title": "Participants",
+            "type": "array"
           },
           "red_flag": {
             "title": "Red Flag",
@@ -291,6 +310,36 @@
         "title": "FileOut",
         "type": "object"
       },
+      "FileParticipant": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "student_id": {
+            "title": "Student Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "student_id",
+          "name",
+          "role"
+        ],
+        "title": "FileParticipant",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -323,6 +372,20 @@
             "format": "date-time",
             "title": "Occurred At",
             "type": "string"
+          },
+          "roles": {
+            "additionalProperties": {
+              "enum": [
+                "initiator",
+                "target",
+                "witness",
+                "involved"
+              ],
+              "type": "string"
+            },
+            "default": {},
+            "title": "Roles",
+            "type": "object"
           },
           "student_ids": {
             "items": {
@@ -1084,6 +1147,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
           }
         },
         "required": [

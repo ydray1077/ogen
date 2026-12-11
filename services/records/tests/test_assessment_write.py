@@ -43,7 +43,7 @@ def test_write_result_moves_to_pending_review(client):
     [a2] = rows(models.Assessment)
     assert a2.status == "pending_review" and a2.level == 2 and a2.why[0]["dimension"] == "severity"
     [p] = rows(models.Participant)
-    assert p.inferred_role == "initiator"
+    assert p.inferred_role is None   # the model guess is no longer stored
 
 
 def test_write_twice_second_ignored(client):

@@ -92,7 +92,8 @@ class Participant(Base):
     incident_id: Mapped[int] = mapped_column(primary_key=True)
     incident_version: Mapped[int] = mapped_column(primary_key=True)
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id"), primary_key=True)
-    inferred_role: Mapped[str | None] = mapped_column(String(20))
+    inferred_role: Mapped[str | None] = mapped_column(String(20))   # legacy model guess; no longer written
+    role: Mapped[str | None] = mapped_column(String(20))            # set by staff; null on sessions and old rows
     __table_args__ = (ForeignKeyConstraint(["incident_id", "incident_version"],
                                            ["incident_versions.incident_id", "incident_versions.version"],
                                            ondelete="CASCADE"),)

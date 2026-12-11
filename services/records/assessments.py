@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import alerting
@@ -63,10 +63,6 @@ def write_result(session: Session, assessment_id: int, body: ResultIn) -> dict:
     a.patterns, a.dimensions, a.why = body.patterns, body.dimensions, body.why
     a.level, a.escalate = body.level, body.escalate
     a.skill_version, a.model, a.status = body.skill_version, body.model, "pending_review"
-    if body.inferred_role:
-        P = models.Participant
-        session.execute(update(P).where(P.incident_id == a.incident_id, P.incident_version == a.incident_version,
-                                        P.student_id == a.student_id).values(inferred_role=body.inferred_role))
     new_alerts = 0
     if body.escalate and not recently_escalated(session, a.student_id):
         new_alerts = escalation_alerts(session, a, body.why[0]["text"] if body.why else "")

@@ -20,6 +20,7 @@ EDITED_MARK = " (incident edited)"
 
 
 Kind = Literal["incident", "session"]
+Role = Literal["initiator", "target", "witness", "involved"]
 PERMISSION = {"incident": "incident.create", "session": "session.create"}
 
 
@@ -29,6 +30,7 @@ class IncidentIn(BaseModel):
     types: list[IncidentType] = []
     student_ids: list[int] = Field(min_length=1)
     description: str
+    roles: dict[int, Role] = {}     # by student id; required for every student of an incident
 
     @field_validator("occurred_at")
     @classmethod
@@ -69,6 +71,7 @@ class IncidentIn(BaseModel):
 class StudentRef(BaseModel):
     id: int
     name: str
+    role: str | None = None
 
 
 class IncidentOut(BaseModel):
@@ -92,6 +95,20 @@ def _check_students(session: Session, ids: list[int]) -> list[models.Student]:
     return sorted(found, key=lambda s: s.id)
 
 
+def _check_roles(body: IncidentIn) -> IncidentIn:
+    """Sessions carry no roles. An incident needs a staff-chosen role for every student, and none for others."""
+    if body.kind == "session":
+        return body.model_copy(update={"roles": {}})
+    extra = sorted(set(body.roles) - set(body.student_ids))
+    if extra:
+        raise ApiError(422, "ROLE_STUDENT_NOT_LISTED", "A role was given for a student not on the entry",
+                       {"student_ids": extra})
+    missing = sorted(set(body.student_ids) - set(body.roles))
+    if missing:
+        raise ApiError(422, "ROLE_MISSING", "Every student on an incident needs a role", {"student_ids": missing})
+    return body
+
+
 def _red_flag_recipients(session: Session) -> list[int]:
     return list(session.scalars(
         select(models.Staff.id)
@@ -111,7 +128,8 @@ def _write_version(session: Session, actor: Actor, incident: models.Incident, ve
     session.flush()
     pending = []
     for s in students:
-        session.add(models.Participant(incident_id=incident.id, incident_version=version, student_id=s.id))
+        session.add(models.Participant(incident_id=incident.id, incident_version=version, student_id=s.id,
+                                       role=body.roles.get(s.id)))
         a = models.Assessment(incident_id=incident.id, incident_version=version, student_id=s.id)
         session.add(a)
         pending.append(a)
@@ -130,9 +148,10 @@ def _write_version(session: Session, actor: Actor, incident: models.Incident, ve
     return v
 
 
-def _out(incident: models.Incident, v: models.IncidentVersion, students: list[models.Student]) -> IncidentOut:
+def _out(incident: models.Incident, v: models.IncidentVersion, students: list[models.Student],
+         roles: dict[int, str | None]) -> IncidentOut:
     return IncidentOut(id=incident.id, kind=incident.kind, from_session=incident.from_session, version=v.version, occurred_at=v.occurred_at, types=v.types,
-                       description=v.description, students=[StudentRef(id=s.id, name=s.name) for s in students],
+                       description=v.description, students=[StudentRef(id=s.id, name=s.name, role=roles.get(s.id)) for s in students],
                        red_flag=v.red_flag, assessment_status="pending")
 
 
@@ -145,7 +164,10 @@ def _refile(body: IncidentIn, was_from_session: bool = False) -> tuple[IncidentI
     if not terms and not was_from_session:
         return body, False
     types = red_flags.types_for(terms) if terms else None
-    return body.model_copy(update={"kind": "incident", "types": types or body.types or ["other"]}), True
+    # Filed as a session, so nobody chose roles: each student starts as involved; staff can change it later.
+    roles = {sid: body.roles.get(sid, "involved") for sid in body.student_ids}
+    return body.model_copy(update={"kind": "incident", "types": types or body.types or ["other"],
+                                   "roles": roles}), True
 
 
 def create(session: Session, actor: Actor, body: IncidentIn) -> IncidentOut:
@@ -155,6 +177,7 @@ def create(session: Session, actor: Actor, body: IncidentIn) -> IncidentOut:
     if needed not in actor.permissions:
         raise ApiError(403, "FORBIDDEN", "Missing permission", {"permission": needed})
     body, from_session = _refile(body)
+    body = _check_roles(body)
     students = _check_students(session, body.student_ids)
     incident = models.Incident(kind=body.kind, from_session=from_session, created_by=actor.staff_id,
                                current_version=1)
@@ -162,12 +185,12 @@ def create(session: Session, actor: Actor, body: IncidentIn) -> IncidentOut:
     session.flush()
     v = _write_version(session, actor, incident, 1, body, students)
     session.commit()
-    return _out(incident, v, students)
+    return _out(incident, v, students, body.roles)
 
 
-def _same(v: models.IncidentVersion, student_ids: list[int], body: IncidentIn) -> bool:
+def _same(v: models.IncidentVersion, roles: dict[int, str | None], body: IncidentIn) -> bool:
     return (v.occurred_at == body.occurred_at and v.types == body.types and v.description == body.description
-            and student_ids == body.student_ids)
+            and roles == {sid: body.roles.get(sid) for sid in body.student_ids})
 
 
 def edit(session: Session, actor: Actor, incident_id: int, body: IncidentIn) -> IncidentOut:
@@ -183,12 +206,14 @@ def edit(session: Session, actor: Actor, incident_id: int, body: IncidentIn) -> 
             body = body.model_copy(update={"types": list(current.types)})
     if body.kind != incident.kind:
         raise ApiError(409, "KIND_CHANGE", "An entry cannot change between incident and session")
-    current_ids = sorted(session.scalars(select(models.Participant.student_id).where(
-        models.Participant.incident_id == incident.id,
-        models.Participant.incident_version == incident.current_version)))
-    if _same(current, current_ids, body):
+    body = _check_roles(body)
+    P = models.Participant
+    current_roles = dict(session.execute(select(P.student_id, P.role).where(
+        P.incident_id == incident.id, P.incident_version == incident.current_version)).all())
+    current_ids = sorted(current_roles)
+    if _same(current, current_roles, body):
         students = _check_students(session, current_ids)
-        return _out(incident, current, students)
+        return _out(incident, current, students, current_roles)
     students = _check_students(session, body.student_ids)
     a = models.Assessment
     session.execute(update(a).where(a.incident_id == incident.id, a.incident_version == incident.current_version,
@@ -200,4 +225,4 @@ def edit(session: Session, actor: Actor, incident_id: int, body: IncidentIn) -> 
     incident.current_version += 1
     v = _write_version(session, actor, incident, incident.current_version, body, students, before)
     session.commit()
-    return _out(incident, v, students)
+    return _out(incident, v, students, body.roles)
