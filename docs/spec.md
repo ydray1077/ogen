@@ -13,7 +13,7 @@ Case management for a school's management team: log unusual incidents, get an ac
 
 | In scope | Out of scope |
 |---|---|
-| Log an entry, either an **unusual incident** (date, time, students from a list, one or more types, description) or a **regular counseling session** (date, time, student(s), summary). It lands on every involved student's profile | Access for parents or students |
+| Log an entry, either an **unusual incident** (date, time, students from a list, a role for each student, one or more types, description) or a **regular counseling session** (date, time, student(s), summary). It lands on every involved student's profile | Access for parents or students |
 | **Risk agent:** after each incident, rates each involved student on our scale and decides whether to raise the file to management | Several schools per deployment |
 | A professional reviews every assessment | Real identity provider (simple login for now) |
 | **Action plan:** must / must not / recommended; each line shows the exact paragraph and which circular and section it comes from | Chat with the circulars |
@@ -52,7 +52,7 @@ sequenceDiagram
   R->>R: escalation alert, alert rules → in-app + SNS email
 ```
 
-1. **Save.** The entry (incident or session) lands on each involved student's profile, with one `pending` assessment per student: **every entry triggers an assessment**, so something said in passing in a routine session is read too. A red-flag word (in either kind), or "self-harm concern" among an incident's types, creates a `red_flag` alert at once. A routine session with a red-flag word is re-filed as an incident (type from the word: self-harm, harm at home, sexual), so it gets incident handling: circulars, rules, plan.
+1. **Save.** The entry (incident or session) lands on each involved student's profile, with one `pending` assessment per student: **every entry triggers an assessment**, so something said in passing in a routine session is read too. A red-flag word (in either kind), or "self-harm concern" among an incident's types, creates a `red_flag` alert at once. On an incident every student needs a role the staff chose (initiator, target, witness, involved); while they type, the agent suggests roles (`POST /roles/suggest`, Haiku, names replaced) and fills only the ones not yet chosen. Both agents read the roles, never guess them. A routine session with a red-flag word is re-filed as an incident (each student starts as "involved") (type from the word: self-harm, harm at home, sexual), so it gets incident handling: circulars, rules, plan.
 2. **Assess.** Per student, the agent:
    - infers their part (initiator, target, witness, involved),
    - rates the rubric dimensions with quotes,
@@ -196,7 +196,7 @@ erDiagram
 | role, role_permission, staff | role: id, name · role_permission: role_id, permission · staff: id, name, email, password_hash, role_id, active |
 | student | id, name, class, level (1–4), level_since |
 | incident | id, kind (`incident`, `session`), version, occurred_at, types (one or more for incidents, none for sessions), description, created_by, red_flag |
-| participant | incident_id, incident_version, student_id, inferred_role |
+| participant | incident_id, incident_version, student_id, role (staff-chosen; null on sessions and older rows), inferred_role (legacy model guess, read only for older rows) |
 | assessment | id, incident_id, incident_version, student_id, patterns (json), dimensions (json + quotes), why (json), level, escalate, skill_version, model, status (`pending`, `pending_review`, `confirmed`, `changed`, `superseded`, `failed`) |
 | review | assessment_id, reviewer_id, final_level, final_escalate, reason |
 | plan | id, student_id, version, lines (json: kind, text, chunk_id, circular_number, circular_title, section, quote), removed_lines, skill_version |

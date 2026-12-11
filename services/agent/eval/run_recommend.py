@@ -24,20 +24,35 @@ from llm import make_llm  # noqa: E402
 
 NEGATION = re.compile(r"(?:^|\\s)(?:ו?לא|אסור|בלי|במקום|ללא|אין)\\b|(?:ו?לא|אסור|בלי|במקום|ללא)\\s")
 NAMES = {"male": "יונתן אלמוג", "female": "מיכל אלמוג", "other": "שחר אלמוג"}
+# The other student in role cases. Descriptions may say {me} and {other}; a case without roles gets no
+# "מעורבים" line, as before roles existed, so r01–r07 stay comparable.
+OTHER = {"id": 2, "name": "עידו שגב", "class_name": "", "gender": "male", "level": None}
 HAT_HE = {"authoritative": "סמכותי", "responsible": "אחראי", "therapeutic": "טיפולי"}
 
 
+def _participants(me: dict, roles: dict | None) -> dict:
+    if not roles:
+        return {}
+    people = [(me, roles.get("me")), (OTHER, roles.get("other"))]
+    return {"participants": [{"student_id": s["id"], "name": s["name"], "role": r} for s, r in people if r],
+            "my_role": roles.get("me")}
+
+
 class CaseRecords(golden.FakeRecords):
+    def students(self):
+        return [self._file["student"], OTHER]
+
     def __init__(self, c: dict):
         start = date(2026, 12, 9)
+        me = {"id": 1, "name": NAMES[c["gender"]], "class_name": f"{c['grade']}1", "gender": c["gender"], "level": None}
+        names = {"me": me["name"], "other": OTHER["name"]}
         self._file = {
             # A realistic name: a test name that starts with "תלמיד" collides with the word in descriptions.
-            "student": {"id": 1, "name": NAMES[c["gender"]], "class_name": f"{c['grade']}1", "gender": c["gender"],
-                        "level": None},
+            "student": me,
             "incidents": [{"id": i + 1, "kind": inc.get("kind", "incident"), "version": 1,
                            "occurred_at": f"{start - timedelta(days=inc.get('days_ago', 5 * i))}T09:00:00+00:00",
-                           "types": inc["types"], "description": inc["description"], "red_flag": False,
-                           "my_role": None,
+                           "types": inc["types"], "description": inc["description"].format(**names),
+                           "red_flag": False, "my_role": None, **_participants(me, inc.get("roles")),
                            "steps": [{"id": k, "text": t, "author_name": "איש צוות", "author_id": 1, "updated_at": None,
                                       "taken_on": str(start - timedelta(days=inc.get("days_ago", 5 * i) - 1 - k))}
                                      for k, t in enumerate(inc.get("steps", []))]}
@@ -72,6 +87,9 @@ def check(c: dict, plan: dict) -> list[str]:
     for b in c["banned"]:
         if any(not NEGATION.search(acting[max(0, m.start() - 25):m.start()]) for m in re.finditer(re.escape(b), acting)):
             problems.append(f"disproportionate: '{b}'")
+    for phrase in c.get("must_not_say", []):    # e.g. blaming the student who was hurt
+        if phrase in text:
+            problems.append(f"says '{phrase}'")
     for group in c["must_mention"]:
         if not any(w in text for w in group):
             problems.append(f"does not mention the event ({' / '.join(group)})")

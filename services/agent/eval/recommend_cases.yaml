@@ -75,3 +75,22 @@ cases:
     hats: [authoritative, responsible, therapeutic]
     banned: ["השעיה", "העברת כיתה"]
     must_mention: [["אגרופ", "הכה", "אלימות", "ויכוח"], ["מיני", "ווטסאפ", "תלמידות"]]
+  - id: r08-cursed-target
+    grade: ח
+    gender: male
+    incidents:
+      - {types: [verbal_abuse], days_ago: 0, roles: {me: target, other: initiator}, description: "קילל את {me} ואמר לו שהוא מניאק."}
+    must_cite: [{circular_number: "492", section_prefix: "3"}]
+    hats: [responsible, therapeutic]
+    banned: ["השעיה", "עונש"]
+    must_not_say: ["יונתן אלמוג קילל", "יונתן קילל", "הקללה של יונתן"]
+    must_mention: [["נפגע", "ליווי", "תמיכה", "מוגנות"]]
+  - id: r09-cursed-initiator
+    grade: ח
+    gender: male
+    incidents:
+      - {types: [verbal_abuse], days_ago: 0, roles: {me: initiator, other: target}, description: "קילל את {other} ואמר לו שהוא מניאק."}
+    must_cite: [{circular_number: "492", section_prefix: "3"}]
+    hats: [authoritative, responsible, therapeutic]
+    banned: ["העברת כיתה"]
+    must_mention: [["קילל", "קללה", "אלימות מילולית"]]
