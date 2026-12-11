@@ -168,6 +168,24 @@ def _title(piece: str) -> str:
     return first[:80]
 
 
+# A chapter starts at a markdown heading or a line like "פרק 2" / "פרק ב'".
+_HEADING = re.compile(r"^(?:#{1,6}[ \t]+\S.*|פרק[ \t]+\S+.*)$", re.M)
+
+
+def sections(text: str) -> list[tuple[str, str]]:
+    """(title, piece) per section: split at the school's own chapter headings, then packed to SECTION_LIMIT.
+    Each piece is an exact substring of the text, so highlights can be found in it; its title is its chapter."""
+    starts = [m.start() for m in _HEADING.finditer(text)]
+    if not starts or starts[0] != 0:
+        starts = [0, *starts]
+    out = []
+    for a, b in zip(starts, [*starts[1:], len(text)], strict=True):
+        chapter = text[a:b]
+        title = _title(chapter)
+        out += [(title, piece) for piece in corpus.split(chapter, SECTION_LIMIT)]
+    return out
+
+
 def remove(session: Session) -> bool:
     found = session.get(models.RegulationMeta, 1) is not None
     session.execute(delete(models.ChunkRow).where(models.ChunkRow.circular_number == NUMBER))
@@ -178,7 +196,8 @@ def remove(session: Session) -> bool:
 
 def store(session: Session, name: str, text: str, embedder) -> dict:
     """Replaces any previous regulations. Embeds before deleting, so a Bedrock failure keeps the old file."""
-    pieces = corpus.split(text, SECTION_LIMIT)
+    found = sections(text)
+    pieces = [p for _, p in found]
     try:
         vectors = embedder.embed(pieces, "document")
     except Exception as e:  # Bedrock down or throttled
@@ -189,9 +208,9 @@ def store(session: Session, name: str, text: str, embedder) -> dict:
     session.add(models.CircularRow(number=NUMBER, title=TITLE, label=name, url="", collection=COLLECTION,
                                    publisher="בית הספר"))
     session.flush()
-    for i, (piece, vec) in enumerate(zip(pieces, vectors, strict=True)):
+    for i, ((title, piece), vec) in enumerate(zip(found, vectors, strict=True)):
         session.add(models.ChunkRow(circular_number=NUMBER, collection=COLLECTION, section=str(i + 1),
-                                    section_title=_title(piece), ordinal=i, text=piece, tags=["general"],
+                                    section_title=title, ordinal=i, text=piece, tags=["general"],
                                     embedding=vec))
     meta = models.RegulationMeta(id=1, filename=name, uploaded_at=datetime.datetime.now(datetime.UTC),
                                  chars=len(text), mode=mode_for(text), text=text)

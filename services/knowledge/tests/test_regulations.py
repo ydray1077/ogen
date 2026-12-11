@@ -201,3 +201,16 @@ def test_db_failure_is_not_reported_as_embeddings(client, monkeypatch):
     monkeypatch.setattr(regulations, "remove", boom)
     with pytest.raises(RuntimeError):
         _put(client)
+
+
+def test_sections_follow_the_chapters():
+    text = "# תקנון\n\nמבוא קצר.\n\n## פרק 1: אלימות\n\n1.1 המחנך משוחח.\n\n## פרק 2: הורים\n\n2.1 ההורים יוזמנו."
+    got = regulations.sections(text)
+    assert [t for t, _ in got] == ["תקנון", "פרק 1: אלימות", "פרק 2: הורים"]
+    assert all(piece in text for _, piece in got)
+    assert "2.1 ההורים יוזמנו." in got[2][1] and "1.1" not in got[2][1]
+
+
+def test_sections_without_headings_still_split():
+    got = regulations.sections("שורה ראשונה\n\n" + "מילה " * 300)
+    assert len(got) >= 2 and got[0][0] == "שורה ראשונה"
