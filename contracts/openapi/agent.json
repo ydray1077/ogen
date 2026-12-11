@@ -27,6 +27,59 @@
         "title": "PlanRequest",
         "type": "object"
       },
+      "SuggestIn": {
+        "properties": {
+          "description": {
+            "maxLength": 5000,
+            "title": "Description",
+            "type": "string"
+          },
+          "students": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestStudent"
+            },
+            "maxItems": 30,
+            "title": "Students",
+            "type": "array"
+          }
+        },
+        "required": [
+          "description",
+          "students"
+        ],
+        "title": "SuggestIn",
+        "type": "object"
+      },
+      "SuggestStudent": {
+        "properties": {
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SuggestStudent",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -125,6 +178,43 @@
           }
         },
         "summary": "Build Plan"
+      }
+    },
+    "/roles/suggest": {
+      "post": {
+        "description": "Optional help for the incident form; saves nothing. If staff names cannot be fetched, the text cannot be\ncleaned, so no model call is made.",
+        "operationId": "suggest_roles_roles_suggest_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest Roles"
       }
     }
   }

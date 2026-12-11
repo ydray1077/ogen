@@ -19,6 +19,7 @@ TYPE_LABELS = {
 }
 ROLE_LABELS = {"initiator": "פוגע/ת", "target": "נפגע/ת", "witness": "עד/ה", "involved": "מעורב/ת"}
 UNMARKED = "לא סומן"
+ALIAS_WORD = {"female": "תלמידה", "other": "תלמיד/ה"}   # anything else → "תלמיד"
 LETTERS = "אבגדהוזחטיכלמנסעפצקרשת"
 STAFF_WORD = "איש צוות"
 _EDGE = "א-ת0-9"
@@ -79,8 +80,7 @@ def anonymize(file: dict, students: list[dict], staff_names: list[str],
     order = [me] + sorted((n for n in student_names[1:] if first_seen(n) >= 0), key=first_seen)
     # The alias carries grammatical gender so the model writes correct Hebrew about each child.
     genders = {s["name"].strip(): s.get("gender") for s in [file["student"], *students]}
-    word = {"female": "תלמידה", "other": "תלמיד/ה"}
-    alias = {n: f"{word.get(genders.get(n), 'תלמיד')} {LETTERS[i]}'" for i, n in enumerate(order)}
+    alias = {n: f"{ALIAS_WORD.get(genders.get(n), 'תלמיד')} {LETTERS[i]}'" for i, n in enumerate(order)}
 
     def replacement(token: str) -> str:
         o = owners[token]
