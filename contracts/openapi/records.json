@@ -98,6 +98,69 @@
         "title": "CloseIn",
         "type": "object"
       },
+      "ConflictSide": {
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "circular_number": {
+            "default": "",
+            "title": "Circular Number",
+            "type": "string"
+          },
+          "circular_title": {
+            "default": "",
+            "title": "Circular Title",
+            "type": "string"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
+          "highlights": {
+            "default": [],
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "maxItems": 3,
+            "title": "Highlights",
+            "type": "array"
+          },
+          "quote": {
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "section": {
+            "default": "",
+            "title": "Section",
+            "type": "string"
+          },
+          "section_title": {
+            "default": "",
+            "title": "Section Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "quote"
+        ],
+        "title": "ConflictSide",
+        "type": "object"
+      },
       "CountParams": {
         "properties": {
           "days": {
@@ -619,6 +682,15 @@
             "title": "Removed Lines",
             "type": "integer"
           },
+          "school_conflicts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SchoolConflict"
+            },
+            "maxItems": 10,
+            "title": "School Conflicts",
+            "type": "array"
+          },
           "skill_version": {
             "title": "Skill Version",
             "type": "string"
@@ -651,10 +723,23 @@
             "default": "circulars",
             "enum": [
               "circulars",
-              "psychology"
+              "psychology",
+              "regulations"
             ],
             "title": "Collection",
             "type": "string"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
           },
           "entry": {
             "anyOf": [
@@ -682,12 +767,25 @@
             ],
             "title": "Hat"
           },
+          "highlights": {
+            "default": [],
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "maxItems": 3,
+            "title": "Highlights",
+            "type": "array"
+          },
           "kind": {
             "enum": [
               "must",
               "must_not",
               "recommended",
-              "draft"
+              "draft",
+              "school"
             ],
             "title": "Kind",
             "type": "string"
@@ -778,6 +876,15 @@
             "title": "Removed Lines",
             "type": "integer"
           },
+          "school_conflicts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SchoolConflict"
+            },
+            "maxItems": 10,
+            "title": "School Conflicts",
+            "type": "array"
+          },
           "skill_version": {
             "title": "Skill Version",
             "type": "string"
@@ -840,6 +947,61 @@
           "text"
         ],
         "title": "Recommendation",
+        "type": "object"
+      },
+      "RegulationsIn": {
+        "properties": {
+          "content_b64": {
+            "maxLength": 14500000,
+            "minLength": 1,
+            "title": "Content B64",
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "content_b64"
+        ],
+        "title": "RegulationsIn",
+        "type": "object"
+      },
+      "RegulationsOut": {
+        "properties": {
+          "chars": {
+            "title": "Chars",
+            "type": "integer"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "uploaded_at": {
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "uploaded_at",
+          "chars",
+          "mode",
+          "text"
+        ],
+        "title": "RegulationsOut",
         "type": "object"
       },
       "ResultIn": {
@@ -956,6 +1118,30 @@
         "title": "RoleIn",
         "type": "object"
       },
+      "SchoolConflict": {
+        "description": "The school regulations say something a circular contradicts. The plan followed the circular.",
+        "properties": {
+          "circular": {
+            "$ref": "#/components/schemas/ConflictSide"
+          },
+          "note": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          },
+          "school": {
+            "$ref": "#/components/schemas/ConflictSide"
+          }
+        },
+        "required": [
+          "note",
+          "school",
+          "circular"
+        ],
+        "title": "SchoolConflict",
+        "type": "object"
+      },
       "Source": {
         "properties": {
           "chunk_id": {
@@ -974,10 +1160,23 @@
             "default": "circulars",
             "enum": [
               "circulars",
-              "psychology"
+              "psychology",
+              "regulations"
             ],
             "title": "Collection",
             "type": "string"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
           },
           "publisher": {
             "default": "",
@@ -1989,6 +2188,69 @@
           }
         },
         "summary": "Set Permissions"
+      }
+    },
+    "/school/regulations": {
+      "delete": {
+        "operationId": "delete_regulations_school_regulations_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Regulations"
+      },
+      "get": {
+        "operationId": "get_regulations_school_regulations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegulationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Regulations"
+      },
+      "put": {
+        "operationId": "put_regulations_school_regulations_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegulationsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegulationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Regulations"
       }
     },
     "/staff": {

@@ -19,6 +19,17 @@
             "title": "Collection",
             "type": "string"
           },
+          "effective_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
           "publisher": {
             "title": "Publisher",
             "type": "string"
@@ -88,6 +99,17 @@
             "title": "Collection",
             "type": "string"
           },
+          "effective_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
           "publisher": {
             "title": "Publisher",
             "type": "string"
@@ -131,13 +153,86 @@
         "title": "Hit",
         "type": "object"
       },
+      "RegulationsIn": {
+        "properties": {
+          "content_b64": {
+            "minLength": 1,
+            "title": "Content B64",
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "content_b64"
+        ],
+        "title": "RegulationsIn",
+        "type": "object"
+      },
+      "RegulationsOut": {
+        "properties": {
+          "chars": {
+            "title": "Chars",
+            "type": "integer"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "full",
+              "search"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "sections": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ChunkOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sections"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "uploaded_at": {
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "uploaded_at",
+          "chars",
+          "mode",
+          "text"
+        ],
+        "title": "RegulationsOut",
+        "type": "object"
+      },
       "SearchIn": {
         "properties": {
           "collection": {
             "default": "circulars",
             "enum": [
               "circulars",
-              "psychology"
+              "psychology",
+              "regulations"
             ],
             "title": "Collection",
             "type": "string"
@@ -320,6 +415,91 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/regulations": {
+      "delete": {
+        "operationId": "delete_regulations_regulations_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Regulations"
+      },
+      "get": {
+        "operationId": "get_regulations_regulations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sections",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Sections",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegulationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Regulations"
+      },
+      "put": {
+        "operationId": "put_regulations_regulations_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegulationsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegulationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Regulations"
       }
     },
     "/search": {
