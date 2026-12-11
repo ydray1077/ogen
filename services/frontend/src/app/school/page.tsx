@@ -22,8 +22,11 @@ export default async function SchoolProfile() {
     <>
       <Nav me={me} />
       <main>
-        <h1>פרופיל בית הספר</h1>
-        <section className="card" style={{ display: "grid", gap: 12 }}>
+        <header className="feature-band">
+          <h1>פרופיל בית הספר</h1>
+          <p>המסמכים של בית הספר שעליהם נשענות תוכניות הפעולה, לצד חוזרי המנכ&quot;ל.</p>
+        </header>
+        <section className="card school-regs" style={{ display: "grid", gap: 12 }}>
           <h2 style={{ margin: 0 }}>תקנון בית הספר</h2>
           <p className="muted" style={{ margin: 0 }}>
             העלאת תקנון היא רשות. כשיש תקנון, תוכניות הפעולה מוסיפות צעדים לפיו, כהשלמה לחוזרי המנכ&quot;ל.
