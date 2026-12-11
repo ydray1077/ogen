@@ -72,6 +72,8 @@ def _search(req):
 
 
 def mock_ok(router, file=None, chunks=None, coverage=None):
+    router.get(f"{K}/regulations").mock(return_value=httpx.Response(
+        404, json={"error": {"code": "NO_REGULATIONS", "message": "none", "details": {}}}))
     router.get(f"{K}/coverage").mock(side_effect=lambda req: httpx.Response(200, json=coverage or {
         t: 5 for t in req.url.params["types"].split(",")}))
     router.get(f"{R}/students/3/file").mock(return_value=httpx.Response(200, json=file or file_for(3)))
@@ -438,3 +440,68 @@ def test_basis_becomes_highlights_on_the_saved_line(respx_mock):
     line = json.loads(save.calls.last.request.content)["lines"][0]
     assert line["quote"][slice(*line["highlights"][0])] == "יש ליידע את מנהל בית הספר"
     assert line["effective_date"] == "2022-07-31"
+
+
+from data import REG_SECTIONS, regulations  # noqa: E402
+
+SCHOOL_DUTIES = json.dumps({"lines": [
+    {"kind": "must", "text": "ליידע מיד את המנהל כי תלמיד א' אמר שהוא רוצה למות", "chunk_id": 101, "entry": "2026-12-06"},
+    {"kind": "school", "text": "המחנך משוחח עם תלמיד א' היום ומתעד ביומן הכיתה", "chunk_id": 9501, "entry": "2026-12-06",
+     "basis": ["המחנך משוחח עם התלמיד המעורב ביום האירוע"]},
+    {"kind": "school", "text": "לעדכן את ההורים עד סוף השבוע", "chunk_id": 9502},
+    {"kind": "must", "text": "שורת חובה על התקנון", "chunk_id": 9501},
+], "school_conflicts": [{"school_chunk": 9502, "circular_chunk": 101, "note": "החוזר מחייב יידוע מיד; התקנון עד סוף השבוע",
+                         "school_basis": ["ההורים יעודכנו עד סוף השבוע"], "circular_basis": ["יש ליידע את מנהל בית הספר"]}]},
+    ensure_ascii=False)
+
+
+def _with_regs(router, regs):
+    router.get(f"{K}/regulations").mock(return_value=httpx.Response(200, json=regs))
+    base = _search
+
+    def search(req):
+        if json.loads(req.content).get("collection") == "regulations":
+            return httpx.Response(200, json=REG_SECTIONS[:1])
+        return base(req)
+    router.post(f"{K}/search").mock(side_effect=search)
+
+
+@respx.mock
+def test_no_regulations_leaves_prompts_unchanged(respx_mock):
+    save = mock_ok(respx_mock)
+    llm = FakeLLM(*REPLIES)
+    run(llm)
+    assert not any("תקנון" in p for p in llm.prompts)
+    assert not any(s.get("collection") == "regulations" for s in searches(respx_mock))
+    assert json.loads(save.calls.last.request.content)["school_conflicts"] == []
+
+
+@respx.mock
+def test_short_regulations_go_into_the_prompt_in_full(respx_mock):
+    save = mock_ok(respx_mock)
+    _with_regs(respx_mock, regulations("full"))
+    llm = FakeLLM(ANALYZE, SCHOOL_DUTIES, RECOMMEND)
+    run(llm)
+    duties_prompt, rec_prompt = llm.prompts[1], llm.prompts[2]
+    assert "[9501]" in duties_prompt and "[9502]" in duties_prompt and "גוברים על התקנון" in duties_prompt
+    assert "[9502]" in rec_prompt
+    assert not any(s.get("collection") == "regulations" for s in searches(respx_mock))
+    body = json.loads(save.calls.last.request.content)
+    school = [l for l in body["lines"] if l["kind"] == "school"]
+    assert [l["chunk_id"] for l in school] == [9501]                 # 9502 is in a conflict
+    assert "אורי ביטון" in school[0]["text"] and school[0]["highlights"]
+    assert all(l["chunk_id"] != 9501 for l in body["lines"] if l["kind"] == "must")
+    [c] = body["school_conflicts"]
+    assert c["school"]["chunk_id"] == 9502 and c["circular"]["circular_number"] == "418"
+    assert c["school"]["highlights"] and c["circular"]["highlights"]
+
+
+@respx.mock
+def test_long_regulations_are_searched_per_concern(respx_mock):
+    mock_ok(respx_mock)
+    _with_regs(respx_mock, regulations("search"))
+    llm = FakeLLM(ANALYZE, SCHOOL_DUTIES, RECOMMEND)
+    run(llm)
+    regs = [s for s in searches(respx_mock) if s.get("collection") == "regulations"]
+    assert len(regs) == 2 and regs[0]["types"] == []
+    assert "[9501]" in llm.prompts[1] and "[9502]" not in llm.prompts[1]

@@ -10,10 +10,11 @@ from langgraph.graph import END, StateGraph
 import skills_info
 from anonymize import TYPE_LABELS, anonymize
 from errors import ApiError
-from verify import check, check_recommended, drop_superseded
+from verify import check, check_conflicts, check_recommended, check_school, drop_superseded
 
 K_PER_CONCERN = 4
 K_PSYCH = 3
+K_REG = 4
 MAX_CONCERNS = 4
 HATS = ("authoritative", "responsible", "therapeutic")
 
@@ -31,8 +32,10 @@ class State(TypedDict, total=False):
     concerns: list[dict]
     circ: dict
     psych: dict
+    regs: dict        # school regulations given to the model (empty when the school uploaded none)
     duties: list[dict]
     conflicts: list
+    school_conflicts: list
     recs: list[dict]
     rec: dict
     kept: list[dict]
@@ -132,8 +135,10 @@ def _sources(chunks: list[dict]) -> str:
     chunks = sorted(chunks, key=lambda c: c.get("effective_date") or "", reverse=True)
     out = []
     for c in chunks:
+        collection = c.get("collection", "circulars")
         where = (f"חוזר מנכ\"ל {c['circular_number']}{_in_force(c.get('effective_date'))}, סעיף {c['section']}"
-                 if c.get("collection", "circulars") == "circulars"
+                 if collection == "circulars"
+                 else f"תקנון בית הספר, סעיף {c['section']}" if collection == "regulations"
                  else f"{c.get('publisher', '')} — {c['circular_title']}, {c['section']}")
         out.append(f"[{c['chunk_id']}] ({where})\n{c['text']}")
     return "\n\n".join(out) or "(לא נמצאו קטעים)"
@@ -210,21 +215,36 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
                 circ.setdefault(hit["chunk_id"], {**hit, "concern": c["title"]})
             for hit in knowledge.search(c["query"], [], K_PSYCH, collection="psychology"):
                 psych.setdefault(hit["chunk_id"], hit)
-        return {"circ": circ, "psych": psych}
+        regs: dict = {}
+        info = knowledge.regulations()
+        if info and info["mode"] == "full":    # short: every section goes into the prompt
+            regs = {sec["chunk_id"]: sec for sec in info.get("sections") or []}
+        elif info:                             # long: only what each concern finds
+            for c in s["concerns"]:
+                for hit in knowledge.search(c["query"], [], K_REG, collection="regulations"):
+                    regs.setdefault(hit["chunk_id"], hit)
+        return {"circ": circ, "psych": psych, "regs": regs}
 
     def duties(s: State) -> State:
         by_concern = "\n\n".join(
             f"סוגיה: {c['title']}{' (טופלה: נרשמו צעדים)' if c.get('handled') else ''}\n" + _sources([h for h in s["circ"].values() if h["concern"] == c["title"]])
             for c in s["concerns"])
         human = f"{skills_info.read('plan-duties.md')}\n\nהסעיפים לכל סוגיה:\n{by_concern}"
+        if s.get("regs"):  # only when the school uploaded regulations: otherwise the prompt is as before
+            human += (f"\n\n{skills_info.read('plan-school.md')}\n\nסעיפי תקנון בית הספר:\n"
+                      f"{_sources(sorted(s['regs'].values(), key=lambda c: c['chunk_id']))}")
         data = ask([shared(s), HumanMessage(human)], "plan-duties", _parse_duties)
-        return {"duties": data["lines"], "conflicts": data.get("conflicts") or []}
+        return {"duties": data["lines"], "conflicts": data.get("conflicts") or [],
+                "school_conflicts": data.get("school_conflicts") or []}
 
     def recommend(s: State) -> State:
         agreed = "\n".join(f"- {d.get('kind')}: {d.get('text')}" for d in s["duties"] if isinstance(d, dict))
         human = (f"{skills_info.read('plan-recommend.md')}\n\nצעדי חובה ואיסור שכבר נקבעו:\n{agreed or '(אין)'}\n\n"
                  f"קטעים ממקורות מקצועיים:\n{_sources(list(s['psych'].values()))}\n\n"
                  f"קטעים מחוזרי המנכ\"ל (אפשר להישען גם עליהם):\n{_sources(list(s['circ'].values()))}")
+        if s.get("regs"):
+            human += ("\n\nסעיפי תקנון בית הספר (משלימים בלבד: חוזר המנכ\"ל גובר עליהם; אל תמליץ על מה שסותר חוזר):\n"
+                      f"{_sources(sorted(s['regs'].values(), key=lambda c: c['chunk_id']))}")
         out = ask([shared(s), HumanMessage(human)], "plan-recommend", _parse_recommend)
         return {"recs": out["drafts"], "rec": out["recommendation"]}
 
@@ -260,10 +280,19 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         return {"recs": _polished(s["recs"], "d", edited), "rec": rec}
 
     def verify_node(s: State) -> State:
-        duties, superseded = drop_superseded(s["duties"], s.get("conflicts"), s["circ"])
+        regs = s.get("regs") or {}
+        school_lines = [d for d in s["duties"] if isinstance(d, dict) and d.get("kind") == "school"]
+        circ_lines = [d for d in s["duties"] if not (isinstance(d, dict) and d.get("kind") == "school")]
+        duties, superseded = drop_superseded(circ_lines, s.get("conflicts"), s["circ"])
         kept, removed = check(duties, s["circ"], set(s["types"]), kinds=("must", "must_not"))
         removed += superseded
-        pool = {**s["circ"], **s["psych"]}
+        conflicts = check_conflicts(s.get("school_conflicts"), regs, s["circ"])
+        for c in conflicts:
+            c["note"] = restore_names(c["note"], s["aliases"])
+        school, removed_s = check_school(school_lines, regs, {c["school"]["chunk_id"] for c in conflicts})
+        removed += removed_s
+        kept += school
+        pool = {**s["circ"], **s["psych"], **regs}
         recs, removed_r = check_recommended(s["recs"], pool, HATS)
         for d in recs:
             d["kind"] = "draft"
@@ -286,12 +315,13 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         for line in lines:
             line["text"] = restore_names(line["text"], s["aliases"])
             line["entry"] = by_date.get((line.get("entry") or "")[:10])
-        return {"kept": lines, "removed": removed + removed_r, "rec": recommendation}
+        return {"kept": lines, "removed": removed + removed_r, "rec": recommendation, "school_conflicts": conflicts}
 
     def save(s: State) -> State:
         counts = knowledge.coverage(s["types"])  # the whole corpus, not just what this run retrieved
         plan = {"lines": s["kept"], "recommendation": s["rec"], "removed_lines": s["removed"],
                 "not_found_types": [t for t in s["types"] if not counts.get(t)],
+                "school_conflicts": s.get("school_conflicts") or [],
                 "skill_version": skills_info.version(), "model": model_name or "unknown"}
         return {"plan": records.save_plan(s["student_id"], plan)}
 
