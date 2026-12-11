@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import { currentUser } from "@/lib/auth";
-import { DIMENSIONS, EMOTIONS, fmtDate, LEVELS } from "@/lib/labels";
+import { DIMENSIONS, fmtDate, LEVELS } from "@/lib/labels";
 import { call, type QueueItem } from "@/lib/records";
 import { retryAssessment } from "./actions";
 import ReviewForm from "./ReviewForm";
@@ -36,7 +36,6 @@ export default async function ReviewQueue() {
                 <div>
                   <span className="chip">הצעת AI: {a.level} · {LEVELS[a.level ?? 1]}</span>{" "}
                   {a.escalate && <span className="chip incident">הוסלם להנהלה</span>}{" "}
-                  {a.suggested_emotion && <span className="chip">מצב רגשי משוער: {EMOTIONS[a.suggested_emotion] ?? a.suggested_emotion}</span>}
                 </div>
                 {a.why && a.why.length > 0 && (
                   <div>

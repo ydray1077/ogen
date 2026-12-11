@@ -39,7 +39,11 @@
    "score": 0.8
   }
  ],
- "llm": "{\"lines\": [{\"kind\": \"must\", \"text\": \"ליידע את המנהל והפסיכולוג\", \"chunk_id\": 1}, {\"kind\": \"must\", \"text\": \"השגחה רצופה\", \"chunk_id\": 2}, {\"kind\": \"recommended\", \"text\": \"לשתף את היועצת\", \"chunk_id\": 3}]}",
+ "llm": [
+  "{\"summary\": \"מקרה מוקלט\", \"concerns\": [{\"title\": \"סוגיה\", \"type\": \"self_harm_concern\", \"query\": \"שאלה\"}]}",
+  "{\"lines\": [{\"kind\": \"must\", \"text\": \"ליידע את המנהל והפסיכולוג\", \"chunk_id\": 1}, {\"kind\": \"must\", \"text\": \"השגחה רצופה\", \"chunk_id\": 2}]}",
+  "{\"drafts\": [{\"text\": \"לשתף את היועצת\", \"chunk_id\": 3, \"hat\": \"responsible\"}], \"recommendation\": {\"text\": \"המלצה מוקלטת לבדיקה.\", \"hats\": [\"responsible\"], \"chunk_ids\": [3]}}"
+ ],
  "verdict": {
   "hit": true,
   "cited": true,

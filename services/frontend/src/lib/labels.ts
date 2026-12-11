@@ -29,10 +29,6 @@ export const DIMENSIONS: Record<string, string> = {
   red_flag_signs: "סימני סכנה", protective_factors: "גורמים מגנים",
 };
 
-export const EMOTIONS: Record<string, string> = {
-  anger: "כעס", fear: "פחד / חרדה", sadness: "עצב / הסתגרות", shame: "בושה", unclear: "לא ברור",
-};
-
 export const ASSESSMENT_STATUS: Record<string, string> = {
   pending: "ההערכה בתהליך", pending_review: "ממתינה לבדיקת איש מקצוע", confirmed: "אושרה", changed: "שונתה בבדיקה",
   failed: "ההערכה נכשלה",
@@ -42,9 +38,10 @@ export const GENDERS: Record<string, string> = { male: "ז", female: "נ", other
 
 export const PERMISSIONS: Record<string, string> = {
   "incident.create": "תיעוד אירוע חריג", "session.create": "תיעוד שיחה", "incident.edit": "עריכת רשומות של אחרים",
-  "student.view": "צפייה בתיקים", "emotion.set": "קביעת מחוג רגשי", "assessment.review": "בדיקת הערכות",
+  "student.view": "צפייה בתיקים", "steps.record": "תיעוד צעדי טיפול", "assessment.review": "בדיקת הערכות",
   "plan.create": "בניית תוכנית פעולה", "alerts.receive": "קבלת התראות וכללים", "alerts.red_flag": "קבלת דגלים אדומים",
   "roles.manage": "ניהול תפקידים",
+  "school.manage": "ניהול תקנון בית הספר",
 };
 
 export type Rule = { id: number; kind: "type" | "count" | "level"; params: Record<string, string | number> };

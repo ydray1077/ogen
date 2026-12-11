@@ -23,11 +23,13 @@ REC = Path(__file__).resolve().parent.parent / "tests" / "recordings"
 
 class Recorder:
     def __init__(self, llm):
-        self.llm, self.raw = llm, None
+        self.llm, self.raw = llm, []
 
     def invoke(self, messages, config=None):
+        from plan_graph import text_of
+
         out = self.llm.invoke(messages, config=config)
-        self.raw = out.content
+        self.raw.append(text_of(out.content))
         return out
 
 

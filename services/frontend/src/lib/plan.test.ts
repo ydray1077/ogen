@@ -1,0 +1,84 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { dialOptions, inForce, modeLabel, nearestOption, planSteps, quoteParts, schoolSteps, uploadProblem } from "./plan.ts";
+
+test("steps are the must and must-not lines, in the order the agent ranked them", () => {
+  const lines = [
+    { kind: "must_not", text: "א" }, { kind: "draft", text: "ט" }, { kind: "must", text: "ב" },
+    { kind: "recommended", text: "ר" }, { kind: "must", text: "ג" },
+  ];
+  assert.deepEqual(planSteps(lines).map((l) => l.text), ["א", "ב", "ג"]);
+});
+
+test("quote splits into plain and highlighted parts", () => {
+  assert.deepEqual(quoteParts("אבגדהוזח", [[2, 4], [6, 8]]), [
+    { text: "אב", mark: false }, { text: "גד", mark: true }, { text: "הו", mark: false }, { text: "זח", mark: true },
+  ]);
+});
+
+test("overlapping, unsorted and out-of-range highlights are merged and clamped", () => {
+  assert.deepEqual(quoteParts("אבגדהו", [[3, 9], [1, 4], [5, 2]]), [
+    { text: "א", mark: false }, { text: "בגדהו", mark: true },
+  ]);
+});
+
+test("no highlights: the quote as is", () => {
+  assert.deepEqual(quoteParts("אבג", undefined), [{ text: "אבג", mark: false }]);
+});
+
+test("in-force date in Israeli format", () => {
+  assert.equal(inForce("2022-07-31"), "31.7.2022");
+  assert.equal(inForce(null), "");
+});
+
+test("school steps are the lines from the school regulations, kept apart from the circular steps", () => {
+  const lines = [{ kind: "must", text: "א" }, { kind: "school", text: "ת" }, { kind: "draft", text: "ט" }, { kind: "school", text: "ש" }];
+  assert.deepEqual(schoolSteps(lines).map((l) => l.text), ["ת", "ש"]);
+  assert.deepEqual(planSteps(lines).map((l) => l.text), ["א"]);
+});
+
+test("upload check: allowed formats, old .doc and size", () => {
+  assert.equal(uploadProblem("תקנון.pdf", 1000), null);
+  assert.equal(uploadProblem("scan.JPEG", 1000), null);
+  assert.match(uploadProblem("old.doc", 1000) ?? "", /DOCX/);
+  assert.match(uploadProblem("x.xlsx", 1000) ?? "", /PDF/);
+  assert.match(uploadProblem("big.pdf", 11 * 1024 * 1024) ?? "", /10/);
+  assert.match(uploadProblem("", 0) ?? "", /בחרו/);
+});
+
+test("mode label says how the agent reads the regulations", () => {
+  assert.match(modeLabel("full"), /במלואו/);
+  assert.match(modeLabel("search"), /חיפוש/);
+});
+
+const SRC = { chunk_id: 1, quote: "ק", circular_number: "492", circular_title: "ח", section: "1", section_title: "ס", collection: "circulars" as const, publisher: "" };
+
+test("dial: general at 12, then authoritative 3, responsible 6, therapeutic 9", () => {
+  const plan = {
+    recommendation: { text: "כללי", hats: ["therapeutic"], sources: [SRC] },
+    lines: [
+      { ...SRC, kind: "draft" as const, hat: "therapeutic" as const, text: "טיפולי" },
+      { ...SRC, kind: "must" as const, text: "חובה" },
+      { ...SRC, kind: "draft" as const, hat: "authoritative" as const, text: "סמכותי" },
+    ],
+  };
+  const opts = dialOptions(plan);
+  assert.deepEqual(opts.map((o) => [o.key, o.label, o.angle]), [
+    ["general", "כללית", 0], ["authoritative", "סמכותית", 90], ["responsible", "אחראית", 180], ["therapeutic", "טיפולית", 270],
+  ]);
+  assert.equal(opts[0].text, "כללי");
+  assert.equal(opts[1].text, "סמכותי");
+  assert.equal(opts[2].text, null);                 // no draft for this tone: greyed out
+  assert.equal(opts[3].sources[0].chunk_id, 1);
+});
+
+test("dial: a drag snaps to the nearest position that has a recommendation", () => {
+  const opts = [
+    { key: "general", angle: 0, text: "א" }, { key: "authoritative", angle: 90, text: "ב" },
+    { key: "responsible", angle: 180, text: null }, { key: "therapeutic", angle: 270, text: "ד" },
+  ];
+  assert.equal(nearestOption(opts, 80), "authoritative");
+  assert.equal(nearestOption(opts, 350), "general");
+  assert.equal(nearestOption(opts, 300), "therapeutic");
+  assert.equal(nearestOption(opts, 175), "authoritative");  // responsible is empty: the nearest available wins
+});

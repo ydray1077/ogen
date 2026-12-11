@@ -46,6 +46,7 @@ th, td { text-align: start; padding: 8px; border-bottom: 1px solid var(--line); 
 .ms-panel label { display: flex; gap: 8px; align-items: center; font-weight: 400; padding: 6px 10px; cursor: pointer; }
 .demo-bar { background: var(--danger-bg); color: var(--danger); text-align: center; padding: 6px 12px; font-size: .9rem; font-weight: 500; }
 .plan-line { display: grid; gap: 6px; }
+mark.basis { background: #fff176; color: #1b2330; padding: 0 2px; border-radius: 2px; }
 .quote { margin: 0; padding: 8px 12px; border-inline-start: 3px solid var(--accent); background: var(--bg); border-radius: 4px; display: grid; gap: 4px; font-size: .92rem; }
 .kind-toggle { border: 0; padding: 0; margin: 0; display: flex; gap: 16px; flex-wrap: wrap; }
 .kind-toggle legend { font-weight: 500; margin-bottom: 4px; }
@@ -53,9 +54,37 @@ th, td { text-align: start; padding: 8px; border-bottom: 1px solid var(--line); 
 .chip.incident { border-color: var(--danger); color: var(--danger); }
 td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 details summary { cursor: pointer; color: var(--accent); }
+.plan-steps { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.plan-steps > summary { font-weight: 600; font-size: 1.05rem; }
 button.small { padding: 3px 10px; font-size: .85rem; }
 .source-dialog { max-width: min(640px, 92vw); border: 1px solid var(--line); border-radius: 10px; padding: 0; background: var(--surface); color: var(--fg); }
 .source-dialog::backdrop { background: rgb(0 0 0 / .45); }
 .source-body { padding: 18px; display: grid; gap: 12px; max-height: 80vh; overflow: auto; }
 .perm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; }
 .perm-grid label { display: flex; gap: 6px; align-items: center; font-weight: 400; }
+.recommendation { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-inline-start: 4px solid var(--accent); border-radius: 6px; background: var(--bg); }
+
+.conflicts { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--danger); border-inline-start: 4px solid var(--danger); border-radius: 6px; background: var(--danger-bg); }
+.conflicts h3 { margin: 0; color: var(--danger); }
+.conflict { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.conflict blockquote { margin: 0; }
+.regulations-text { white-space: pre-wrap; max-height: 420px; overflow: auto; background: var(--bg); padding: 12px; border-radius: 6px; }
+
+/* Recommendation tone dial: general at 12 o'clock, then each tone. */
+.tone-dial { display: grid; gap: 12px; justify-items: center; }
+.tone-dial .recommendation { width: 100%; }
+.dial-wrap { position: relative; width: 340px; max-width: 100%; height: 260px; }
+.dial-face { position: absolute; top: 40px; left: calc(50% - 90px); width: 180px; height: 180px; touch-action: none; cursor: grab; }
+.dial-face:active { cursor: grabbing; }
+.dial-rim { fill: var(--surface); stroke: var(--line); stroke-width: 3; }
+.dial-tick { stroke: var(--muted, #8a94a6); stroke-width: 4; stroke-linecap: round; }
+.dial-tick.on { stroke: var(--accent); stroke-width: 6; }
+.dial-tick.off { stroke: var(--line); }
+.dial-needle { transform-box: view-box; transform-origin: 100px 100px; }
+.dial-needle.snap { transition: transform .25s ease-out; }
+.dial-needle line { stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
+.dial-needle circle { fill: var(--accent); }
+.dial-hub { fill: var(--accent); }
+.dial-label { position: absolute; padding: 4px 12px; border-radius: 999px; background: var(--bg); color: inherit; border: 1px solid var(--line); font-size: .95rem; }
+.dial-label.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.dial-label:disabled { opacity: .45; cursor: not-allowed; }

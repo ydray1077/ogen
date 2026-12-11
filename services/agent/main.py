@@ -1,8 +1,9 @@
 from fastapi import Depends, FastAPI, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import errors
 import plan_graph
+import roles_suggest
 import tracing
 from clients import KnowledgeClient, RecordsClient
 from config import settings
@@ -33,6 +34,26 @@ def get_llm(request: Request):
     return request.app.state.llm
 
 
+def get_suggest_llm(request: Request):
+    if getattr(request.app.state, "suggest_llm", None) is None:
+        from llm import make_llm
+
+        request.app.state.suggest_llm = make_llm(settings().suggest_model, settings().aws_region,
+                                                 max_tokens=300, read_timeout=10, attempts=1)
+    return request.app.state.suggest_llm
+
+
+class SuggestStudent(BaseModel):
+    id: int
+    name: str = Field(max_length=200)
+    gender: str | None = None
+
+
+class SuggestIn(BaseModel):
+    description: str = Field(max_length=5000)
+    students: list[SuggestStudent] = Field(max_length=30)
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -47,3 +68,18 @@ def build_plan(body: PlanRequest, staff_id: int = Depends(caller), llm=Depends(g
     knowledge = KnowledgeClient(s.knowledge_url, s.knowledge_token)
     graph = plan_graph.build(llm, records, knowledge, model_name=s.plan_model, callbacks=tracing.callbacks())
     return plan_graph.run(graph, body.student_id)
+
+
+@app.post("/roles/suggest")
+def suggest_roles(body: SuggestIn, staff_id: int = Depends(caller), llm=Depends(get_suggest_llm)):
+    """Optional help for the incident form; saves nothing. If staff names or the student list cannot be fetched,
+    the text cannot be cleaned, so no model call is made."""
+    s = settings()
+    records = RecordsClient(s.records_url, s.records_token, staff_id)
+    try:
+        staff, roster = records.staff_names(), records.students()
+    except ApiError:
+        return {"roles": {}}
+    roles = roles_suggest.suggest(llm, body.description, [x.model_dump() for x in body.students], staff,
+                                  callbacks=tracing.callbacks(), roster=roster)
+    return {"roles": {str(k): v for k, v in roles.items()}}

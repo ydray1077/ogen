@@ -47,5 +47,5 @@ def test_recorded_cases_give_recorded_verdicts():
     for path in recordings:
         rec = json.loads(path.read_text(encoding="utf-8"))
         case = golden.case(rec["case_id"])
-        result = golden.run_case(case, FakeLLM(rec["llm"]), golden.ReplayKnowledge(rec["retrieved"]))
+        result = golden.run_case(case, FakeLLM(*rec["llm"]), golden.ReplayKnowledge(rec["retrieved"]))
         assert result["verdict"] == rec["verdict"], path.name

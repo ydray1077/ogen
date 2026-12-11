@@ -13,7 +13,7 @@ LangGraph agent on Bedrock. Step 2: action plans.
 
 Every LLM call is traced in Langfuse when `LANGFUSE_*` is set.
 
-Domain rules live in `skills/` (`plan-prompt.md`, `emotion-approaches.md`). Each plan stores the content hash of that folder as `skill_version`.
+Domain rules live in `skills/` (`plan-prompt.md`, `plan-analyze.md`, `plan-duties.md`, `plan-recommend.md`, `rubric.md`). Each plan stores the content hash of that folder as `skill_version`.
 
 ```bash
 cp .env.example .env

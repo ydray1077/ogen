@@ -13,8 +13,6 @@ from anonymize import anonymize
 from errors import ApiError
 from plan_graph import _fence, restore_names, text_of
 
-ROLES = {"initiator", "target", "witness", "involved"}
-EMOTIONS = {"anger", "fear", "sadness", "shame", "unclear"}
 
 
 class State(TypedDict, total=False):
@@ -38,15 +36,6 @@ def _parse(raw: str) -> dict:
         raise ValueError("not an object with dimensions")
     return data
 
-
-def _emotion(v) -> dict | None:
-    if not isinstance(v, dict) or v.get("state") not in EMOTIONS:
-        return None
-    try:
-        intensity = int(v.get("intensity", 1))
-    except (TypeError, ValueError):
-        return None
-    return {"state": v["state"], "intensity": min(3, max(1, intensity))}
 
 
 def _restore(result: dict, aliases: dict[str, str]) -> dict:
@@ -107,14 +96,12 @@ def build(llm, records, model_name: str = "", callbacks: list | None = None):
     def scored(s: State) -> State:
         red = s["patterns"]["red_flags"] > 0
         total, level, escalate = rm.score(s["code"], s["model"], scale, has_red_flag=red)
-        role = s["raw"].get("inferred_role")
         dims = {**{d: {"score": v, "source": "code"} for d, v in s["code"].items()},
                 **rm.effective(s["model"], scale, has_red_flag=red)}
         return {"result": {
             "patterns": {**s["patterns"], "total": total}, "dimensions": dims,
             "why": rm.why(s["code"], s["model"], s["patterns"], scale, has_red_flag=red),
-            "level": level, "escalate": escalate, "suggested_emotion": _emotion(s["raw"].get("suggested_emotion")),
-            "inferred_role": role if role in ROLES else None,
+            "level": level, "escalate": escalate,
             "skill_version": skills_info.version(), "model": model_name or "unknown"}}
 
     def write(s: State) -> State:

@@ -74,3 +74,15 @@ def test_single_section_circular_split_by_chapter_headings():
     assert [(ch.section, ch.section_title) for ch in chunks] == [("1", "מבוא"), ("2", "חובת הדיווח"), ("3", "נספחים")]
     assert "מדינת ישראל" not in " ".join(ch.text for ch in chunks)   # front matter dropped
     assert "14 - שורה" in chunks[0].text and "323. סעיף" in chunks[2].text
+
+
+def test_effective_date_from_the_header():
+    dates = {c.number: c.effective_date for c, _ in corpus.read(FIX)}
+    assert dates == {"111": "2023-05-28", "222": "1999-10-03", "333": None}
+
+
+def test_effective_date_prefers_valid_from_over_publication():
+    header = "תאריך פרסום: ג' באב תשפ\"ב, 31 ביולי 2022 | הוראה תקפה מתאריך: 8.8.2022 | תקף ההוראה עד לתאריך: 30.9.2027"
+    assert corpus.effective_date(header) == "2022-08-08"
+    assert corpus.effective_date("תאריך פרסום: י' באב תשפ\"ב, 07 באוגוסט 2022") == "2022-08-07"
+    assert corpus.effective_date("אין כאן תאריך") is None

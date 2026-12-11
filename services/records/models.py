@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
@@ -67,6 +67,8 @@ class Incident(Base):
     __tablename__ = "incidents"
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str] = mapped_column(String(20), default="incident", server_default="incident")
+    # A routine session in which a red flag came up, re-filed as an incident.
+    from_session: Mapped[bool] = mapped_column(default=False, server_default="false")
     created_by: Mapped[int] = mapped_column(ForeignKey("staff.id"))
     created_at: Mapped[datetime] = now_column()
     current_version: Mapped[int] = mapped_column(default=1)
@@ -90,7 +92,8 @@ class Participant(Base):
     incident_id: Mapped[int] = mapped_column(primary_key=True)
     incident_version: Mapped[int] = mapped_column(primary_key=True)
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id"), primary_key=True)
-    inferred_role: Mapped[str | None] = mapped_column(String(20))
+    inferred_role: Mapped[str | None] = mapped_column(String(20))   # legacy model guess; no longer written
+    role: Mapped[str | None] = mapped_column(String(20))            # set by staff; null on sessions and old rows
     __table_args__ = (ForeignKeyConstraint(["incident_id", "incident_version"],
                                            ["incident_versions.incident_id", "incident_versions.version"],
                                            ondelete="CASCADE"),)
@@ -109,7 +112,6 @@ class Assessment(Base):
     why: Mapped[list | None] = mapped_column(JSON)
     level: Mapped[int | None]
     escalate: Mapped[bool | None]
-    suggested_emotion: Mapped[str | None] = mapped_column(String(40))
     skill_version: Mapped[str | None] = mapped_column(String(64))
     model: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = now_column()
@@ -160,8 +162,10 @@ class Plan(Base):
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
     version: Mapped[int]
     lines: Mapped[list] = mapped_column(JSON)
+    recommendation: Mapped[dict | None] = mapped_column(JSON)
     removed_lines: Mapped[int] = mapped_column(default=0)
     not_found_types: Mapped[list] = mapped_column(JSON, default=list)
+    school_conflicts: Mapped[list] = mapped_column(JSON, default=list)  # school regulations vs. a circular
     skill_version: Mapped[str] = mapped_column(String(64))
     model: Mapped[str] = mapped_column(String(120))
     created_by: Mapped[int] = mapped_column(ForeignKey("staff.id"))
@@ -187,15 +191,18 @@ class AlertRule(Base):
     created_at: Mapped[datetime] = now_column()
 
 
-class EmotionState(Base):
-    __tablename__ = "emotion_states"
+class TreatmentStep(Base):
+    """What staff did about an entry, for one student. Editable; no history is kept."""
+    __tablename__ = "treatment_steps"
     id: Mapped[int] = mapped_column(primary_key=True)
-    student_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"))
-    state: Mapped[str] = mapped_column(String(20))
-    intensity: Mapped[int]
-    source: Mapped[str] = mapped_column(String(10), default="staff")
-    set_by: Mapped[int] = mapped_column(ForeignKey("staff.id"))
-    set_at: Mapped[datetime] = now_column()
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    text: Mapped[str] = mapped_column(Text)
+    taken_on: Mapped[date]
+    created_by: Mapped[int] = mapped_column(ForeignKey("staff.id"))
+    created_at: Mapped[datetime] = now_column()
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("staff.id"))
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AppMeta(Base):

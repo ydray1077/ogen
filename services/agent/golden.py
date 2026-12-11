@@ -65,11 +65,14 @@ class ReplayKnowledge:
     def __init__(self, retrieved: list[dict]):
         self.last = retrieved
 
-    def search(self, query, types, k=8):
-        return self.last
+    def search(self, query, types, k=8, collection="circulars"):
+        return self.last if collection == "circulars" else []
 
     def coverage(self, types):
         return {t: 1 for t in types}
+
+    def regulations(self):
+        return None
 
 
 class RecordingKnowledge:
@@ -78,12 +81,18 @@ class RecordingKnowledge:
     def __init__(self, inner):
         self.inner, self.last = inner, []
 
-    def search(self, query, types, k=8):
-        self.last = self.inner.search(query, types, k)
-        return self.last
+    def search(self, query, types, k=8, collection="circulars"):
+        hits = self.inner.search(query, types, k, collection=collection)
+        if collection == "circulars":
+            self.last = self.last + [h for h in hits if h["chunk_id"] not in {x["chunk_id"] for x in self.last}]
+        return hits
 
     def coverage(self, types):
         return self.inner.coverage(types)
+
+    def regulations(self):
+        """The eval measures the circulars alone, whatever regulations the school uploaded."""
+        return None
 
 
 def run_case(c: dict, llm, knowledge, callbacks=None, model_name="") -> dict:

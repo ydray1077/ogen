@@ -109,3 +109,48 @@ def test_migration_refreshes_permission_check():
     with db.engine.begin() as c:
         rid = c.execute(text("select id from roles where name='רכזת'")).scalar()
         c.execute(text("insert into role_permissions values (:r, 'session.create')"), {"r": rid})
+
+
+def test_session_with_red_flag_becomes_incident(client):
+    r = client.post("/incidents", json=session_body(student_ids=[4], description="בשיחה השבועית אמר בשקט שהוא רוצה למות"),
+                    headers=as_staff(COUNSELOR))
+    body = r.json()
+    assert r.status_code == 201
+    assert body["kind"] == "incident" and body["types"] == ["self_harm_concern"] and body["from_session"] is True
+    [event] = rows(models.Outbox)
+    assert event.payload["kind"] == "incident"
+    f = client.get("/students/4/file", headers=as_staff(PRINCIPAL)).json()
+    assert f["incidents"][0]["kind"] == "incident" and f["incidents"][0]["from_session"] is True
+
+
+def test_session_red_flag_at_home_maps_to_other(client):
+    r = client.post("/incidents", json=session_body(student_ids=[4], description="סיפר שאבא מרביץ לי בבית כשהוא כועס"),
+                    headers=as_staff(COUNSELOR))
+    assert r.json()["kind"] == "incident" and r.json()["types"] == ["other"]
+
+
+def test_plain_session_stays_session(client):
+    r = client.post("/incidents", json=session_body(student_ids=[4]), headers=as_staff(COUNSELOR))
+    assert r.json()["kind"] == "session" and r.json()["from_session"] is False
+
+
+def test_edit_of_reclassified_session_keeps_it_an_incident(client):
+    inc = client.post("/incidents", json=session_body(student_ids=[4], description="אמר שהוא רוצה למות"),
+                      headers=as_staff(COUNSELOR)).json()
+    r = client.put(f"/incidents/{inc['id']}", json=session_body(student_ids=[4], description="אמר שהוא רוצה למות, ובכה"),
+                   headers=as_staff(COUNSELOR))
+    assert r.status_code == 200 and r.json()["kind"] == "incident" and r.json()["version"] == 2
+
+
+def test_type_rule_fires_for_reclassified_session(client):
+    client.post("/alert-rules", json={"kind": "type", "params": {"type": "self_harm_concern"}}, headers=as_staff(PRINCIPAL))
+    client.post("/incidents", json=session_body(student_ids=[4], description="אמר שהוא רוצה למות"), headers=as_staff(COUNSELOR))
+    assert count(models.Alert, models.Alert.kind == "rule") == 1
+
+
+def test_edit_reclassified_session_without_flag_words_keeps_types(client):
+    inc = client.post("/incidents", json=session_body(student_ids=[4], description="אמר שהוא רוצה למות"),
+                      headers=as_staff(COUNSELOR)).json()
+    r = client.put(f"/incidents/{inc['id']}", json=session_body(student_ids=[4], description="תיקון: אמר שקשה לו מאוד"),
+                   headers=as_staff(COUNSELOR))
+    assert r.status_code == 200 and r.json()["kind"] == "incident" and r.json()["types"] == ["self_harm_concern"]

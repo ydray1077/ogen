@@ -39,3 +39,12 @@ def check(text: str, incident_types: list[str]) -> list[str]:
     found = [term for term, pat in _TERMS if pat.search(clean)]
     found += [f"type:{t}" for t in incident_types if t in _ALWAYS]
     return found
+
+
+_TERM_TYPES: dict[str, str] = _CONFIG.get("term_types") or {}
+
+
+def types_for(found: list[str]) -> list[str]:
+    """Incident types for the red-flag terms found, used when a routine session has to become an incident."""
+    types = {t.split(":", 1)[1] if t.startswith("type:") else _TERM_TYPES.get(t, "self_harm_concern") for t in found}
+    return sorted(types)

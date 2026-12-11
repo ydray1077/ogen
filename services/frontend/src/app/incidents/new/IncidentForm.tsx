@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useMemo, useRef, useState } from "react";
 import { INCIDENT_TYPES } from "@/lib/labels";
 import type { Student } from "@/lib/records";
 import MultiSelect from "@/components/MultiSelect";
-import { createIncident, type IncidentState } from "./actions";
+import { ROLES, ROLE_LABELS, mergeSuggestion } from "@/lib/roles";
+import { createIncident, suggestRoles, type IncidentState } from "./actions";
 
 type Kind = "incident" | "session";
 
@@ -20,7 +21,36 @@ export default function IncidentForm({ students, kinds }: { students: Student[];
   const now = new Date();
   const today = now.toLocaleDateString("en-CA");
   const hhmm = now.toTimeString().slice(0, 5);
-  const toggle = (id: number) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const [roles, setRoles] = useState<Record<number, string>>({});
+  const [touched, setTouched] = useState<Set<number>>(new Set());
+  const [suggested, setSuggested] = useState<Set<number>>(new Set());
+  const description = useRef<HTMLTextAreaElement>(null);
+  // Read at reply time, not request time: a role the user picks while a suggestion is in flight must win,
+  // and only the newest reply counts.
+  const touchedNow = useRef<Set<number>>(new Set());
+  const lastAsk = useRef(0);
+  const ask = async (ids: number[]) => {
+    if (kind !== "incident" || ids.length < 2) return;
+    const n = ++lastAsk.current;
+    const s = await suggestRoles(description.current?.value ?? "", ids);
+    if (n !== lastAsk.current) return;
+    const done = touchedNow.current;
+    const fresh = Object.keys(s).map(Number).filter((id) => ids.includes(id) && !done.has(id));
+    if (fresh.length === 0) return;
+    setRoles((r) => mergeSuggestion(r, done, s));
+    setSuggested((x) => new Set([...x, ...fresh]));
+  };
+  const toggle = (id: number) => {
+    const next = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
+    setPicked(next);
+    if (next.length > picked.length) void ask(next);
+  };
+  const choose = (id: number, role: string) => {
+    setRoles((r) => ({ ...r, [id]: role }));
+    touchedNow.current = new Set(touchedNow.current).add(id);
+    setTouched(touchedNow.current);
+  };
+  const unchecked = picked.some((id) => suggested.has(id) && !touched.has(id));
 
   if (state.ok) {
     return (
@@ -83,8 +113,28 @@ export default function IncidentForm({ students, kinds }: { students: Student[];
         ))}
         {state.fields?.student_ids && <p className="err">{state.fields.student_ids}</p>}
       </fieldset>
+      {kind === "incident" && picked.length > 0 && (
+        <fieldset style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 6 }}>
+          <legend style={{ fontWeight: 500 }}>תפקיד כל תלמיד באירוע</legend>
+          {picked.map((id) => {
+            const s = students.find((x) => x.id === id)!;
+            return (
+              <label key={id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <span>{s.name}</span>
+                <select name={`role_${id}`} required value={roles[id] ?? ""}
+                  onInvalid={(e) => e.currentTarget.setCustomValidity("יש לבחור תפקיד לכל תלמיד")}
+                  onChange={(e) => { e.currentTarget.setCustomValidity(""); choose(id, e.target.value); }}>
+                  <option value="" disabled>בחירת תפקיד</option>
+                  {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                </select>
+              </label>
+            );
+          })}
+          {unchecked && <p className="muted">התפקידים הוצעו אוטומטית — כדאי לבדוק</p>}
+        </fieldset>
+      )}
       <label>{kind === "session" ? "סיכום השיחה" : "תיאור האירוע"}
-        <textarea id="description" name="description" required
+        <textarea id="description" name="description" required ref={description} onBlur={() => void ask(picked)}
           placeholder={kind === "session" ? "על מה דיברתם, מה נאמר, מה ההמשך" : "מה קרה, מי היה מעורב, מה נאמר"} />
       </label>
       {state.fields?.description && <p className="err">{state.fields.description}</p>}

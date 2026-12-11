@@ -1,5 +1,6 @@
 "use server";
-import { call, RecordsError, type IncidentOut } from "@/lib/records";
+import { call, callAgent, RecordsError, type IncidentOut, type Student } from "@/lib/records";
+import { roleErrorText, rolesFromForm } from "@/lib/roles";
 import { errorText } from "@/lib/labels";
 import { requireStaff } from "@/lib/session";
 import { jerusalemToIso } from "@/lib/time";
@@ -29,11 +30,15 @@ export async function createIncident(_: IncidentState, form: FormData): Promise<
     types: kind === "incident" ? form.getAll("types").map(String) : [],
     student_ids: form.getAll("student_ids").map(Number),
     description: String(form.get("description") ?? ""),
+    roles: {} as Record<number, string>,
   };
+  if (kind === "incident") body.roles = rolesFromForm(form, body.student_ids);
   try {
     const ok = await call<IncidentOut>("/incidents", { method: "POST", staffId, body: JSON.stringify(body) });
     return { ok };
   } catch (e) {
+    const roleText = e instanceof RecordsError ? roleErrorText(e.code) : undefined;
+    if (roleText) return { error: roleText };
     if (e instanceof RecordsError && e.status === 422) {
       const fields: Record<string, string> = {};
       for (const f of (e.details.fields as { loc: string[] }[]) ?? []) {
@@ -44,5 +49,21 @@ export async function createIncident(_: IncidentState, form: FormData): Promise<
     }
     if (e instanceof RecordsError && e.code === "STUDENT_NOT_FOUND") return { error: "אחד התלמידים לא נמצא" };
     return { error: errorText(e instanceof RecordsError ? e.status : 500) };
+  }
+}
+
+/** The agent's guess at each student's role, from the description. Optional help: {} on any failure. */
+export async function suggestRoles(description: string, ids: number[]): Promise<Record<string, string>> {
+  const staffId = await requireStaff();
+  if (ids.length < 2 || description.trim().length < 10) return {};
+  try {
+    const all = await call<Student[]>("/students", { staffId });
+    const students = all.filter((s) => ids.includes(s.id)).map((s) => ({ id: s.id, name: s.name, gender: s.gender }));
+    const r = await callAgent<{ roles: Record<string, string> }>("/roles/suggest", {
+      method: "POST", staffId, body: JSON.stringify({ description, students }),
+    });
+    return r.roles ?? {};
+  } catch {
+    return {};
   }
 }

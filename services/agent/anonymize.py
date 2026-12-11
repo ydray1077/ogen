@@ -17,6 +17,9 @@ TYPE_LABELS = {
     "violence": "אלימות", "harassment": "הטרדה", "threat": "איום", "verbal_abuse": "אלימות מילולית",
     "self_harm_concern": "חשש לפגיעה עצמית", "other": "אחר",
 }
+ROLE_LABELS = {"initiator": "פוגע/ת", "target": "נפגע/ת", "witness": "עד/ה", "involved": "מעורב/ת"}
+UNMARKED = "לא סומן"
+ALIAS_WORD = {"female": "תלמידה", "other": "תלמיד/ה"}   # anything else → "תלמיד"
 LETTERS = "אבגדהוזחטיכלמנסעפצקרשת"
 STAFF_WORD = "איש צוות"
 _EDGE = "א-ת0-9"
@@ -27,8 +30,24 @@ def _token_pattern(token: str) -> str:
     return rf"(?<![{_EDGE}])(?P<pre>{prefix}){re.escape(token)}(?![{_EDGE}])"
 
 
-def anonymize(file: dict, students: list[dict], staff_names: list[str]) -> tuple[str, dict[str, str]]:
-    """Returns (text for the model, alias → real student name)."""
+def _steps_line(i: dict) -> str:
+    steps = i.get("steps") or []
+    done = "; ".join(f"{s.get('taken_on', '')} {' '.join(str(s.get('text', '')).split())}" for s in steps)
+    return f"\n  צעדים שננקטו: {done or 'אין'}"
+
+
+def _roles_line(i: dict) -> str:
+    """Who did what, as the staff marked it. Built from real names, so it is anonymized with the rest."""
+    if i.get("kind") == "session" or not i.get("participants"):
+        return ""
+    people = ", ".join(f"{p['name']} ({ROLE_LABELS.get(p.get('role'), UNMARKED)})" for p in i["participants"])
+    return f"\n  מעורבים: {people}"
+
+
+def anonymize(file: dict, students: list[dict], staff_names: list[str],
+              with_steps: bool = False) -> tuple[str, dict[str, str]]:
+    """Returns (text for the model, alias → real student name). with_steps adds each entry's treatment
+    steps under it (the plan reads them; the risk assessment does not)."""
     me = file["student"]["name"].strip()
     student_names = [me] + [n for n in dict.fromkeys(s["name"].strip() for s in students) if n and n != me]
     staff = [n for n in dict.fromkeys(x.strip() for x in staff_names) if n and n not in student_names]
@@ -39,7 +58,8 @@ def anonymize(file: dict, students: list[dict], staff_names: list[str]) -> tuple
             return "שיחה"
         return ", ".join(TYPE_LABELS.get(t, t) for t in i["types"])
 
-    text = "\n".join(f"{i['occurred_at'][:10]} | {label(i)} | {i['description']}" for i in incidents)
+    text = "\n".join(f"{i['occurred_at'][:10]} | {label(i)} | {i['description']}" + _roles_line(i)
+                     + (_steps_line(i) if with_steps else "") for i in incidents)
 
     # Who owns each token (full name, first name, surname).
     owners: dict[str, set[tuple[str, str]]] = defaultdict(set)   # token -> {(kind, full name)}
@@ -60,8 +80,7 @@ def anonymize(file: dict, students: list[dict], staff_names: list[str]) -> tuple
     order = [me] + sorted((n for n in student_names[1:] if first_seen(n) >= 0), key=first_seen)
     # The alias carries grammatical gender so the model writes correct Hebrew about each child.
     genders = {s["name"].strip(): s.get("gender") for s in [file["student"], *students]}
-    word = {"female": "תלמידה", "other": "תלמיד/ה"}
-    alias = {n: f"{word.get(genders.get(n), 'תלמיד')} {LETTERS[i]}'" for i, n in enumerate(order)}
+    alias = {n: f"{ALIAS_WORD.get(genders.get(n), 'תלמיד')} {LETTERS[i]}'" for i, n in enumerate(order)}
 
     def replacement(token: str) -> str:
         o = owners[token]

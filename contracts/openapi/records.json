@@ -98,6 +98,69 @@
         "title": "CloseIn",
         "type": "object"
       },
+      "ConflictSide": {
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "circular_number": {
+            "default": "",
+            "title": "Circular Number",
+            "type": "string"
+          },
+          "circular_title": {
+            "default": "",
+            "title": "Circular Title",
+            "type": "string"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
+          "highlights": {
+            "default": [],
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "maxItems": 3,
+            "title": "Highlights",
+            "type": "array"
+          },
+          "quote": {
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "section": {
+            "default": "",
+            "title": "Section",
+            "type": "string"
+          },
+          "section_title": {
+            "default": "",
+            "title": "Section Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "quote"
+        ],
+        "title": "ConflictSide",
+        "type": "object"
+      },
       "CountParams": {
         "properties": {
           "days": {
@@ -151,60 +214,6 @@
         "title": "CountRule",
         "type": "object"
       },
-      "Emotion": {
-        "properties": {
-          "intensity": {
-            "maximum": 3.0,
-            "minimum": 1.0,
-            "title": "Intensity",
-            "type": "integer"
-          },
-          "state": {
-            "enum": [
-              "anger",
-              "fear",
-              "sadness",
-              "shame",
-              "unclear"
-            ],
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state",
-          "intensity"
-        ],
-        "title": "Emotion",
-        "type": "object"
-      },
-      "EmotionIn": {
-        "properties": {
-          "intensity": {
-            "maximum": 3.0,
-            "minimum": 1.0,
-            "title": "Intensity",
-            "type": "integer"
-          },
-          "state": {
-            "enum": [
-              "anger",
-              "fear",
-              "sadness",
-              "shame",
-              "unclear"
-            ],
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state",
-          "intensity"
-        ],
-        "title": "EmotionIn",
-        "type": "object"
-      },
       "Entry": {
         "properties": {
           "date": {
@@ -241,9 +250,25 @@
             "title": "Description",
             "type": "string"
           },
+          "from_session": {
+            "default": false,
+            "title": "From Session",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "inferred_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inferred Role"
           },
           "kind": {
             "title": "Kind",
@@ -265,9 +290,25 @@
             "title": "Occurred At",
             "type": "string"
           },
+          "participants": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FileParticipant"
+            },
+            "title": "Participants",
+            "type": "array"
+          },
           "red_flag": {
             "title": "Red Flag",
             "type": "boolean"
+          },
+          "steps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StepOut"
+            },
+            "title": "Steps",
+            "type": "array"
           },
           "types": {
             "items": {
@@ -312,18 +353,6 @@
             "title": "Assessments",
             "type": "array"
           },
-          "emotion": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Emotion"
-          },
           "incidents": {
             "items": {
               "$ref": "#/components/schemas/FileIncident"
@@ -333,17 +362,6 @@
           },
           "student": {
             "$ref": "#/components/schemas/StudentOut"
-          },
-          "suggested_emotion": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Suggested Emotion"
           }
         },
         "required": [
@@ -353,6 +371,36 @@
           "alerts"
         ],
         "title": "FileOut",
+        "type": "object"
+      },
+      "FileParticipant": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "student_id": {
+            "title": "Student Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "student_id",
+          "name",
+          "role"
+        ],
+        "title": "FileParticipant",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -387,6 +435,20 @@
             "format": "date-time",
             "title": "Occurred At",
             "type": "string"
+          },
+          "roles": {
+            "additionalProperties": {
+              "enum": [
+                "initiator",
+                "target",
+                "witness",
+                "involved"
+              ],
+              "type": "string"
+            },
+            "default": {},
+            "title": "Roles",
+            "type": "object"
           },
           "student_ids": {
             "items": {
@@ -430,6 +492,11 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "from_session": {
+            "default": false,
+            "title": "From Session",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -600,10 +667,29 @@
             "title": "Not Found Types",
             "type": "array"
           },
+          "recommendation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recommendation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "removed_lines": {
             "minimum": 0.0,
             "title": "Removed Lines",
             "type": "integer"
+          },
+          "school_conflicts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SchoolConflict"
+            },
+            "maxItems": 10,
+            "title": "School Conflicts",
+            "type": "array"
           },
           "skill_version": {
             "title": "Skill Version",
@@ -633,6 +719,28 @@
             "title": "Circular Title",
             "type": "string"
           },
+          "collection": {
+            "default": "circulars",
+            "enum": [
+              "circulars",
+              "psychology",
+              "regulations"
+            ],
+            "title": "Collection",
+            "type": "string"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
           "entry": {
             "anyOf": [
               {
@@ -643,13 +751,48 @@
               }
             ]
           },
+          "hat": {
+            "anyOf": [
+              {
+                "enum": [
+                  "authoritative",
+                  "responsible",
+                  "therapeutic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hat"
+          },
+          "highlights": {
+            "default": [],
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "maxItems": 3,
+            "title": "Highlights",
+            "type": "array"
+          },
           "kind": {
             "enum": [
               "must",
               "must_not",
-              "recommended"
+              "recommended",
+              "draft",
+              "school"
             ],
             "title": "Kind",
+            "type": "string"
+          },
+          "publisher": {
+            "default": "",
+            "title": "Publisher",
             "type": "string"
           },
           "quote": {
@@ -718,10 +861,29 @@
             "title": "Not Found Types",
             "type": "array"
           },
+          "recommendation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recommendation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "removed_lines": {
             "minimum": 0.0,
             "title": "Removed Lines",
             "type": "integer"
+          },
+          "school_conflicts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SchoolConflict"
+            },
+            "maxItems": 10,
+            "title": "School Conflicts",
+            "type": "array"
           },
           "skill_version": {
             "title": "Skill Version",
@@ -748,6 +910,98 @@
           "created_at"
         ],
         "title": "PlanOut",
+        "type": "object"
+      },
+      "Recommendation": {
+        "description": "The therapist's summary: one block of at most 4 lines, in one or more tones.",
+        "properties": {
+          "hats": {
+            "default": [],
+            "items": {
+              "enum": [
+                "authoritative",
+                "responsible",
+                "therapeutic"
+              ],
+              "type": "string"
+            },
+            "title": "Hats",
+            "type": "array"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Recommendation",
+        "type": "object"
+      },
+      "RegulationsIn": {
+        "properties": {
+          "content_b64": {
+            "maxLength": 14500000,
+            "minLength": 1,
+            "title": "Content B64",
+            "type": "string"
+          },
+          "filename": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "content_b64"
+        ],
+        "title": "RegulationsIn",
+        "type": "object"
+      },
+      "RegulationsOut": {
+        "properties": {
+          "chars": {
+            "title": "Chars",
+            "type": "integer"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "uploaded_at": {
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "uploaded_at",
+          "chars",
+          "mode",
+          "text"
+        ],
+        "title": "RegulationsOut",
         "type": "object"
       },
       "ResultIn": {
@@ -796,16 +1050,6 @@
           "skill_version": {
             "title": "Skill Version",
             "type": "string"
-          },
-          "suggested_emotion": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Emotion"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "why": {
             "items": {
@@ -874,6 +1118,95 @@
         "title": "RoleIn",
         "type": "object"
       },
+      "SchoolConflict": {
+        "description": "The school regulations say something a circular contradicts. The plan followed the circular.",
+        "properties": {
+          "circular": {
+            "$ref": "#/components/schemas/ConflictSide"
+          },
+          "note": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          },
+          "school": {
+            "$ref": "#/components/schemas/ConflictSide"
+          }
+        },
+        "required": [
+          "note",
+          "school",
+          "circular"
+        ],
+        "title": "SchoolConflict",
+        "type": "object"
+      },
+      "Source": {
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "circular_number": {
+            "title": "Circular Number",
+            "type": "string"
+          },
+          "circular_title": {
+            "title": "Circular Title",
+            "type": "string"
+          },
+          "collection": {
+            "default": "circulars",
+            "enum": [
+              "circulars",
+              "psychology",
+              "regulations"
+            ],
+            "title": "Collection",
+            "type": "string"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
+          "publisher": {
+            "default": "",
+            "title": "Publisher",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "section_title": {
+            "title": "Section Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "quote",
+          "circular_number",
+          "circular_title",
+          "section",
+          "section_title"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
       "StaffRoleIn": {
         "properties": {
           "role_id": {
@@ -885,6 +1218,71 @@
           "role_id"
         ],
         "title": "StaffRoleIn",
+        "type": "object"
+      },
+      "StepIn": {
+        "properties": {
+          "taken_on": {
+            "format": "date",
+            "title": "Taken On",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "StepIn",
+        "type": "object"
+      },
+      "StepOut": {
+        "properties": {
+          "author_id": {
+            "title": "Author Id",
+            "type": "integer"
+          },
+          "author_name": {
+            "title": "Author Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "taken_on": {
+            "format": "date",
+            "title": "Taken On",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "taken_on",
+          "author_id",
+          "author_name"
+        ],
+        "title": "StepOut",
         "type": "object"
       },
       "StudentOut": {
@@ -948,6 +1346,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
           }
         },
         "required": [
@@ -1560,6 +1969,64 @@
         "summary": "Edit Incident"
       }
     },
+    "/incidents/{incident_id}/students/{student_id}/steps": {
+      "post": {
+        "operationId": "add_step_incidents__incident_id__students__student_id__steps_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "title": "Incident Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "title": "Student Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Step"
+      }
+    },
     "/me": {
       "get": {
         "operationId": "me_me_get",
@@ -1723,6 +2190,69 @@
         "summary": "Set Permissions"
       }
     },
+    "/school/regulations": {
+      "delete": {
+        "operationId": "delete_regulations_school_regulations_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Regulations"
+      },
+      "get": {
+        "operationId": "get_regulations_school_regulations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegulationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Regulations"
+      },
+      "put": {
+        "operationId": "put_regulations_school_regulations_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegulationsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegulationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Regulations"
+      }
+    },
     "/staff": {
       "get": {
         "operationId": "list_staff_staff_get",
@@ -1809,6 +2339,55 @@
         "summary": "Set Staff Role"
       }
     },
+    "/steps/{step_id}": {
+      "put": {
+        "operationId": "edit_step_steps__step_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "title": "Step Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Step"
+      }
+    },
     "/students": {
       "get": {
         "operationId": "list_students_students_get",
@@ -1873,53 +2452,6 @@
           }
         },
         "summary": "List Students"
-      }
-    },
-    "/students/{student_id}/emotion": {
-      "post": {
-        "operationId": "set_emotion_students__student_id__emotion_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "student_id",
-            "required": true,
-            "schema": {
-              "title": "Student Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EmotionIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Set Emotion"
       }
     },
     "/students/{student_id}/file": {

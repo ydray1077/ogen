@@ -8,7 +8,7 @@ AGENT = {"X-Service-Token": "test-agent-token"}
 def result(**kw):
     return {"patterns": {"incidents_30": 1}, "dimensions": {"severity": {"score": 2, "quotes": ["דחף"]}},
             "why": [{"dimension": "severity", "text": "דחף ילד בהפסקה"}], "level": 2, "escalate": False,
-            "suggested_emotion": {"state": "anger", "intensity": 2}, "inferred_role": "initiator",
+            "inferred_role": "initiator",
             "skill_version": "abc", "model": "m", **kw}
 
 
@@ -43,7 +43,7 @@ def test_write_result_moves_to_pending_review(client):
     [a2] = rows(models.Assessment)
     assert a2.status == "pending_review" and a2.level == 2 and a2.why[0]["dimension"] == "severity"
     [p] = rows(models.Participant)
-    assert p.inferred_role == "initiator"
+    assert p.inferred_role is None   # the model guess is no longer stored
 
 
 def test_write_twice_second_ignored(client):

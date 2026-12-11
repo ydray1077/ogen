@@ -3,17 +3,12 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import alerting
 import models
 from errors import ApiError
-
-
-class Emotion(BaseModel):
-    state: Literal["anger", "fear", "sadness", "shame", "unclear"]
-    intensity: int = Field(ge=1, le=3)
 
 
 class ResultIn(BaseModel):
@@ -22,7 +17,6 @@ class ResultIn(BaseModel):
     why: list[dict]
     level: int = Field(ge=1, le=4)
     escalate: bool
-    suggested_emotion: Emotion | None = None
     inferred_role: Literal["initiator", "target", "witness", "involved"] | None = None
     skill_version: str
     model: str
@@ -68,12 +62,7 @@ def write_result(session: Session, assessment_id: int, body: ResultIn) -> dict:
         return {"ignored": True, "status": a.status}
     a.patterns, a.dimensions, a.why = body.patterns, body.dimensions, body.why
     a.level, a.escalate = body.level, body.escalate
-    a.suggested_emotion = body.suggested_emotion.state if body.suggested_emotion else None
     a.skill_version, a.model, a.status = body.skill_version, body.model, "pending_review"
-    if body.inferred_role:
-        P = models.Participant
-        session.execute(update(P).where(P.incident_id == a.incident_id, P.incident_version == a.incident_version,
-                                        P.student_id == a.student_id).values(inferred_role=body.inferred_role))
     new_alerts = 0
     if body.escalate and not recently_escalated(session, a.student_id):
         new_alerts = escalation_alerts(session, a, body.why[0]["text"] if body.why else "")

@@ -3,8 +3,10 @@ import Nav from "@/components/Nav";
 import { currentUser } from "@/lib/auth";
 import { ASSESSMENT_STATUS, DIMENSIONS, fmtDate, GENDERS, INCIDENT_TYPES, levelLabel } from "@/lib/labels";
 import { call, RecordsError, type Plan, type StudentFile } from "@/lib/records";
-import EmotionCard from "./EmotionCard";
 import PlanSection from "./PlanSection";
+import StepsCell from "./StepsCell";
+import RolesEditor from "./RolesEditor";
+import { roleLabel } from "@/lib/roles";
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await currentUser();
@@ -49,23 +51,30 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             </section>
           );
         })()}
-        <EmotionCard studentId={student.id} dial={file.emotion} suggested={file.suggested_emotion}
-          canSet={me.permissions.includes("emotion.set")} />
         <PlanSection studentId={student.id} plan={plan} canBuild={me.permissions.includes("plan.create")} />
         <section className="card">
           <h2 style={{ marginTop: 0 }}>אירועים ושיחות</h2>
           {incidents.length === 0 ? <p className="muted">אין רשומות בתיק.</p> : (
             <table>
-              <thead><tr><th>מתי</th><th>סוג</th><th>תיאור</th></tr></thead>
+              <thead><tr><th>מתי</th><th>סוג</th><th>תיאור</th><th>צעדים שננקטו</th></tr></thead>
               <tbody>
                 {incidents.map((i) => (
                   <tr key={`${i.id}-${i.version}`}>
                     <td>{fmtDate(i.occurred_at)}</td>
                     <td>
-                      <span className={i.kind === "session" ? "chip" : "chip incident"}>{i.kind === "session" ? "שיחה" : "אירוע חריג"}</span>
+                      <span className={i.kind === "session" ? "chip" : "chip incident"}>{i.kind === "session" ? "שיחה" : i.from_session ? "שיחה שהפכה לאירוע" : "אירוע חריג"}</span>
                       {i.kind !== "session" && <div>{i.types.map((t) => INCIDENT_TYPES[t] ?? t).join(", ")}</div>}
+                      {i.kind !== "session" && <div className="muted">תפקיד: {roleLabel(i.my_role)}</div>}
                       {i.red_flag && <div className="flag">דגל אדום</div>}</td>
-                    <td style={{ whiteSpace: "pre-wrap" }}>{i.description}</td>
+                    <td>
+                      <div style={{ whiteSpace: "pre-wrap" }}>{i.description}</div>
+                      {i.kind !== "session" && (i.participants?.length ?? 0) > 0
+                        && (me.permissions.includes("incident.create") || me.permissions.includes("incident.edit")) && (
+                        <RolesEditor studentId={student.id} incidentId={i.id} participants={i.participants ?? []} />
+                      )}
+                    </td>
+                    <td><StepsCell studentId={student.id} incidentId={i.id} steps={i.steps ?? []} myId={me.staff_id}
+                      canAdd={me.permissions.includes("steps.record")} canEditAll={me.permissions.includes("incident.edit")} /></td>
                   </tr>
                 ))}
               </tbody>

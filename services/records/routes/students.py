@@ -4,12 +4,13 @@ from fastapi import APIRouter, Depends
 from typing import Literal
 
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
 import models
 from auth import Actor, actor, require
 from db import get_session
+from routes.steps import StepOut, for_file
 from errors import ApiError
 
 router = APIRouter()
@@ -24,26 +25,29 @@ class StudentOut(BaseModel):
     level_since: datetime | None = None
 
 
+class FileParticipant(BaseModel):
+    student_id: int
+    name: str
+    role: str | None
+
+
 class FileIncident(BaseModel):
     id: int
     kind: str
+    from_session: bool = False
+    steps: list[StepOut] = []
     version: int
     occurred_at: datetime
     types: list[str]
     description: str
     red_flag: bool
-    my_role: str | None
-
-
-class EmotionIn(BaseModel):
-    state: Literal["anger", "fear", "sadness", "shame", "unclear"]
-    intensity: int = Field(ge=1, le=3)
+    my_role: str | None                  # staff-chosen; null on sessions and on incidents filed before roles
+    inferred_role: str | None = None     # legacy model guess, only for risk patterns on old rows
+    participants: list[FileParticipant] = []
 
 
 class FileOut(BaseModel):
     student: StudentOut
-    emotion: dict | None = None
-    suggested_emotion: str | None = None
     incidents: list[FileIncident]
     assessments: list[dict]
     alerts: list[dict]
@@ -68,7 +72,7 @@ def student_file(student_id: int, a: Actor = Depends(require("student.view")),
         raise ApiError(404, "STUDENT_NOT_FOUND", "Unknown student", {"student_ids": [student_id]})
     I, V, P = models.Incident, models.IncidentVersion, models.Participant
     rows = session.execute(
-        select(V, P.inferred_role, I.kind)
+        select(V, P.role, P.inferred_role, I.kind, I.from_session)
         .join(I, (I.id == V.incident_id) & (I.current_version == V.version))
         .join(P, (P.incident_id == V.incident_id) & (P.incident_version == V.version))
         .where(P.student_id == student_id)
@@ -79,28 +83,37 @@ def student_file(student_id: int, a: Actor = Depends(require("student.view")),
         select(A, Rv).outerjoin(Rv, Rv.assessment_id == A.id)
         .where(A.student_id == student_id, A.status != "superseded")
         .order_by(A.created_at.desc(), A.id.desc()).limit(10)).all()
-    E, St = models.EmotionState, models.Staff
-    dial = session.execute(select(E, St.name).join(St, St.id == E.set_by).where(E.student_id == student_id)
-                           .order_by(E.set_at.desc(), E.id.desc()).limit(1)).first()
-    suggested = session.scalar(select(A.suggested_emotion).where(A.student_id == student_id,
-                                                                 A.suggested_emotion.is_not(None))
-                               .order_by(A.created_at.desc(), A.id.desc()).limit(1))
+    steps = for_file(session, student_id, [v.incident_id for v, *_ in rows])
+    people = _participants(session, [(v.incident_id, v.version) for v, *_ in rows])
     session.add(models.AccessLog(staff_id=a.staff_id, service=a.service, student_id=student_id,
                                  action="view_file"))
     session.commit()
     return FileOut(
         student=StudentOut.model_validate(student, from_attributes=True),
-        incidents=[FileIncident(id=v.incident_id, kind=kind, version=v.version, occurred_at=v.occurred_at, types=v.types,
-                                description=v.description, red_flag=v.red_flag, my_role=role)
-                   for v, role, kind in rows],
+        incidents=[FileIncident(id=v.incident_id, kind=kind, from_session=fs, version=v.version, occurred_at=v.occurred_at, types=v.types,
+                                description=v.description, red_flag=v.red_flag, my_role=role,
+                                inferred_role=guess, participants=people.get(v.incident_id, []),
+                                steps=steps.get(v.incident_id, []))
+                   for v, role, guess, kind, fs in rows],
         assessments=[{"id": x.id, "incident_id": x.incident_id, "status": x.status, "level": x.level,
-                      "escalate": x.escalate, "why": x.why, "suggested_emotion": x.suggested_emotion,
+                      "escalate": x.escalate, "why": x.why,
                       "created_at": x.created_at, "final_level": r.final_level if r else None,
                       "review_reason": r.reason if r else None} for x, r in assess],
-        alerts=[],
-        emotion=({"state": dial[0].state, "intensity": dial[0].intensity, "set_by_name": dial[1],
-                  "set_at": dial[0].set_at.isoformat()} if dial else None),
-        suggested_emotion=suggested)
+        alerts=[])
+
+
+def _participants(session: Session, versions: list[tuple[int, int]]) -> dict[int, list[FileParticipant]]:
+    """Everyone on each listed incident version, by student id, so the reader knows who did what."""
+    if not versions:
+        return {}
+    P, S = models.Participant, models.Student
+    out: dict[int, list[FileParticipant]] = {}
+    for p, name in session.execute(
+            select(P, S.name).join(S, S.id == P.student_id)
+            .where(tuple_(P.incident_id, P.incident_version).in_(versions))
+            .order_by(P.incident_id, P.student_id)):
+        out.setdefault(p.incident_id, []).append(FileParticipant(student_id=p.student_id, name=name, role=p.role))
+    return out
 
 
 @router.get("/staff/names", response_model=list[str])
@@ -109,13 +122,3 @@ def staff_names(_: Actor = Depends(actor), session: Session = Depends(get_sessio
     return list(session.scalars(select(models.Staff.name).where(models.Staff.active.is_(True))
                                 .order_by(models.Staff.name)))
 
-
-@router.post("/students/{student_id}/emotion", status_code=201)
-def set_emotion(student_id: int, body: EmotionIn, a: Actor = Depends(require("emotion.set")),
-                session: Session = Depends(get_session)):
-    if not session.get(models.Student, student_id):
-        raise ApiError(404, "STUDENT_NOT_FOUND", "Unknown student", {"student_ids": [student_id]})
-    e = models.EmotionState(student_id=student_id, state=body.state, intensity=body.intensity, set_by=a.staff_id)
-    session.add(e)
-    session.commit()
-    return {"state": e.state, "intensity": e.intensity, "set_by_name": a.name}
