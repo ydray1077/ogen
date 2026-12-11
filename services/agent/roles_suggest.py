@@ -19,28 +19,33 @@ PROMPT = (Path(__file__).parent / "skills" / "roles-suggest.md").read_text(encod
 
 
 def suggest(llm, description: str, students: list[dict], staff_names: list[str],
-            callbacks: list | None = None) -> dict[int, str]:
+            callbacks: list | None = None, roster: list[dict] | None = None) -> dict[int, str]:
+    """students: the ones picked on the entry. roster: every student, so names and classes of students who are
+    mentioned but not picked are removed too."""
     if len(students) < 2 or len(description.strip()) < MIN_CHARS:
         return {}
     try:
-        return _suggest(llm, description, students, staff_names, callbacks or [])
+        return _suggest(llm, description, students, staff_names, callbacks or [], roster or [])
     except Exception:   # noqa: BLE001 — a suggestion is optional help; never fail the form over it
         return {}
 
 
-def _suggest(llm, description, students, staff_names, callbacks) -> dict[int, str]:
+def _suggest(llm, description, students, staff_names, callbacks, roster) -> dict[int, str]:
     ids_by_name: dict[str, list[int]] = defaultdict(list)
     for s in students:
         ids_by_name[s["name"].strip()].append(s["id"])
     me, *rest = students
     entry = {"occurred_at": "", "types": [], "kind": "session", "description": description}
-    text, aliases = anonymize({"student": me, "incidents": [entry]}, rest, staff_names)
+    others = rest + [s for s in roster if s.get("name", "").strip() not in ids_by_name]
+    text, aliases = anonymize({"student": me, "incidents": [entry]}, others, staff_names)
     text = text.split(" | ", 2)[-1].strip()
-    alias_of = {name: a for a, name in aliases.items()}
+    alias_of = {name: a for a, name in aliases.items() if name in ids_by_name}   # only picked students are asked about
     genders = {s["name"].strip(): s.get("gender") for s in students}
-    for name in ids_by_name:                       # not mentioned in the text: next free letter
+    used = len(aliases)
+    for name in ids_by_name:                       # picked but not mentioned in the text: next free letter
         if name not in alias_of:
-            alias_of[name] = f"{ALIAS_WORD.get(genders.get(name), 'תלמיד')} {LETTERS[len(alias_of)]}'"
+            alias_of[name] = f"{ALIAS_WORD.get(genders.get(name), 'תלמיד')} {LETTERS[used]}'"
+            used += 1
     listed = "\n".join(f"- {a}" for a in alias_of.values())
     reply = llm.invoke([SystemMessage(PROMPT),
                         HumanMessage(f"<students>\n{listed}\n</students>\n<text>\n{text}\n</text>")],

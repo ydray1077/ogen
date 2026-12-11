@@ -25,12 +25,19 @@ export default function IncidentForm({ students, kinds }: { students: Student[];
   const [touched, setTouched] = useState<Set<number>>(new Set());
   const [suggested, setSuggested] = useState<Set<number>>(new Set());
   const description = useRef<HTMLTextAreaElement>(null);
+  // Read at reply time, not request time: a role the user picks while a suggestion is in flight must win,
+  // and only the newest reply counts.
+  const touchedNow = useRef<Set<number>>(new Set());
+  const lastAsk = useRef(0);
   const ask = async (ids: number[]) => {
     if (kind !== "incident" || ids.length < 2) return;
+    const n = ++lastAsk.current;
     const s = await suggestRoles(description.current?.value ?? "", ids);
-    const fresh = Object.keys(s).map(Number).filter((id) => ids.includes(id) && !touched.has(id));
+    if (n !== lastAsk.current) return;
+    const done = touchedNow.current;
+    const fresh = Object.keys(s).map(Number).filter((id) => ids.includes(id) && !done.has(id));
     if (fresh.length === 0) return;
-    setRoles((r) => mergeSuggestion(r, touched, s));
+    setRoles((r) => mergeSuggestion(r, done, s));
     setSuggested((x) => new Set([...x, ...fresh]));
   };
   const toggle = (id: number) => {
@@ -40,7 +47,8 @@ export default function IncidentForm({ students, kinds }: { students: Student[];
   };
   const choose = (id: number, role: string) => {
     setRoles((r) => ({ ...r, [id]: role }));
-    setTouched((t) => new Set(t).add(id));
+    touchedNow.current = new Set(touchedNow.current).add(id);
+    setTouched(touchedNow.current);
   };
   const unchecked = picked.some((id) => suggested.has(id) && !touched.has(id));
 

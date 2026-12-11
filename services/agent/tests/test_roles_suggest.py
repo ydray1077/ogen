@@ -71,6 +71,7 @@ def test_model_error_or_garbage_is_empty():
 @respx.mock
 def test_api(respx_mock):
     respx_mock.get(f"{R}/staff/names").mock(return_value=httpx.Response(200, json=["נועה ברק"]))
+    respx_mock.get(f"{R}/students").mock(return_value=httpx.Response(200, json=[]))
     main.app.state.suggest_llm = FakeLLM(answer({"תלמיד א'": "initiator", "תלמיד ב'": "target"}))
     c = TestClient(main.app)
     body = {"description": "אלון מזרחי קילל את נועם פרץ", "students": [ALON, NOAM]}
@@ -87,3 +88,25 @@ def test_api_records_down_still_200(respx_mock):
     r = TestClient(main.app).post("/roles/suggest", headers=FE,
                                   json={"description": "אלון מזרחי קילל את נועם פרץ", "students": [ALON, NOAM]})
     assert r.status_code == 200 and r.json() == {"roles": {}}
+
+
+def test_unpicked_students_and_classes_not_sent():
+    roster = [{**ALON, "class_name": "ח1"}, {**NOAM, "class_name": "ח1"},
+              {"id": 9, "name": "דנה לוי", "class_name": "ט2", "gender": "female"}]
+    llm = FakeLLM(answer({"תלמיד א'": "initiator", "תלמיד ב'": "target"}))
+    out = roles_suggest.suggest(llm, "אלון מזרחי קילל את נועם פרץ, ודנה לוי מכיתה ט2 ראתה", [ALON, NOAM],
+                                staff_names=[], roster=roster)
+    assert "דנה" not in llm.prompts[0] and "ט2" not in llm.prompts[0]
+    assert out == {6: "initiator", 2: "target"}
+
+
+@respx.mock
+def test_api_uses_roster(respx_mock):
+    respx_mock.get(f"{R}/staff/names").mock(return_value=httpx.Response(200, json=[]))
+    respx_mock.get(f"{R}/students").mock(return_value=httpx.Response(200, json=[
+        {"id": 9, "name": "דנה לוי", "class_name": "ט2", "gender": "female", "level": None}]))
+    llm = FakeLLM(answer({}))
+    main.app.state.suggest_llm = llm
+    TestClient(main.app).post("/roles/suggest", headers=FE,
+                              json={"description": "אלון מזרחי קילל את נועם פרץ ליד דנה לוי", "students": [ALON, NOAM]})
+    assert "דנה" not in llm.prompts[0]

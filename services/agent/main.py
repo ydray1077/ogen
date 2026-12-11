@@ -72,13 +72,14 @@ def build_plan(body: PlanRequest, staff_id: int = Depends(caller), llm=Depends(g
 
 @app.post("/roles/suggest")
 def suggest_roles(body: SuggestIn, staff_id: int = Depends(caller), llm=Depends(get_suggest_llm)):
-    """Optional help for the incident form; saves nothing. If staff names cannot be fetched, the text cannot be
-    cleaned, so no model call is made."""
+    """Optional help for the incident form; saves nothing. If staff names or the student list cannot be fetched,
+    the text cannot be cleaned, so no model call is made."""
     s = settings()
+    records = RecordsClient(s.records_url, s.records_token, staff_id)
     try:
-        staff = RecordsClient(s.records_url, s.records_token, staff_id).staff_names()
+        staff, roster = records.staff_names(), records.students()
     except ApiError:
         return {"roles": {}}
     roles = roles_suggest.suggest(llm, body.description, [x.model_dump() for x in body.students], staff,
-                                  callbacks=tracing.callbacks())
+                                  callbacks=tracing.callbacks(), roster=roster)
     return {"roles": {str(k): v for k, v in roles.items()}}

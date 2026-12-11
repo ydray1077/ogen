@@ -182,7 +182,7 @@
     },
     "/roles/suggest": {
       "post": {
-        "description": "Optional help for the incident form; saves nothing. If staff names cannot be fetched, the text cannot be\ncleaned, so no model call is made.",
+        "description": "Optional help for the incident form; saves nothing. If staff names or the student list cannot be fetched,\nthe text cannot be cleaned, so no model call is made.",
         "operationId": "suggest_roles_roles_suggest_post",
         "requestBody": {
           "content": {
