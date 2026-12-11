@@ -9,6 +9,12 @@ git reset -q --hard "$REF"
 
 sudo cp deploy/ogen-*.service /etc/systemd/system/ && sudo systemctl daemon-reload
 sudo cp deploy/nginx-ogen.conf /etc/nginx/sites-available/ogen && sudo nginx -t -q && sudo systemctl reload nginx
+# Records reaches knowledge for the school regulations: one service token, made once, kept in the env files.
+if ! sudo grep -q '^KNOWLEDGE_TOKEN=' /etc/ogen/records.env; then
+  TOK=$(openssl rand -hex 24)
+  sudo sed -i "s/^SERVICE_TOKENS=\(.*\)$/SERVICE_TOKENS=\1,records:$TOK/" /etc/ogen/knowledge.env
+  printf 'KNOWLEDGE_URL=http://127.0.0.1:8002\nKNOWLEDGE_TOKEN=%s\n' "$TOK" | sudo tee -a /etc/ogen/records.env >/dev/null
+fi
 for svc in records knowledge agent; do (cd services/$svc && uv sync -q --locked --no-dev); done
 (cd services/records && set -a && . /etc/ogen/records.env && set +a && uv run --no-dev python seed.py)
 (cd services/knowledge && set -a && . /etc/ogen/knowledge.env && set +a && uv run --no-dev python -c "import db; db.init_schema()")
