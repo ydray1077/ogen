@@ -53,6 +53,8 @@ th, td { text-align: start; padding: 8px; border-bottom: 1px solid var(--line); 
 .chip.incident { border-color: var(--danger); color: var(--danger); }
 td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 details summary { cursor: pointer; color: var(--accent); }
+.plan-steps { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.plan-steps > summary { font-weight: 600; font-size: 1.05rem; }
 button.small { padding: 3px 10px; font-size: .85rem; }
 .source-dialog { max-width: min(640px, 92vw); border: 1px solid var(--line); border-radius: 10px; padding: 0; background: var(--surface); color: var(--fg); }
 .source-dialog::backdrop { background: rgb(0 0 0 / .45); }

@@ -295,3 +295,18 @@ def test_handled_must_be_bool(respx_mock):
     llm = FakeLLM(json.dumps(analyze, ensure_ascii=False), DUTIES, RECOMMEND)
     run(llm)
     assert "סוגיה: אלימות (טופלה" not in llm.prompts[1]
+
+
+@respx.mock
+def test_duties_ranked_together_and_saved_in_that_order(respx_mock):
+    mixed = json.dumps({"lines": [
+        {"kind": "must_not", "text": "אסור להשאיר את תלמיד א' לבד", "chunk_id": 101, "entry": "2026-12-06"},
+        {"kind": "must", "text": "ליידע מיד את המנהל", "chunk_id": 101, "entry": "2026-12-06"},
+        {"kind": "must", "text": "לברר עם תלמיד ג' מה קרה", "chunk_id": 102, "entry": "2026-12-01"},
+    ]}, ensure_ascii=False)
+    save = mock_ok(respx_mock)
+    llm = FakeLLM(ANALYZE, mixed, RECOMMEND)
+    run(llm)
+    assert "must ו-must_not יחד" in llm.prompts[1]          # the prompt asks for one ranked list
+    lines = json.loads(save.calls.last.request.content)["lines"]
+    assert [l["kind"] for l in lines if l["kind"] != "draft"] == ["must_not", "must", "must"]
