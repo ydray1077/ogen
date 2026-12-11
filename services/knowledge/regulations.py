@@ -30,7 +30,7 @@ MAX_IMAGE_SIDE = 7_900     # Bedrock rejects images over 8000 px a side or 3.75 
 MAX_IMAGE_BYTES = 3_500_000
 MIN_PAGE_TEXT = 40
 READ_WORKERS = 4         # a PDF page with less text than this is treated as scanned and read as an image
-SECTION_LIMIT = 900
+SECTION_LIMIT = 450        # small sections: they stay close to the chapters a school writes
 
 IMAGES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp"}
 

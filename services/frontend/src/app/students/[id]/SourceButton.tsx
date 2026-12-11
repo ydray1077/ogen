@@ -12,7 +12,7 @@ export default function SourceButton({ line }: { line: PlanLine }) {
     <>
       <button type="button" className="secondary small" onClick={() => dialog.current?.showModal()}>
         {line.collection === "psychology" ? `מקור: ${line.publisher || line.circular_title}`
-          : line.collection === "regulations" ? `מקור בתקנון בית הספר, סעיף ${line.section}`
+          : line.collection === "regulations" ? "מקור בתקנון בית הספר"
           : <>מקור בחוזר מנכ&quot;ל {line.circular_number}</>}
       </button>
       <dialog ref={dialog} className="source-dialog"

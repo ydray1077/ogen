@@ -111,7 +111,7 @@ export default function PlanSection({ studentId, plan, canBuild }: { studentId: 
               {conflicts.map((c, i) => (
                 <div key={i} className="conflict">
                   <p style={{ margin: 0, fontWeight: 500 }}>{c.note}</p>
-                  <p className="muted" style={{ margin: 0 }}>בתקנון בית הספר, סעיף {c.school.section}:</p>
+                  <p className="muted" style={{ margin: 0 }}>בתקנון בית הספר{c.school.section_title ? ` (${c.school.section_title})` : ""}:</p>
                   <Quote side={c.school} />
                   <p className="muted" style={{ margin: 0 }}>
                     בחוזר מנכ&quot;ל {c.circular.circular_number}, סעיף {c.circular.section}
