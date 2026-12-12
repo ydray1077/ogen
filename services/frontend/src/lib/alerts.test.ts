@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALERT_KIND, ALERT_KIND_HELP, alertKindsFor, alertReason, alertStudentHref } from "./alerts.ts";
+import { ALERT_KIND, ALERT_KIND_HELP, alertKindsFor, alertReason, alertStudentHref, alertStudentLinks } from "./alerts.ts";
 
 test("red flag reasons: one phrase, several phrases, an incident type, both, the edited suffix", () => {
   assert.equal(alertReason("Red flag: למות"), "בתיעוד הופיע הביטוי ״למות״");
@@ -40,4 +40,12 @@ test("the kinds explained are the ones the user can receive", () => {
   assert.deepEqual(alertKindsFor(["alerts.receive", "alerts.red_flag"]), ["red_flag", "escalation", "rule"]);
   assert.deepEqual(alertKindsFor([]), []);
   for (const k of ["red_flag", "escalation", "rule"]) assert.ok(ALERT_KIND[k] && ALERT_KIND_HELP[k]);
+});
+
+test("student links: every student of the record, else the alert's student, else none", () => {
+  const two = [{ id: 4, name: "דנה לוי", class_name: "ח1" }, { id: 9, name: "רון כץ", class_name: "ח1" }];
+  assert.deepEqual(alertStudentLinks({ student_id: null, students: two }), [
+    { href: "/students/4", label: "לתיק של דנה לוי (ח1)" }, { href: "/students/9", label: "לתיק של רון כץ (ח1)" }]);
+  assert.deepEqual(alertStudentLinks({ student_id: 12 }), [{ href: "/students/12", label: "לתיק התלמיד" }]);
+  assert.deepEqual(alertStudentLinks({ student_id: null, students: [] }), []);
 });

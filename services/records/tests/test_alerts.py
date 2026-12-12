@@ -57,3 +57,11 @@ def test_close_old_red_flag_keeps_newer_version_open(client):
     open_now = client.get("/alerts?status=open", headers=as_staff(PRINCIPAL)).json()
     assert len(open_now) == 1
     assert "מרביץ לי בבית" in open_now[0]["reason"]
+
+
+def test_alerts_name_their_students(client):
+    """A red flag is raised on the record, so it lists everyone in it; the card links to each file."""
+    red_flag_incident(client)
+    data = client.get("/alerts?status=open", headers=as_staff(PRINCIPAL)).json()
+    assert sorted(s["id"] for s in data[0]["students"]) == [1, 2]
+    assert all(s["name"] and s["class_name"] for s in data[0]["students"])
