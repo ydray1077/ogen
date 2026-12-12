@@ -35,7 +35,7 @@ FIRST_DAY, LAST_DAY = date(2026, 9, 1), date(2026, 12, 3)      # Hanukkah break 
 NO_SCHOOL = [(date(2026, 9, 11), date(2026, 9, 13)),            # Rosh Hashana
              (date(2026, 9, 20), date(2026, 10, 4))]            # Yom Kippur through Sukkot
 CLASSES = ["ז1", "ז2", "ח1", "ח2", "ט1", "ט2"]
-CLASS_SIZE, FILES = 25, 76
+CLASS_SIZE, FILES = 25, 81
 FIRST_LOAD = 63      # scenarios in the yaml when the first schools were loaded, before the list kept their ids
 REVIEW_BEFORE = date(2026, 11, 26)      # files with nothing newer are reviewed; newer ones wait in the queue
 META_KEY = "demo_school"
@@ -201,6 +201,8 @@ def run(session: Session, now: datetime | None = None, seed: int = 2026) -> dict
         base = [start[w["same_as"].split(".")[0]] for w in sc["cast"].values() if w.get("same_as")]
         if sc.get("start") == "latest":          # its last entry falls on the last school day
             start[sc["id"]] = last
+        elif isinstance(sc.get("start"), int):   # a fixed school day
+            start[sc["id"]] = min(sc["start"], last)
         else:
             start[sc["id"]] = min(max(base) + sc.get("gap", 0), last) if base else rng.randint(0, last)
         for e in sc["entries"]:

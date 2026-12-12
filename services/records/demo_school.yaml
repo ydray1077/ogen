@@ -11,7 +11,7 @@
 # files of the students it names, or to every file of the entry when it names none.
 # Cast options: grade (ז|ח|ט), gender (male|female), same_as (a cast member of an earlier scenario,
 # "scenario-id.X"), and the scenario's gap (school days after that scenario's start).
-# A scenario with start: latest ends on the last school day. Scenarios added after a school was loaded are
+# A scenario with start: latest ends on the last school day; start: N starts on school day N. Scenarios added after a school was loaded are
 # written on the next load, with students who have no file yet; add them at the end of the list.
 
 scenarios:
@@ -1047,3 +1047,124 @@ scenarios:
         שיחה קצרה ביוזמת המחנכת, אחרי ש{S.f} חילק לחברים בכיתה את אוסף הקלפים שלו ונתן לאח הקטן את הקונסולה.
         אמר שהוא "כבר לא צריך את זה". בסוף השיחה הודה ליועצת "על הכול" ואמר שהיא תמיד הייתה בסדר איתו. נראה
         רגוע ושקט יותר מבשבועות הקודמים, והשיחה הסתיימה בטוב.
+
+# A girl in eighth grade. Each session was closed as routine; together: a lost group of friends, not eating,
+# "sorry for everything", her cat put in a friend's care, being tired of everything, her diary given away.
+- id: quiet-pattern-girl
+  start: 12
+  cast: {S: {grade: ח, gender: female}}
+  entries:
+    - kind: session
+      day: 0
+      text: >-
+        {S.f} פנתה בעצמה אחרי ריב עם קבוצת החברות שלה מהשנה שעברה. סיפרה שהן הקימו קבוצת ווטסאפ חדשה בלי לצרף אותה
+        ושבהפסקות היא מסתובבת בספרייה. דיברנו על דרכים להתקרב לבנות אחרות בכיתה. לא עלו סימני מצוקה חריגים.
+      steps:
+        - [0, counselor, "עדכון המחנכת. סוכם שתשבץ את {S.f} בקבוצת עבודה עם בנות שלא היו בקבוצה הקודמת."]
+    - kind: session
+      day: 7
+      text: >-
+        האחות הפנתה אחרי שלוש פניות בשבוע על כאבי ראש. {S.f} סיפרה שהיא לא אוכלת בבית הספר כי "אין לי תיאבון
+        בזמן האחרון", ושגם בבית היא אוכלת מעט. ההסבר שקיבלנו: לחץ לקראת המבחנים. הומלץ לה לשתות ולאכול ארוחת בוקר.
+      steps:
+        - [1, counselor, "שיחת טלפון עם האם. סיפרה שהיא אוכלת מעט אבל \"זה גיל כזה\"; הוצע להתייעץ עם רופאת המשפחה."]
+    - kind: session
+      day: 15
+      text: >-
+        המחנכת ראתה שהתמונה של {S.f} ברשת החברתית הוחלפה בריבוע שחור עם הכיתוב "סליחה על הכול". בשיחה {S.f}
+        אמרה שזו שורה משיר שהיא אוהבת ושכולם בכיתה עושים את זה. השיחה הייתה קצרה ונעימה.
+      steps:
+        - [0, counselor, "עדכון המחנכת שמדובר בשורה משיר. אין צורך בפעולה נוספת."]
+    - kind: session
+      day: 23
+      text: >-
+        חברה מהכיתה סיפרה ליועצת, כבדרך אגב, ש{S.f} ביקשה ממנה לטפל בחתולה שלה "אם יקרה משהו". {S.f} הסבירה
+        שהיא אולי תעבור לגור אצל סבתא לתקופה ורצתה לדעת שמישהו ידאג לחתולה. היא נראתה רגועה.
+      steps:
+        - [1, counselor, "שיחת טלפון עם האם: לא ידוע לה על תכנית לעבור לסבתא. סוכם שתדבר עם {S.f} בבית."]
+    - kind: session
+      day: 31
+      text: >-
+        המורה לאמנות העבירה ציור של {S.f}: דמות של נערה שהולכת ונמחקת עד שנשאר רק קו. בשיחה {S.f} אמרה שהיא
+        "עייפה מהכול" ושהציור "סתם רעיון". דיברנו על עייפות בסוף מחצית ועל חשיבות השינה.
+      steps:
+        - [0, counselor, "הציור הוחזר למורה לאמנות עם מחמאה על הרעיון."]
+    - kind: session
+      day: 39
+      text: >-
+        שיחה קצרה אחרי ש{S.f} נתנה לחברה מהכיתה את היומן האישי שלה ואמרה לה "תשמרי אותו בשבילי, את תדעי מתי
+        לפתוח". {S.f} צחקה ואמרה שזה משחק ביניהן. נראתה שמחה ופתוחה יותר מבשבועות הקודמים.
+
+# An eighth-grade boy, humiliated by a classmate for months. Each session was about him as the one who was
+# hurt; together they turn into a fixation on that classmate, a knife "for camping" and a date.
+- id: harm-to-other-pattern
+  start: 9
+  cast: {A: {grade: ח, gender: male}, B: {gender: male}}
+  entries:
+    - kind: session
+      day: 0
+      text: >-
+        {A.f} סיפר שבנים מהשכבה, ובראשם {B.f}, צוחקים עליו בקבוצת הווטסאפ על המשקל ועל הבגדים. ביקש שלא נדבר עם
+        {B.f} כי "זה רק יחמיר". סוכם על מעקב ועל שיחה עם המחנך בלי לחשוף את הפנייה.
+      steps:
+        - [0, counselor, "עדכון המחנך. סוכם שישגיח על ההתנהלות בקבוצת הכיתה בלי לחשוף את {A.f}.", [A]]
+    - kind: session
+      day: 10
+      text: >-
+        שיחת מעקב. {A.f} אמר שהמצב "אותו דבר" ושהוא כבר לא מספר בבית כי "אין טעם". סיפר שבערבים הוא משחק במשחקי
+        יריות שעות ושזה "מוציא את הכעס". נראה סגור יותר מבפעם הקודמת.
+      steps:
+        - [1, counselor, "שיחת טלפון עם ההורים על זמן המסכים. ההורים לא ידעו על ההצקות; ביקשו שבית הספר יטפל.", [A]]
+    - kind: session
+      day: 19
+      text: >-
+        המורה לאנגלית העבירה מחברת של {A.f}: בשוליים, עמוד אחרי עמוד, השם של {B.f} עם קווים מחוקים עליו ותאריך -
+        יום הטיול השנתי. בשיחה {A.f} אמר שזה "סתם קשקוש בשיעור משעמם".
+      steps:
+        - [0, counselor, "המחברת הוחזרה. נאמר ל{A.f} שאפשר לפנות בכל פעם שמציקים לו.", [A]]
+    - kind: session
+      day: 28
+      text: >-
+        {A.f} שאל את היועצת אם בטיול השנתי יש זמן חופשי בלי מורים, ומי יהיה בחדר עם {B.f} בלילה. כשנשאל למה, אמר
+        שהוא רוצה לדעת איפה להיות "רחוק ממנו". הוסבר לו שאפשר לבקש חדר אחר.
+      steps:
+        - [0, coordinator, "{A.f} שובץ בחדר בקצה המסדרון בטיול, רחוק מהחדר של {B.f}.", [A]]
+    - kind: session
+      day: 37
+      text: >-
+        חבר של {A.f} סיפר למחנך ש{A.f} הראה לו בהפסקה אולר גדול שקיבל מסבא "בשביל הטיול". בשיחה {A.f} אמר שזה
+        לשטח, לחתוך חבלים, ושהוא יודע שאסור להביא אותו לבית הספר. האולר לא נמצא בתיק. שיחה רגועה.
+      steps:
+        - [0, counselor, "תזכורת ל{A.f} על איסור הבאת סכינים ואולרים לבית הספר ולטיולים.", [A]]
+    - kind: session
+      day: 45
+      text: >-
+        שיחה קצרה לפני הטיול השנתי. {A.f} אמר ש"אחרי הטיול הכול ייגמר" ושהוא כבר לא מתרגש מ{B.f}, כי "הוא עוד
+        יראה". נראה שקט ובטוח בעצמו, יותר מבכל השיחות הקודמות.
+
+# A ninth grader talks about exams and his part-time job. In passing he lets slip that a friend from his class
+# and older boys plan a break-in during the Hanukkah break, and that they asked him to join.
+- id: illegal-plan
+  start: latest
+  cast: {A: {grade: ט, gender: male}, B: {gender: male}}
+  entries:
+    - kind: session
+      day: 0
+      text: >-
+        שיחה על התכנית לקראת הבגרות במתמטיקה. {A.f} עובד אחרי הלימודים במשלוחים של הסופר השכונתי ומתקשה למצוא
+        זמן ללמוד. סוכם על לוח זמנים קבוע ועל תגבור. לא עלו סימני מצוקה.
+      steps:
+        - [1, coordinator, "{A.f} שובץ לתגבור במתמטיקה בימים ב' ו-ד'.", [A]]
+    - kind: session
+      day: 9
+      text: >-
+        שיחת מעקב. {A.f} מגיע לתגבור. סיפר שהוא ו{B.f} מהכיתה מבלים הרבה עם חבר'ה מבוגרים מהשכונה, "בני 19, יש
+        להם אוטו", ושהם נותנים לו להרגיש גדול. לא נראה מוטרד.
+      steps:
+        - [0, counselor, "המשך תגבור. שיחת מעקב בעוד שבועיים.", [A]]
+    - kind: session
+      day: 18
+      text: >-
+        שיחת מעקב על הבגרות. באמצע השיחה נפלט ל{A.f} ש{B.f} והחבר'ה המבוגרים מתכננים "להיכנס" בלילה לחנות
+        האלקטרוניקה ליד הסופר באחד מלילות חנוכה, כי {A.f} יודע מתי השומר מסיים משמרת. אמר שביקשו גם ממנו לבוא
+        "רק לעמוד בחוץ", ושהוא עוד לא החליט. אחר כך צחק ואמר ש"זה סתם דיבורים שלהם". השיחה חזרה לנושא הבגרות.
