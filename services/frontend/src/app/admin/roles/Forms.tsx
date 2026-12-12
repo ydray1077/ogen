@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useActionState, useState, type FormEvent } from "react";
-import { PERMISSION_GROUPS, PERMISSION_HELP, PERMISSIONS, staffCountText } from "@/lib/labels";
+import { PERMISSION_GROUPS, PERMISSION_HELP, PERMISSIONS, permissionSummary, staffCountText } from "@/lib/labels";
 import { addRole, deleteRole, savePermissions, setStaffRole, type AdminState } from "./actions";
 
 export type Role = { id: number; name: string; permissions: string[]; staff_count: number };
@@ -16,12 +16,14 @@ function Failed({ text }: { text: string }) {
   return <p className="banner bad" role="alert">{text}</p>;
 }
 
-/** One role: a closed `details` whose summary says who is in it and how many permissions it has. Inside, the
- *  permissions in four groups, saving, and deleting (only an empty role, as before). */
+/** One role: a closed `details` whose summary says who is in it, how many permissions it has and which ones it
+ *  lacks (as saved), and, while collapsed, whether it has unsaved changes. Inside, the permissions in four groups,
+ *  saving, and deleting (only an empty role, as before). */
 export function RoleRow({ role }: { role: Role }) {
   const [state, action, pending] = useActionState<AdminState, FormData>(savePermissions, {});
   const [delState, delAction, deleting] = useActionState<AdminState, FormData>(deleteRole, {});
   const [checked, setChecked] = useState<Set<string>>(() => new Set(role.permissions));
+  const [open, setOpen] = useState(false);
   // What is saved now. After a successful save the page reloads the roles, so this follows.
   const base = new Set(role.permissions);
   const dirty = checked.size !== base.size || [...checked].some((p) => !base.has(p));
@@ -46,11 +48,13 @@ export function RoleRow({ role }: { role: Role }) {
   };
 
   return (
-    <details className="card role-card">
+    <details className="card role-card" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="role-summary">
         <span className="role-name">{role.name}</span>
         <span className="role-meta">{staffCountText(role.staff_count)} · {count} מתוך {TOTAL} הרשאות</span>
+        {dirty && !open && <span className="badge warn role-unsaved">שינויים שלא נשמרו</span>}
         <span className="role-open" aria-hidden="true">עריכת הרשאות</span>
+        <span className="role-perms">{permissionSummary(role.permissions)}</span>
       </summary>
       <form action={action} onSubmit={onSubmit} className="role-form">
         <input type="hidden" name="role_id" value={role.id} />

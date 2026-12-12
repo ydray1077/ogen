@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   countText, describeRule, errorText, levelLabel, levelOption, noReviewRightsText, PERMISSION_GROUPS, PERMISSION_HELP, PERMISSIONS,
-  ruleProblem, rulePreview, RULE_RANGE_ERROR, staffCountText, whyText,
+  hasSameRule, permissionSummary, ruleProblem, rulePreview, RULE_RANGE_ERROR, RULES_WHEN, staffCountText, whyText, type Rule,
 } from "./labels.ts";
 
 test("the general 422 text says nothing about step dates", () => {
@@ -31,9 +31,52 @@ test("rules: the list text and the live preview, with one in the singular", () =
   assert.equal(describeRule({ kind: "count", params: { type: "threat", n: 3, days: 30 } }), "לפחות 3 אירועים מסוג איום לאותו תלמיד, בתוך 30 ימים");
   assert.equal(describeRule({ kind: "count", params: { type: "threat", n: 1, days: 1 } }), "לפחות אירוע אחד מסוג איום לאותו תלמיד, בתוך יום אחד");
   assert.equal(describeRule({ kind: "level", params: { min_level: 3 } }), 'תלמיד שעולה לרמת סיכון "בסיכון" ומעלה');
-  assert.equal(rulePreview({ kind: "type", params: { type: "harassment" } }), "תקבלו התראה בכל פעם שמתועד אירוע מסוג הטרדה, על כל תלמיד שמופיע בו.");
-  assert.equal(rulePreview({ kind: "count", params: { type: "violence", n: 2, days: 14 } }), "תקבלו התראה כשלתלמיד אחד יהיו 2 אירועים מסוג אלימות בתוך 14 ימים.");
-  assert.equal(rulePreview({ kind: "level", params: { min_level: 4 } }), 'תקבלו התראה כשרמת הסיכון של תלמיד תעלה ל"חייב התערבות" ומעלה.');
+  assert.equal(rulePreview({ kind: "type", params: { type: "harassment" } }), "תקבלו התראה על כל אירוע חדש מסוג הטרדה, אחת לכל תלמיד שמופיע בו.");
+  assert.equal(rulePreview({ kind: "count", params: { type: "violence", n: 2, days: 14 } }),
+    "תקבלו התראה כשתלמיד יגיע ל־2 אירועים מסוג אלימות בתוך 14 ימים. אירועים נוספים באותה תקופה לא ישלחו התראה נוספת.");
+  assert.equal(rulePreview({ kind: "count", params: { type: "threat", n: 1, days: 1 } }),
+    "תקבלו התראה כשתלמיד יגיע לאירוע אחד מסוג איום בתוך יום אחד. אירועים נוספים באותה תקופה לא ישלחו התראה נוספת.");
+  assert.equal(rulePreview({ kind: "level", params: { min_level: 4 } }),
+    'תקבלו התראה כשבדיקת הערכה תעלה את רמת הסיכון של תלמיד ל"חייב התערבות" ומעלה, ולא שוב כל עוד היא נשארת שם.');
+});
+
+test("the page's one sentence on when a rule fires: per student, once when the condition starts to hold", () => {
+  assert.match(RULES_WHEN, /כל תלמיד בבית הספר בנפרד/);
+  assert.match(RULES_WHEN, /ולא שוב כל עוד המצב רק נמשך/);
+  assert.doesNotMatch(RULES_WHEN, /בכל פעם|פעם אחת/);
+  const kinds: Pick<Rule, "kind" | "params">[] = [{ kind: "type", params: { type: "violence" } },
+    { kind: "count", params: { type: "violence", n: 3, days: 30 } }, { kind: "level", params: { min_level: 3 } }];
+  for (const r of kinds) assert.doesNotMatch(rulePreview(r), /בכל פעם|פעם אחת/);
+});
+
+test("an identical rule is found; the server's 30-day default counts as 30", () => {
+  const mine: Pick<Rule, "kind" | "params">[] = [
+    { kind: "count" as const, params: { type: "violence", n: 3, days: 30 } },
+    { kind: "type" as const, params: { type: "threat" } },
+    { kind: "level" as const, params: { min_level: 3 } },
+  ];
+  assert.equal(hasSameRule(mine, { kind: "count", params: { type: "violence", n: "3", days: "30" } }), true);
+  assert.equal(hasSameRule([{ kind: "count", params: { type: "violence", n: 3 } }], { kind: "count", params: { type: "violence", n: 3, days: 30 } }), true);
+  assert.equal(hasSameRule(mine, { kind: "count", params: { type: "violence", n: 3, days: 14 } }), false);
+  assert.equal(hasSameRule(mine, { kind: "count", params: { type: "threat", n: 3, days: 30 } }), false);
+  assert.equal(hasSameRule(mine, { kind: "type", params: { type: "threat" } }), true);
+  assert.equal(hasSameRule(mine, { kind: "type", params: { type: "violence" } }), false);
+  assert.equal(hasSameRule(mine, { kind: "level", params: { min_level: "3" } }), true);
+  assert.equal(hasSameRule(mine, { kind: "level", params: { min_level: 2 } }), false);
+  assert.equal(hasSameRule([], { kind: "type", params: { type: "threat" } }), false);
+});
+
+test("a role's summary names what it lacks, everything, or (when more than five are missing) what it has", () => {
+  const all = Object.keys(PERMISSIONS);
+  assert.equal(permissionSummary(all), "כל ההרשאות");
+  assert.equal(permissionSummary(all.filter((k) => !["roles.manage", "assessment.review", "session.create"].includes(k))),
+    "בלי: תיעוד שיחה, בדיקת הערכות, ניהול תפקידים והרשאות");
+  assert.equal(permissionSummary(all.filter((k) => k !== "school.manage")), "בלי: ניהול תקנון בית הספר");
+  assert.equal(permissionSummary(["roles.manage", "student.view"]), "כולל: צפייה בתיקי תלמידים, ניהול תפקידים והרשאות");
+  assert.equal(permissionSummary(all.slice(0, 6)), "בלי: " + all.slice(6).map((k) => PERMISSIONS[k]).join(", "));
+  assert.equal(permissionSummary(all.slice(0, 5)), "כולל: " + all.slice(0, 5).map((k) => PERMISSIONS[k]).join(", "));
+  assert.equal(permissionSummary([]), "אין הרשאות");
+  assert.equal(permissionSummary(["unknown.permission"]), "אין הרשאות");
 });
 
 test("count rule limits match the server's (1-50 events, 1-365 days)", () => {

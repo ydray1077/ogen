@@ -9,14 +9,16 @@ import CloseForm from "./CloseForm";
 
 const NO_STUDENT = "הדגל נשלח על התיעוד עצמו. התיעוד מסומן \"דגל אדום\" ביומן של כל תלמיד שמופיע בו.";
 
-function AlertCard({ a, closed, canReview, onClosed }: { a: Alert; closed: boolean; canReview: boolean; onClosed: () => void }) {
+function AlertCard({ a, closed, canReview, age, onClosed }: {
+  a: Alert; closed: boolean; canReview: boolean; age: string | null; onClosed: () => void;
+}) {
   const href = alertStudentHref(a);
   const flag = a.kind === "red_flag";
   return (
     <article className={flag ? "card alert-card is-urgent" : "card alert-card"} aria-labelledby={`alert-${a.id}`}>
       <p className="row-line" id={`alert-${a.id}`}>
         <span className={alertBadgeClass(a.kind)}>{ALERT_KIND[a.kind] ?? a.kind}</span>
-        <span className="row-meta">{fmtDate(a.created_at)}</span>
+        <span className="row-meta">{fmtDate(a.created_at)}{age && <> · <span className="alert-age">{age}</span></>}</span>
       </p>
       <p className="alert-reason">{alertReason(a.reason)}</p>
       {href ? <p><Link href={href} className="forward">לתיק התלמיד</Link></p>
@@ -27,14 +29,17 @@ function AlertCard({ a, closed, canReview, onClosed }: { a: Alert; closed: boole
       {flag && (closed
         ? <p className="banner ok" role="status">הדגל נסגר אצל כל מי שקיבל אותו.</p>
         : canReview ? <CloseForm id={a.id} onClosed={onClosed} />
-        : <p className="card-sub">סגירת דגל אדום שמורה לאנשי צוות עם הרשאת &quot;בדיקת הערכות&quot;.</p>)}
+        : <p className="card-sub">סגירת דגל אדום נעשית בידי אנשי צוות שקיבלו הרשאת &apos;בדיקת הערכות&apos;.</p>)}
     </article>
   );
 }
 
 /** The open alerts, red flags first. Closing a red flag and the review queue link need "assessment.review". A red flag just closed here stays in its place, with the success message,
- *  until the next page load (the refreshed list from the server no longer has it). */
-export default function AlertList({ alerts, canReview, canRules }: { alerts: Alert[]; canReview: boolean; canRules: boolean }) {
+ *  until the next page load (the refreshed list from the server no longer has it). `ages` (from the server) holds
+ *  each alert's age in words, or null when it is a week old or less. */
+export default function AlertList({ alerts, canReview, canRules, ages }: {
+  alerts: Alert[]; canReview: boolean; canRules: boolean; ages: Record<number, string | null>;
+}) {
   const [closed, setClosed] = useState<Alert[]>([]);
   const ids = new Set(alerts.map((a) => a.id));
   const gone = closed.filter((c) => !ids.has(c.id));
@@ -61,7 +66,7 @@ export default function AlertList({ alerts, canReview, canRules }: { alerts: Ale
     <ul className="alert-list">
       {shown.map((a) => (
         <li key={a.id}>
-          <AlertCard a={a} closed={closed.some((c) => c.id === a.id)} canReview={canReview}
+          <AlertCard a={a} closed={closed.some((c) => c.id === a.id)} canReview={canReview} age={ages[a.id] ?? null}
             onClosed={() => setClosed((c) => (c.some((x) => x.id === a.id) ? c : [...c, a]))} />
         </li>
       ))}

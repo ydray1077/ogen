@@ -68,7 +68,7 @@ export const PERMISSION_HELP: Record<string, string> = {
   "steps.record": "הוספת צעד שננקט לאירוע או לשיחה בתיק התלמיד.",
   "student.view": "רשימת התלמידים, תיקים, תוכניות פעולה ותקנון בית הספר. כל פתיחת תיק נרשמת.",
   "plan.create": "בניית תוכנית פעולה ותוכנית מעודכנת בתיק התלמיד.",
-  "assessment.review": "אישור או שינוי של רמת הסיכון שהמערכת הציעה, וסגירת דגלים אדומים. בלי בדיקה, רמת הסיכון בתיק לא מתעדכנת.",
+  "assessment.review": "אישור או שינוי של הערכות הסיכון בתור הבדיקה, וסגירת התראות דגל אדום. בלי בדיקה, רמת הסיכון בתיק לא מתעדכנת.",
   "alerts.receive": "קבלת התראות הסלמה, והגדרת כללי התראה אישיים.",
   "alerts.red_flag": "התראה מיידית כשמופיע בתיעוד ביטוי מסוכן או אירוע מסוג \"חשש לפגיעה עצמית\".",
   "roles.manage": "עריכת הדף הזה: תפקידים, הרשאות ושיוך אנשי צוות.",
@@ -83,6 +83,21 @@ export const PERMISSION_GROUPS: { title: string; keys: string[] }[] = [
   { title: "ניהול", keys: ["roles.manage", "school.manage"] },
 ];
 
+/** The line under a role's name on the roles page, from its saved permissions: which ones it lacks ("בלי: …"),
+ *  "כל ההרשאות" when none, or, when more than five are missing, the ones it has ("כולל: …"). */
+export function permissionSummary(perms: string[]): string {
+  const keys = Object.keys(PERMISSIONS);
+  const has = new Set(perms);
+  const names = (ks: string[]) => ks.map((k) => PERMISSIONS[k]).join(", ");
+  const missing = keys.filter((k) => !has.has(k));
+  if (missing.length === 0) return "כל ההרשאות";
+  if (missing.length > 5) {
+    const granted = keys.filter((k) => has.has(k));
+    return granted.length > 0 ? `כולל: ${names(granted)}` : "אין הרשאות";
+  }
+  return `בלי: ${names(missing)}`;
+}
+
 /** "אין אנשי צוות" / "איש צוות אחד" / "{n} אנשי צוות". */
 export const staffCountText = (n: number) => (n === 0 ? "אין אנשי צוות" : countText(n, "איש צוות אחד", "אנשי צוות"));
 
@@ -94,7 +109,6 @@ export const noReviewRightsText = (role: string) =>
 export type Rule = { id: number; kind: "type" | "count" | "level"; params: Record<string, string | number> };
 
 const ruleType = (p: Rule["params"]) => INCIDENT_TYPES[String(p.type)] ?? String(p.type);
-const eventsText = (n: unknown) => (Number(n) === 1 ? "אירוע אחד" : `${n} אירועים`);
 const daysText = (d: unknown) => (Number(d) === 1 ? "יום אחד" : `${d} ימים`);
 const ruleDays = (p: Rule["params"]) => p.days ?? 30;
 
@@ -109,15 +123,36 @@ export function describeRule(r: Pick<Rule, "kind" | "params">): string {
   return `תלמיד שעולה לרמת סיכון "${LEVELS[Number(p.min_level)] ?? p.min_level}" ומעלה`;
 }
 
-/** The live line above "הוספת הכלל": what the rule being written will do. */
+/** When a personal rule fires, as the records service evaluates it (services/records/rules.py): per student, on
+ *  the record, edit or review that makes the condition true, and not again while it merely stays true. */
+export const RULES_WHEN =
+  "כל כלל בודק כל תלמיד בבית הספר בנפרד, ומתריע רק לכם ברגע שתיעוד חדש, עריכה של תיעוד או בדיקת הערכה גורמים "
+  + "לתנאי שלו להתקיים, ולא שוב כל עוד המצב רק נמשך.";
+
+/** The live line above "הוספת הכלל": what the rule being written will do (in the terms of RULES_WHEN). */
 export function rulePreview(r: Pick<Rule, "kind" | "params">): string {
   const p = r.params;
-  if (r.kind === "type") return `תקבלו התראה בכל פעם שמתועד אירוע מסוג ${ruleType(p)}, על כל תלמיד שמופיע בו.`;
+  if (r.kind === "type") return `תקבלו התראה על כל אירוע חדש מסוג ${ruleType(p)}, אחת לכל תלמיד שמופיע בו.`;
   if (r.kind === "count") {
-    return `תקבלו התראה כשלתלמיד אחד יהיו ${eventsText(p.n)} מסוג ${ruleType(p)} בתוך ${daysText(ruleDays(p))}.`;
+    const reach = Number(p.n) === 1 ? "לאירוע אחד" : `ל־${p.n} אירועים`;
+    return `תקבלו התראה כשתלמיד יגיע ${reach} מסוג ${ruleType(p)} בתוך ${daysText(ruleDays(p))}. `
+      + "אירועים נוספים באותה תקופה לא ישלחו התראה נוספת.";
   }
-  return `תקבלו התראה כשרמת הסיכון של תלמיד תעלה ל"${LEVELS[Number(p.min_level)] ?? p.min_level}" ומעלה.`;
+  return `תקבלו התראה כשבדיקת הערכה תעלה את רמת הסיכון של תלמיד ל"${LEVELS[Number(p.min_level)] ?? p.min_level}" ומעלה, `
+    + "ולא שוב כל עוד היא נשארת שם.";
 }
+
+/** The parts that make two rules the same (as the server stores them: a count rule's days default to 30). */
+function ruleKey(r: Pick<Rule, "kind" | "params">): string {
+  const p = r.params;
+  if (r.kind === "count") return `count:${p.type}:${Number(p.n)}:${Number(ruleDays(p))}`;
+  if (r.kind === "level") return `level:${Number(p.min_level)}`;
+  return `type:${p.type}`;
+}
+
+/** Whether the user already has a rule identical to the one being written. */
+export const hasSameRule = (rules: Pick<Rule, "kind" | "params">[], r: Pick<Rule, "kind" | "params">) =>
+  rules.some((x) => x.kind === r.kind && ruleKey(x) === ruleKey(r));
 
 export const RULE_RANGE_ERROR = "הכלל לא נוסף: מספר האירועים צריך להיות בין 1 ל־50, ומספר הימים בין 1 ל־365.";
 

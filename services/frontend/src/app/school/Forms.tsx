@@ -30,7 +30,7 @@ export function UploadForm({ replacing, current }: { replacing: boolean; current
         <label htmlFor="regulations-file" className="button secondary file-button">בחירת קובץ</label>
         <span id="file-chosen" className={chosen ? "file-name" : "file-name muted"} dir="auto">{chosen ?? "לא נבחר קובץ"}</span>
       </div>
-      <p className="field-help" id="file-formats">סוגי קבצים: PDF, ‏DOCX, ‏MD או תמונה (PNG, ‏JPG). עד 10 מ״ב.</p>
+      <p className="field-help" id="file-formats">סוגי קבצים: PDF, ‏DOCX, קובץ טקסט (MD) או תמונה (PNG, ‏JPG). עד 10 מ״ב.</p>
       <div className="actions">
         <button type="submit" disabled={pending} aria-busy={pending || undefined}>
           {pending ? "קוראים את התקנון… (עד שתי דקות)" : replacing ? "החלפת התקנון" : "העלאת התקנון"}
