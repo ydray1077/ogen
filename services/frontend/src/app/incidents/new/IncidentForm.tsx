@@ -94,7 +94,7 @@ export default function IncidentForm({ students, kinds }: { students: Student[];
           <div className="chips">
             {picked.map((id) => {
               const s = students.find((x) => x.id === id)!;
-              return <button type="button" className="chip secondary" key={id} onClick={() => toggle(id)}>{s.name} ✕</button>;
+              return <button type="button" className="chip-remove" key={id} onClick={() => toggle(id)}>{s.name} ✕</button>;
             })}
           </div>
         )}

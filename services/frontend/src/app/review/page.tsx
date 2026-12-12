@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import Forbidden from "@/components/Forbidden";
 import Nav from "@/components/Nav";
 import { currentUser } from "@/lib/auth";
 import { DIMENSIONS, fmtDate, LEVELS } from "@/lib/labels";
@@ -6,10 +8,12 @@ import { call, type QueueItem } from "@/lib/records";
 import { retryAssessment } from "./actions";
 import ReviewForm from "./ReviewForm";
 
+export const metadata: Metadata = { title: "תור בדיקה" };
+
 export default async function ReviewQueue() {
   const me = await currentUser();
   if (!me.permissions.includes("assessment.review")) {
-    return (<><Nav me={me} /><main><p className="banner bad">אין לך הרשאה לפעולה הזו</p></main></>);
+    return (<><Nav me={me} /><main><Forbidden permission="assessment.review" /></main></>);
   }
   const items = await call<QueueItem[]>("/review/queue", { staffId: me.staff_id });
   return (
@@ -17,7 +21,7 @@ export default async function ReviewQueue() {
       <Nav me={me} />
       <main>
         <h1>תור בדיקה</h1>
-        <p className="muted">הערכות שה-AI הציע וממתינות לאישור או לשינוי של איש מקצוע. רמת התלמיד משתנה רק אחרי הבדיקה.</p>
+        <p className="muted">הערכות סיכון שהמערכת הציעה וממתינות לאישור או לשינוי. רמת הסיכון בתיק משתנה רק אחרי הבדיקה.</p>
         {items.length === 0 && <p className="muted">אין הערכות שממתינות לבדיקה.</p>}
         {items.map((a) => (
           <article key={a.id} className="card" style={{ display: "grid", gap: 10 }}>
@@ -34,7 +38,7 @@ export default async function ReviewQueue() {
             ) : (
               <>
                 <div>
-                  <span className="chip">הצעת AI: {a.level} · {LEVELS[a.level ?? 1]}</span>{" "}
+                  <span className="chip">הצעת המערכת: {LEVELS[a.level ?? 1]}</span>{" "}
                   {a.escalate && <span className="chip incident">הוסלם להנהלה</span>}{" "}
                 </div>
                 {a.why && a.why.length > 0 && (

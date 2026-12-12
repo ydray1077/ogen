@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import Forbidden from "@/components/Forbidden";
 import Nav from "@/components/Nav";
 import { currentUser } from "@/lib/auth";
 import { fmtDate } from "@/lib/labels";
@@ -5,10 +7,12 @@ import { modeLabel } from "@/lib/plan";
 import { call, RecordsError, type Regulations } from "@/lib/records";
 import { RemoveForm, UploadForm } from "./Forms";
 
+export const metadata: Metadata = { title: "תקנון בית הספר" };
+
 export default async function SchoolProfile() {
   const me = await currentUser();
   if (!me.permissions.includes("student.view")) {
-    return (<><Nav me={me} /><main><p className="banner bad">אין לך הרשאה לפעולה הזו</p></main></>);
+    return (<><Nav me={me} /><main><Forbidden permission="student.view" /></main></>);
   }
   const canManage = me.permissions.includes("school.manage");
   let regs: Regulations | null = null;
@@ -23,8 +27,8 @@ export default async function SchoolProfile() {
       <Nav me={me} />
       <main>
         <header className="feature-band">
-          <h1>פרופיל בית הספר</h1>
-          <p>המסמכים של בית הספר שעליהם נשענות תוכניות הפעולה, לצד חוזרי המנכ&quot;ל.</p>
+          <h1>תקנון בית הספר</h1>
+          <p>המסמך של בית הספר שעליו נשענות תוכניות הפעולה, לצד חוזרי המנכ״ל.</p>
         </header>
         <section className="card school-regs" style={{ display: "grid", gap: 12 }}>
           <h2 style={{ margin: 0 }}>תקנון בית הספר</h2>

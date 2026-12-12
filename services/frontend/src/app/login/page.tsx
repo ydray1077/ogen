@@ -5,7 +5,7 @@ import { login, type LoginState } from "./actions";
 export default function LoginPage() {
   const [state, action, pending] = useActionState<LoginState, FormData>(login, {});
   return (
-    <main>
+    <main className="auth">
       <h1>כניסה לעוגן</h1>
       <form action={action} className="card">
         <label>אימייל<input id="email" name="email" type="email" required dir="ltr" autoComplete="username" /></label>

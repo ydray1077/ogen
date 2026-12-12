@@ -30,7 +30,7 @@ export function RemoveForm() {
   return (
     <form action={action}
       onSubmit={(e) => { if (!confirm("להסיר את התקנון? התוכניות החדשות ייבנו לפי חוזרי המנכ\"ל בלבד.")) e.preventDefault(); }}>
-      <button type="submit" className="secondary" disabled={pending}>{pending ? "מסיר…" : "הסרת התקנון"}</button>
+      <button type="submit" className="danger" disabled={pending}>{pending ? "מסיר…" : "הסרת התקנון"}</button>
       {state.error && <p className="banner bad" role="alert">{state.error}</p>}
       {state.ok && <p className="banner ok" role="status">{state.ok}</p>}
     </form>

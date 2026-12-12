@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { stepErrorText } from "./steps.ts";
+import { errorText } from "./labels.ts";
 
 test("422 on a step explains text and date", () => {
   assert.match(stepErrorText(422, "VALIDATION"), /תאריך/);
@@ -13,5 +14,5 @@ test("step not found or student no longer on the entry are explained", () => {
 });
 
 test("other errors fall back to the general text", () => {
-  assert.equal(stepErrorText(403, "FORBIDDEN"), "אין לך הרשאה לפעולה הזו");
+  assert.equal(stepErrorText(403, "FORBIDDEN"), errorText(403));
 });

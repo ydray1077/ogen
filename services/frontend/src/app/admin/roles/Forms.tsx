@@ -39,7 +39,7 @@ export function RoleRow({ role }: { role: Role }) {
       {role.staff_count === 0 && (
         <form action={delAction}>
           <input type="hidden" name="role_id" value={role.id} />
-          <button type="submit" className="secondary small">מחיקת התפקיד</button> <Status s={delState} />
+          <button type="submit" className="danger small">מחיקת התפקיד</button> <Status s={delState} />
         </form>
       )}
     </article>

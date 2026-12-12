@@ -1,13 +1,17 @@
+import type { Metadata } from "next";
+import Forbidden from "@/components/Forbidden";
 import Nav from "@/components/Nav";
 import { currentUser } from "@/lib/auth";
 import { call, type Student } from "@/lib/records";
 import IncidentForm from "./IncidentForm";
 
+export const metadata: Metadata = { title: "תיעוד חדש" };
+
 export default async function NewIncident() {
   const me = await currentUser();
   const kinds = (["incident", "session"] as const).filter((k) => me.permissions.includes(`${k}.create`));
   if (kinds.length === 0) {
-    return (<><Nav me={me} /><main><p className="banner bad">אין לך הרשאה לפעולה הזו</p></main></>);
+    return (<><Nav me={me} /><main><Forbidden /></main></>);
   }
   const students = await call<Student[]>("/students", { staffId: me.staff_id });
   return (

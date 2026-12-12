@@ -1,9 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import Forbidden from "@/components/Forbidden";
 import Nav from "@/components/Nav";
 import { currentUser } from "@/lib/auth";
 import { fmtDate } from "@/lib/labels";
 import { call, RecordsError, type Alert } from "@/lib/records";
 import CloseForm from "./CloseForm";
+
+export const metadata: Metadata = { title: "התראות" };
 
 const KIND: Record<string, string> = { red_flag: "דגל אדום", escalation: "הסלמה", rule: "כלל" };
 
@@ -22,8 +26,7 @@ export default async function Alerts() {
     <>
       <Nav me={me} />
       <main>
-        <h1>התראות פתוחות</h1>
-        {forbidden && <p className="banner bad">אין לך הרשאה לפעולה הזו</p>}
+        {forbidden ? <Forbidden /> : <h1>התראות פתוחות</h1>}
         {!forbidden && alerts.length === 0 && <p className="muted">אין התראות פתוחות.</p>}
         {alerts.map((a) => (
           <article key={a.id} className="card" style={{ display: "grid", gap: 8 }}>

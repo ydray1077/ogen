@@ -1,0 +1,39 @@
+// Ordering and choices for the home page. Pure, so they are tested without a server.
+import type { Alert, QueueItem, Student } from "./records.ts";
+import { recordLabel } from "./nav.ts";
+
+const time = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : -Infinity);
+
+/** Students at level 3 and 4: level 4 first, then the newest to reach their level. */
+export function attentionStudents(students: Student[]): Student[] {
+  return students
+    .filter((s) => (s.level ?? 0) >= 3)
+    .sort((a, b) => (b.level ?? 0) - (a.level ?? 0) || time(b.level_since) - time(a.level_since) || a.name.localeCompare(b.name, "he"));
+}
+
+/** Review queue order: escalations first, then the system's level high to low, then oldest first. Failed ones last. */
+export function sortQueue(items: QueueItem[]): QueueItem[] {
+  return [...items].sort((a, b) =>
+    Number(a.status === "failed") - Number(b.status === "failed")
+    || Number(Boolean(b.escalate)) - Number(Boolean(a.escalate))
+    || (b.level ?? 0) - (a.level ?? 0)
+    || time(a.created_at) - time(b.created_at));
+}
+
+/** Red flags first, then newest first. */
+export function sortAlerts(alerts: Alert[]): Alert[] {
+  return [...alerts].sort((a, b) => Number(b.kind === "red_flag") - Number(a.kind === "red_flag") || time(b.created_at) - time(a.created_at));
+}
+
+export type Primary = { href: string; label: string };
+
+/** The one main button on the home page: the first rule that holds. `queue` is null when the queue did not load. */
+export function homePrimary(perms: string[], queue: number | null): Primary | null {
+  if (perms.includes("roles.manage")) return { href: "/admin/roles", label: "תפקידים והרשאות" };
+  if (perms.includes("assessment.review") && queue)
+    return { href: "/review", label: queue === 1 ? "לבדיקת הערכה אחת" : `לבדיקת ${queue} הערכות` };
+  const rec = recordLabel(perms);
+  if (rec) return { href: "/incidents/new", label: rec };
+  if (perms.includes("student.view")) return { href: "/students", label: "לרשימת התלמידים" };
+  return null;
+}
