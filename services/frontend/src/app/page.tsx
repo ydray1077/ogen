@@ -6,7 +6,7 @@ import { currentUser } from "@/lib/auth";
 import { attempt, openAlerts, reviewQueue, type Loaded } from "@/lib/data";
 import { ALERT_KIND, alertReason, alertStudentHref } from "@/lib/alerts";
 import { attentionStudents, homePrimary, showsReviewNote, sortAlerts, sortQueue, waitingOnly } from "@/lib/home";
-import { countText, DIMENSIONS, fmtDate, fmtDay, levelLabel, noReviewRightsText, whyText } from "@/lib/labels";
+import { countText, fmtDate, fmtDay, levelLabel, noReviewRightsText, whyLine } from "@/lib/labels";
 import { failedText } from "@/lib/review";
 import { canSeeAlerts } from "@/lib/nav";
 import { call, type Alert, type QueueItem, type Student } from "@/lib/records";
@@ -80,7 +80,7 @@ function ReviewCard({ queue }: { queue: Loaded<QueueItem[]> }) {
                     {a.escalate && <span className="badge warn">המלצה להסלמה</span>}
                   </p>
                   {a.why && a.why.length > 0 && (
-                    <p className="row-meta">{DIMENSIONS[a.why[0].dimension] ?? a.why[0].dimension}: {whyText(a.why[0].text)}</p>
+                    <p className="row-meta">{whyLine(a.why[0])}</p>
                   )}
                 </li>
               ))}

@@ -45,6 +45,33 @@ export const DIMENSIONS: Record<string, string> = {
   red_flag_signs: "סימני סכנה", protective_factors: "גורמים מגנים",
 };
 
+/** The label before one reason in "למה סומן". Most reasons of the model's dimensions are a quote from the records
+ *  (a description of the event, even when the student was the one hurt), so the label names what the quote shows. */
+const WHY_LABELS: Record<string, string> = {
+  frequency: "תדירות", trend: "מגמה", severity: "חומרת האירוע", role: "התפקיד באירוע",
+  red_flag_signs: "סימני סכנה", protective_factors: "גורמים מגנים",
+};
+
+/** The dimensions whose reason is a quote from the records (see services/agent/risk_math.py, why()). */
+const QUOTED = new Set(["severity", "role", "red_flag_signs", "protective_factors"]);
+
+/** One reason, ready to show: "{label}: {text}", the text in ״…״ when it is a quote from the records (the one
+ *  reason that is not, "דגל אדום ברשומה מ-…", is written by the system). */
+export function whyParts(w: { dimension: string; text: string }): { label: string; text: string; quoted: boolean } {
+  const text = whyText(w.text);
+  return {
+    label: WHY_LABELS[w.dimension] ?? DIMENSIONS[w.dimension] ?? w.dimension,
+    text,
+    quoted: QUOTED.has(w.dimension) && !text.startsWith("דגל אדום"),
+  };
+}
+
+/** A reason as one line of text: "חומרת האירוע: ״…״". */
+export const whyLine = (w: { dimension: string; text: string }) => {
+  const p = whyParts(w);
+  return `${p.label}: ${p.quoted ? `״${p.text}״` : p.text}`;
+};
+
 export const ASSESSMENT_STATUS: Record<string, string> = {
   pending: "המערכת מעריכה (עד שתי דקות)", pending_review: "ממתינה לבדיקה", confirmed: "אושרה בבדיקה", changed: "שונתה בבדיקה",
   failed: "ההערכה לא הושלמה", superseded: "הוחלפה בהערכה חדשה",
@@ -137,6 +164,10 @@ export function rulePreview(r: Pick<Rule, "kind" | "params">): string {
     const reach = Number(p.n) === 1 ? "לאירוע אחד" : `ל־${p.n} אירועים`;
     return `תקבלו התראה כשתלמיד יגיע ${reach} מסוג ${ruleType(p)} בתוך ${daysText(ruleDays(p))}. `
       + "אירועים נוספים באותה תקופה לא ישלחו התראה נוספת.";
+  }
+  // Every level is 1 or more: a level-1 rule fires only on a student's first level (services/records/rules.py).
+  if (Number(p.min_level) === 1) {
+    return "תקבלו התראה כשבדיקת הערכה קובעת לתלמיד רמת סיכון בפעם הראשונה, בכל רמה. בבדיקות הבאות שלו לא תישלח התראה.";
   }
   return `תקבלו התראה כשבדיקת הערכה תעלה את רמת הסיכון של תלמיד ל"${LEVELS[Number(p.min_level)] ?? p.min_level}" ומעלה, `
     + "ולא שוב כל עוד היא נשארת שם.";

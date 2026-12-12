@@ -90,6 +90,19 @@ export function uploadProblem(name: string, size: number): string | null {
   return null;
 }
 
+/** The line under the current regulations: plans are built once and never rebuilt by themselves, so the ones
+ *  built before the upload (date and time, as shown above it) do not include it. */
+export const oldPlansNote = (uploaded: string) =>
+  `תוכניות שנבנו לפני ${uploaded} אינן כוללות את התקנון. כדי לכלול אותו, בנו תוכנית מעודכנת בתיק התלמיד.`;
+
+/** The reason next to the disabled upload button while no file is chosen. */
+export const chooseFirstText = (replacing: boolean) => (replacing ? "בחרו קובץ כדי להחליף." : "בחרו קובץ כדי להעלות.");
+
+/** A file name inside plain text (a confirm dialog), isolated and laid out left to right as in a file manager:
+ *  the name, then ".pdf" right after it, instead of "pdf." on the far side ("pdf.תקנון"). In the page itself a
+ *  <bdi dir="ltr"> (the FileName component) does the same. */
+export const isolateName = (name: string) => `⁦${name}⁩`;
+
 /** How the system reads the regulations, chosen by their length when they were uploaded. */
 export function modeLabel(mode: string): string {
   return mode === "full"

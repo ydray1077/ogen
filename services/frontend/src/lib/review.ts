@@ -9,11 +9,46 @@ export { sortQueue, waitingOnly };
 export const PAGE = 10;
 
 /** The queue to show: the server's items, plus the ones this page has just sent a decision for. Those are gone from
- *  the server's queue after saving, but their card stays (with the success message) until the next page load.
- *  Always in queue order: escalations, then the system's level high to low, then oldest; failed ones last. */
-export function withKept(items: QueueItem[], kept: QueueItem[]): QueueItem[] {
+ *  the server's queue after saving, but their card stays (with the success message) until the next page load, in
+ *  the very place it was: right after the card that was above it when the decision was sent (`order`, the ids as
+ *  shown then), or first when none of those is left. Nothing already on the screen moves; the server's items are in
+ *  queue order (escalations, then the system's level high to low, then oldest; failed ones last). */
+export function withKept(items: QueueItem[], kept: QueueItem[], order: number[] = []): QueueItem[] {
   const ids = new Set(items.map((i) => i.id));
-  return sortQueue([...items, ...kept.filter((k) => !ids.has(k.id))]);
+  const out = sortQueue(items);
+  const at = (id: number) => { const i = order.indexOf(id); return i < 0 ? Infinity : i; };
+  // Placed top to bottom, so a kept card can follow another kept card.
+  const extra = kept.filter((k) => !ids.has(k.id)).sort((a, b) => at(a.id) - at(b.id));
+  for (const k of extra) {
+    const i = order.indexOf(k.id);
+    if (i < 0) { out.push(k); continue; }
+    let pos = 0;
+    for (let j = i - 1; j >= 0; j--) {
+      const p = out.findIndex((x) => x.id === order[j]);
+      if (p >= 0) { pos = p + 1; break; }
+    }
+    out.splice(pos, 0, k);
+  }
+  return out;
+}
+
+/** What replaces a card's decision box after sending it: the saved decision, or the "already reviewed" (409)
+ *  message. Null for other errors, which stay in the decision box so the user can try again. `sent` is what the
+ *  form sent, `suggested` the system's suggestion (the fallback when the server does not say what it saved). */
+export type Outcome =
+  | { ok: true; changed: boolean; level: number; newEscalation: boolean }
+  | { ok: false; message: string };
+export function reviewOutcome(
+  state: { done?: boolean; status?: string; level?: number; escalate?: boolean; error?: string; conflict?: boolean },
+  sent: { level: number; escalate: boolean }, suggested: { level: number; escalate: boolean },
+): Outcome | null {
+  if (state.done) {
+    const changed = state.status ? state.status === "changed"
+      : sent.level !== suggested.level || sent.escalate !== suggested.escalate;
+    return { ok: true, changed, level: state.level ?? sent.level, newEscalation: (state.escalate ?? sent.escalate) && !suggested.escalate };
+  }
+  if (state.conflict && state.error) return { ok: false, message: state.error };
+  return null;
 }
 
 /** The queue split into the cards that wait for a decision and the failed ones (listed apart, at the bottom). */

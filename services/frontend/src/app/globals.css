@@ -394,9 +394,11 @@ input[type="file"]::file-selector-button:hover { background: var(--green-wash); 
 .ms-trigger:where(:active:not(:disabled)) { transform: none; }
 .ms-caret { color: var(--text-2); }
 .ms-trigger.is-invalid, .ms-trigger.is-invalid:where(:hover) { border: 2px solid var(--danger); }
+/* In the page flow, not floating: an open list pushes the fields below it down instead of covering them
+   (the description and the save button stay visible while choosing) */
 .ms-panel {
-  position: absolute; top: 100%; inset-inline: 0; z-index: var(--z-popover); margin-top: 4px; background: var(--surface);
-  border-radius: var(--radius-card); padding: 6px; box-shadow: var(--shadow-float);
+  background: var(--surface); border: 1px solid var(--border-field);
+  border-radius: var(--radius-card); padding: 6px;
 }
 .ms-panel label { display: flex; gap: 10px; align-items: center; font-weight: 400; min-height: var(--target); padding: 0 12px; cursor: pointer; border-radius: var(--radius-sm); }
 .ms-panel label:hover { background: var(--surface-sunken); }
@@ -615,7 +617,8 @@ mark.basis {
   /* Compact header on a phone: the title and one meta line; the other meta lines move into the body */
   .dialog-header { padding: 8px 16px; align-items: center; }
   .dialog-title { font-size: 1rem; line-height: 1.4; }
-  .dialog-header .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The section line wraps rather than being cut off ("טיפול באי…"): the reader needs the whole title */
+  .dialog-header .muted { line-height: 1.35; overflow-wrap: anywhere; }
   .dialog-meta-wide { display: none; }
   .dialog-meta-narrow { display: grid; gap: 2px; color: var(--text-2); font-size: var(--fs-small); }
   .source-body { padding: var(--space-3); }
@@ -926,6 +929,8 @@ main > .breadcrumbs { margin-block-end: calc(-1 * var(--space-3)); }
 .dims-table td { padding: 10px 12px; }
 .dims-table .dim-name { font-weight: 600; }
 .field { display: grid; gap: 6px; }
+/* A message brought into view after an action (the review outcome, a save error): clear of the sticky app bar */
+.reveal-target { scroll-margin-block: calc(var(--bar-h) + 16px) 16px; }
 .review-failed { display: grid; gap: var(--space-2); justify-items: start; }
 
 /* The decision, apart from what the system found */

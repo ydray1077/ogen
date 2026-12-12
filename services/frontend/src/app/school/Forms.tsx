@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
-import { REGULATION_FORMATS, uploadProblem } from "@/lib/plan";
+import FileName from "@/components/FileName";
+import { chooseFirstText, isolateName, REGULATION_FORMATS, uploadProblem } from "@/lib/plan";
 import { removeRegulations, uploadRegulations, type SchoolState } from "./actions";
 
 /** Upload or replace the regulations. The browser's file picker (which speaks the browser's language) is hidden
@@ -19,7 +20,7 @@ export function UploadForm({ replacing, current }: { replacing: boolean; current
         const p = uploadProblem(f?.name ?? "", f?.size ?? 0);
         setProblem(p);
         if (p) { e.preventDefault(); return; }
-        if (replacing && f && !confirm(`להחליף את התקנון הנוכחי${current ? ` "${current}"` : ""} בקובץ "${f.name}"? התוכניות החדשות ייבנו לפי הקובץ החדש.`)) {
+        if (replacing && f && !confirm(`להחליף את התקנון הנוכחי${current ? ` "${isolateName(current)}"` : ""} בקובץ "${isolateName(f.name)}"? התוכניות החדשות ייבנו לפי הקובץ החדש.`)) {
           e.preventDefault();
         }
       }}>
@@ -28,13 +29,16 @@ export function UploadForm({ replacing, current }: { replacing: boolean; current
           aria-describedby="file-chosen file-formats" disabled={pending}
           onChange={(e) => { setChosen(e.target.files?.[0]?.name ?? null); setProblem(null); }} />
         <label htmlFor="regulations-file" className="button secondary file-button">בחירת קובץ</label>
-        <span id="file-chosen" className={chosen ? "file-name" : "file-name muted"} dir="auto">{chosen ?? "לא נבחר קובץ"}</span>
+        <span id="file-chosen" className={chosen ? "file-name" : "file-name muted"}>{chosen ? <FileName name={chosen} /> : "לא נבחר קובץ"}</span>
       </div>
       <p className="field-help" id="file-formats">סוגי קבצים: PDF, ‏DOCX, קובץ טקסט (MD) או תמונה (PNG, ‏JPG). עד 10 מ״ב.</p>
+      {/* Not an active button before there is a file to send: disabled, with the reason next to it. */}
       <div className="actions">
-        <button type="submit" disabled={pending} aria-busy={pending || undefined}>
+        <button type="submit" disabled={pending || !chosen} aria-busy={pending || undefined}
+          aria-describedby={!pending && !chosen ? "file-needed" : undefined}>
           {pending ? "קוראים את התקנון… (עד שתי דקות)" : replacing ? "החלפת התקנון" : "העלאת התקנון"}
         </button>
+        {!pending && !chosen && <p className="field-help" id="file-needed">{chooseFirstText(replacing)}</p>}
       </div>
       {error && <p className="banner bad" role="alert">{error}</p>}
       {!error && state.ok && <p className="banner ok" role="status">{state.ok}</p>}

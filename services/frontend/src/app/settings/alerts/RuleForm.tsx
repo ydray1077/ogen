@@ -55,6 +55,7 @@ export default function RuleForm({ rules, showResult, onSent }: {
     startTransition(() => action(data));
   };
   const error = problem ?? (showResult ? state.error : undefined);
+  const saved = showResult && savedShown && !pending && Boolean(state.ok) && !error;
 
   return (
     <form action={action} onSubmit={onSubmit} noValidate className="card rule-form" aria-labelledby="rule-form-title">
@@ -93,11 +94,16 @@ export default function RuleForm({ rules, showResult, onSent }: {
               {Object.keys(LEVELS).map((k) => <option key={k} value={k}>{levelOption(Number(k))}</option>)}
             </select>
           </label>
-          <p className="field-help">נבדק כשרמת הסיכון נקבעת בבדיקת הערכה.</p>
+          {/* Level 1: every level is 1 or more, so services/records/rules.py fires it only when a student gets a level
+              for the first time (no earlier level). */}
+          <p className="field-help">{level === "1"
+            ? "ברמה 1 ההתראה תגיע רק כשנקבעת לתלמיד רמת סיכון בפעם הראשונה, בכל רמה."
+            : "נבדק כשרמת הסיכון נקבעת בבדיקת הערכה."}</p>
         </>
       )}
       <p className="rule-preview" aria-live="polite">
-        <span className="rule-preview-label">תצוגה מקדימה, עדיין לא נשמר</span>
+        {/* After "הוספת הכלל" the fields still show the rule just added: no longer "not saved". */}
+        <span className="rule-preview-label">{saved ? "הכלל שנוסף" : "תצוגה מקדימה, עדיין לא נשמר"}</span>
         <span>{preview}</span>
       </p>
       <div className="actions">
@@ -107,7 +113,7 @@ export default function RuleForm({ rules, showResult, onSent }: {
       </div>
       {error && <p className="banner bad" role="alert">{error}</p>}
       <div className="live-slot" role="status">
-        {showResult && savedShown && !pending && state.ok && !error && (
+        {saved && (
           <p className="banner ok"><strong>הכלל נוסף.</strong> ההתראות יגיעו על תיעודים ובדיקות מעכשיו והלאה.</p>
         )}
       </div>

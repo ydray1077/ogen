@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { failedText, lowerWarning, moreText, siblingNote, splitQueue, withKept } from "./review.ts";
+import { failedText, lowerWarning, moreText, reviewOutcome, siblingNote, splitQueue, withKept } from "./review.ts";
 import { waitingOnly } from "./home.ts";
 import type { QueueItem } from "./records.ts";
 
@@ -12,7 +12,39 @@ const q = (id: number, over: Partial<QueueItem> = {}): QueueItem => ({
 test("a card just reviewed stays in its place after it left the server's queue", () => {
   const high = q(1, { level: 4 });
   const low = q(2, { level: 1 });
-  assert.deepEqual(withKept([low], [high]).map((x) => x.id), [1, 2]);
+  assert.deepEqual(withKept([low], [high], [1, 2]).map((x) => x.id), [1, 2]);
+});
+
+test("a saved card is not re-sorted: it stays right after the card that was above it", () => {
+  // Shown: 1, 2, 3, 4. Card 1 was decided; the refreshed queue also has a new, more urgent item 9.
+  const items = [q(2, { level: 3 }), q(3, { level: 3 }), q(4, { level: 2 }), q(9, { level: 4, escalate: true })];
+  const kept = [q(1, { level: 4 })];
+  assert.deepEqual(withKept(items, kept, [1, 2, 3, 4]).map((x) => x.id), [1, 9, 2, 3, 4]);
+  // Card 3 decided too (order as shown then): both stay where they were.
+  assert.deepEqual(withKept([q(2, { level: 3 }), q(4, { level: 2 })], [q(1, { level: 4 }), q(3, { level: 3 })], [1, 2, 3, 4])
+    .map((x) => x.id), [1, 2, 3, 4]);
+  // Even when its sort keys would put it lower down (an escalation decided, now under a newer escalation).
+  assert.deepEqual(withKept([q(5, { escalate: true, level: 4 }), q(6)], [q(7, { level: 1 })], [7, 6, 5]).map((x) => x.id), [7, 5, 6]);
+});
+
+test("a saved card whose upper neighbours are gone goes first; one never shown goes last", () => {
+  assert.deepEqual(withKept([q(3)], [q(2)], [1, 2, 3]).map((x) => x.id), [2, 3]);
+  assert.deepEqual(withKept([q(3)], [q(2)], []).map((x) => x.id), [3, 2]);
+});
+
+test("the outcome that replaces the decision box", () => {
+  const sug = { level: 3, escalate: false };
+  assert.deepEqual(reviewOutcome({ done: true, status: "changed", level: 2, escalate: false }, { level: 2, escalate: false }, sug),
+    { ok: true, changed: true, level: 2, newEscalation: false });
+  assert.deepEqual(reviewOutcome({ done: true, status: "confirmed", level: 3, escalate: false }, { level: 3, escalate: false }, sug),
+    { ok: true, changed: false, level: 3, newEscalation: false });
+  // Without a status from the server: what was sent against the suggestion.
+  assert.deepEqual(reviewOutcome({ done: true }, { level: 3, escalate: true }, sug),
+    { ok: true, changed: true, level: 3, newEscalation: true });
+  assert.deepEqual(reviewOutcome({ error: "כבר נבדקה", conflict: true }, sug, sug), { ok: false, message: "כבר נבדקה" });
+  // Other errors stay in the decision box.
+  assert.equal(reviewOutcome({ error: "תקלה" }, sug, sug), null);
+  assert.equal(reviewOutcome({}, sug, sug), null);
 });
 
 test("a kept card still in the server's queue is not shown twice", () => {

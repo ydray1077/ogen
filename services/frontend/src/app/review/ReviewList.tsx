@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import RiskBadge from "@/components/RiskBadge";
-import { DIMENSIONS, fmtDate, whyText } from "@/lib/labels";
+import { DIMENSIONS, fmtDate, levelLabel, whyParts } from "@/lib/labels";
 import type { QueueItem } from "@/lib/records";
-import { moreText, PAGE, siblingNote, splitQueue, withKept } from "@/lib/review";
+import { moreText, PAGE, siblingNote, splitQueue, withKept, type Outcome } from "@/lib/review";
+import { reveal } from "@/lib/reveal";
 import { retryAssessment } from "./actions";
 import ReviewForm from "./ReviewForm";
 
@@ -65,10 +66,30 @@ function Dimensions({ a }: { a: QueueItem }) {
   );
 }
 
+/** The result of a decision, at the top of its card (in place of the decision box), brought into view. */
+function OutcomeBanner({ a, outcome }: { a: QueueItem; outcome: Outcome }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { reveal(box.current); }, [outcome]);
+  if (!outcome.ok) {
+    return <div className="banner bad review-done reveal-target" role="alert" ref={box} tabIndex={-1}><p>{outcome.message}</p></div>;
+  }
+  return (
+    <div className="banner ok review-done reveal-target" role="status" ref={box} tabIndex={-1}>
+      <p>
+        <strong>{outcome.changed ? "השינוי נשמר." : "ההערכה אושרה."}</strong>{" "}
+        רמת הסיכון של {a.student_name} עודכנה ל&quot;{levelLabel(outcome.level)}&quot;.
+      </p>
+      {outcome.newEscalation && <p>נשלחה התראת הסלמה להנהלה.</p>}
+      <p><Link href={`/students/${a.student_id}`} className="forward">לתיק התלמיד</Link></p>
+    </div>
+  );
+}
+
 function Card({ a, current, note, onStart }: {
   a: QueueItem; current: number | null | undefined; note: string | null; onStart: () => void;
 }) {
   const failed = a.status === "failed";
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   return (
     <article className={failed ? "card review-card is-failed" : a.escalate ? "card review-card is-escalated" : "card review-card"}
       aria-labelledby={`student-${a.id}`}>
@@ -78,6 +99,7 @@ function Card({ a, current, note, onStart }: {
         </h2>
         <span className="row-meta">{a.kind === "session" ? "אחרי שיחה" : "אחרי אירוע חריג"} · {fmtDate(a.created_at)}</span>
       </div>
+      {outcome && <OutcomeBanner a={a} outcome={outcome} />}
       {failed ? <Failed a={a} onStart={onStart} /> : (
         <>
           <p className="chips">
@@ -85,18 +107,23 @@ function Card({ a, current, note, onStart }: {
             {current !== undefined && <span className="suggestion"><span>הרמה הנוכחית בתיק:</span> <RiskBadge level={current} /></span>}
             {a.escalate && <span className="badge warn">המלצה להסלמה</span>}
           </p>
-          {note && <p className="field-help">{note}</p>}
+          {note && !outcome && <p className="field-help">{note}</p>}
           {a.why && a.why.length > 0 && (
             <div className="review-why">
               <h3>{a.level === 1 ? "על מה ההערכה נשענת" : "למה סומן"}</h3>
               <ul className="why-list">
-                {a.why.map((w, i) => <li key={i}><strong>{DIMENSIONS[w.dimension] ?? w.dimension}:</strong> {whyText(w.text)}</li>)}
+                {a.why.map((w, i) => {
+                  const p = whyParts(w);
+                  return <li key={i}><strong>{p.label}:</strong> {p.quoted ? `״${p.text}״` : p.text}</li>;
+                })}
               </ul>
             </div>
           )}
           <Dimensions a={a} />
-          <ReviewForm id={a.id} level={a.level ?? 1} escalate={Boolean(a.escalate)} studentId={a.student_id}
-            studentName={a.student_name} current={current} onStart={onStart} />
+          {!outcome && (
+            <ReviewForm id={a.id} level={a.level ?? 1} escalate={Boolean(a.escalate)} current={current}
+              onStart={onStart} onOutcome={setOutcome} />
+          )}
         </>
       )}
     </article>
@@ -104,15 +131,21 @@ function Card({ a, current, note, onStart }: {
 }
 
 /** The review queue's cards: the waiting ones (ten at first, more on request) and, apart at the bottom, the
- *  failed ones. A card whose decision was just sent stays (with its success message) until the next page load,
- *  although the refreshed queue from the server no longer has it. `levels` is the level now in each student's
- *  file, or null when it could not be loaded. */
+ *  failed ones. A card whose decision was just sent stays in its place (with its success message) until the next
+ *  page load, although the refreshed queue from the server no longer has it. `levels` is the level now in each
+ *  student's file, or null when it could not be loaded. */
 export default function ReviewList({ items, levels }: { items: QueueItem[]; levels: Record<number, number | null> | null }) {
   const [kept, setKept] = useState<QueueItem[]>([]);
+  // The cards' order on the screen when the last decision was sent: kept cards go back exactly there.
+  const [order, setOrder] = useState<number[]>([]);
   const [limit, setLimit] = useState(PAGE);
   const [focusId, setFocusId] = useState<number | null>(null);
-  const keep = (a: QueueItem) => setKept((k) => (k.some((x) => x.id === a.id) ? k : [...k, a]));
-  const { waiting, failed } = splitQueue(withKept(items, kept));
+  const all = withKept(items, kept, order);
+  const keep = (a: QueueItem) => {
+    setOrder(all.map((x) => x.id));
+    setKept((k) => (k.some((x) => x.id === a.id) ? k : [...k, a]));
+  };
+  const { waiting, failed } = splitQueue(all);
   // Only the server's waiting items count for "several assessments of one student" (a kept card is already decided).
   const serverWaiting = splitQueue(items).waiting;
   const current = (a: QueueItem) => (levels ? levels[a.student_id] ?? null : undefined);

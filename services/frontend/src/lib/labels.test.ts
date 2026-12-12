@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   countText, describeRule, errorText, levelLabel, levelOption, noReviewRightsText, PERMISSION_GROUPS, PERMISSION_HELP, PERMISSIONS,
-  hasSameRule, permissionSummary, ruleProblem, rulePreview, RULE_RANGE_ERROR, RULES_WHEN, staffCountText, whyText, type Rule,
+  hasSameRule, permissionSummary, ruleProblem, rulePreview, RULE_RANGE_ERROR, RULES_WHEN, staffCountText, whyLine, whyParts, whyText, type Rule,
 } from "./labels.ts";
 
 test("the general 422 text says nothing about step dates", () => {
@@ -38,6 +38,8 @@ test("rules: the list text and the live preview, with one in the singular", () =
     "תקבלו התראה כשתלמיד יגיע לאירוע אחד מסוג איום בתוך יום אחד. אירועים נוספים באותה תקופה לא ישלחו התראה נוספת.");
   assert.equal(rulePreview({ kind: "level", params: { min_level: 4 } }),
     'תקבלו התראה כשבדיקת הערכה תעלה את רמת הסיכון של תלמיד ל"חייב התערבות" ומעלה, ולא שוב כל עוד היא נשארת שם.');
+  assert.equal(rulePreview({ kind: "level", params: { min_level: 1 } }),
+    "תקבלו התראה כשבדיקת הערכה קובעת לתלמיד רמת סיכון בפעם הראשונה, בכל רמה. בבדיקות הבאות שלו לא תישלח התראה.");
 });
 
 test("the page's one sentence on when a rule fires: per student, once when the condition starts to hold", () => {
@@ -63,6 +65,8 @@ test("an identical rule is found; the server's 30-day default counts as 30", () 
   assert.equal(hasSameRule(mine, { kind: "type", params: { type: "violence" } }), false);
   assert.equal(hasSameRule(mine, { kind: "level", params: { min_level: "3" } }), true);
   assert.equal(hasSameRule(mine, { kind: "level", params: { min_level: 2 } }), false);
+  assert.equal(hasSameRule(mine, { kind: "level", params: { min_level: 1 } }), false);
+  assert.equal(hasSameRule([{ kind: "level", params: { min_level: 1 } }], { kind: "level", params: { min_level: "1" } }), true);
   assert.equal(hasSameRule([], { kind: "type", params: { type: "threat" } }), false);
 });
 
@@ -102,4 +106,14 @@ test("staff counts and the no-review explanation", () => {
   assert.equal(staffCountText(4), "4 אנשי צוות");
   assert.match(noReviewRightsText("סגנית מנהלת"), /\(סגנית מנהלת\)/);
   assert.doesNotMatch(noReviewRightsText("x"), /ישירות/);
+});
+
+test("reasons: labels that read naturally, quotes from the records in ״…״", () => {
+  assert.deepEqual(whyParts({ dimension: "severity", text: "קילל את נועם" }), { label: "חומרת האירוע", text: "קילל את נועם", quoted: true });
+  assert.equal(whyLine({ dimension: "severity", text: "יעל דהן הרביצה ליעל מזרחי" }), "חומרת האירוע: ״יעל דהן הרביצה ליעל מזרחי״");
+  assert.equal(whyLine({ dimension: "frequency", text: "1 אירועים חריגים ב-30 הימים האחרונים" }), "תדירות: אירוע חריג אחד ב-30 הימים האחרונים");
+  // The one reason of a model dimension written by the system, not quoted.
+  assert.equal(whyLine({ dimension: "red_flag_signs", text: "דגל אדום בתיק" }), "סימני סכנה: דגל אדום בתיק");
+  assert.equal(whyLine({ dimension: "role", text: "דחף אותו" }), "התפקיד באירוע: ״דחף אותו״");
+  assert.equal(whyParts({ dimension: "unknown", text: "x" }).label, "unknown");
 });

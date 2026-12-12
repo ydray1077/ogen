@@ -33,7 +33,7 @@ export default async function ReviewQueue() {
           <div className="page-header-text">
             <h1>תור בדיקה ({waiting})</h1>
             <p className="page-sub">הערכות סיכון שהמערכת הציעה וממתינות לאישור או לשינוי. רמת הסיכון בתיק משתנה רק אחרי הבדיקה.</p>
-            {waiting > 1 && <p className="card-sub">מסודר לפי דחיפות.</p>}
+            {waiting > 1 && <p className="card-sub">מסודר לפי דחיפות. כרטיס שטיפלתם בו נשאר במקומו עד שתרעננו את הדף.</p>}
           </div>
         </header>
         <ReviewList items={sortQueue(items)} levels={levels} />

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dialOptions, inForce, modeLabel, nearestOption, planSteps, quoteParts, schoolSteps, tidyParts, tidyText, uploadProblem } from "./plan.ts";
+import { chooseFirstText, dialOptions, inForce, isolateName, modeLabel, nearestOption, oldPlansNote, planSteps, quoteParts, schoolSteps, tidyParts, tidyText, uploadProblem } from "./plan.ts";
 
 test("steps are the must and must-not lines, in the order the agent ranked them", () => {
   const lines = [
@@ -103,4 +103,12 @@ test("tidyParts keeps at most one blank line and one space across a part boundar
     { text: "א\n\n", mark: false }, { text: "ב ", mark: true }, { text: "ג", mark: false },
   ]);
   assert.deepEqual(tidyParts([{ text: "  ", mark: false }]), [{ text: "", mark: false }]);
+});
+
+test("regulations page: older plans, the disabled upload's reason, file names isolated left to right", () => {
+  assert.equal(oldPlansNote("11.12.2026, 23:39"),
+    "תוכניות שנבנו לפני 11.12.2026, 23:39 אינן כוללות את התקנון. כדי לכלול אותו, בנו תוכנית מעודכנת בתיק התלמיד.");
+  assert.equal(chooseFirstText(true), "בחרו קובץ כדי להחליף.");
+  assert.equal(chooseFirstText(false), "בחרו קובץ כדי להעלות.");
+  assert.equal(isolateName("תקנון.pdf"), "\u2066תקנון.pdf\u2069");
 });

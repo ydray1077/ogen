@@ -22,6 +22,16 @@ export function mergeSuggestion(current: Record<number, string>, touched: Set<nu
   return out;
 }
 
+/** The line by the save button after the system filled roles (higher up, in the students part, where someone
+ *  typing the description does not see it): which roles it chose, e.g. "המערכת הציעה תפקידים לפי התיאור:
+ *  אורין דיין: פוגע/ת; ביניאם: נפגע/ת. בדקו ושנו לפי הצורך." */
+export function suggestionText(students: { name: string; role: string | null | undefined }[]): string {
+  const list = students.map((s) => `${s.name}: ${roleLabel(s.role)}`).join("; ");
+  return list
+    ? `המערכת הציעה תפקידים לפי התיאור: ${list}. בדקו ושנו לפי הצורך.`
+    : "המערכת הציעה תפקידים לפי התיאור. בדקו ושנו לפי הצורך.";
+}
+
 export function rolesFromForm(form: FormData, ids: number[]): Record<number, string> {
   const out: Record<number, string> = {};
   for (const id of ids) {

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import FileName from "@/components/FileName";
 import Forbidden from "@/components/Forbidden";
 import Nav from "@/components/Nav";
 import { currentUser } from "@/lib/auth";
 import { fmtDate } from "@/lib/labels";
-import { modeLabel } from "@/lib/plan";
+import { modeLabel, oldPlansNote } from "@/lib/plan";
 import { call, RecordsError, type Regulations } from "@/lib/records";
 import { RemoveForm, UploadForm } from "./Forms";
 
@@ -50,10 +51,11 @@ export default async function SchoolProfile() {
           {regs && (
             <>
               <dl className="regs-meta">
-                <div><dt>קובץ</dt><dd dir="auto">{regs.filename}</dd></div>
+                <div><dt>קובץ</dt><dd><FileName name={regs.filename} /></dd></div>
                 <div><dt>הועלה</dt><dd className="num">{fmtDate(regs.uploaded_at)}</dd></div>
               </dl>
               <p>{modeLabel(regs.mode)}</p>
+              <p className="card-sub">{oldPlansNote(fmtDate(regs.uploaded_at))}</p>
               <details className="regs-text">
                 <summary>הטקסט שהמערכת קראה מהקובץ</summary>
                 <p className="field-help">כדאי לוודא שהטקסט נקרא נכון. אם חסרים חלקים, העלו קובץ ברור יותר.</p>

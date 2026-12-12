@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import Nav from "@/components/Nav";
 import RiskBadge from "@/components/RiskBadge";
 import { currentUser } from "@/lib/auth";
-import { ASSESSMENT_STATUS, DIMENSIONS, fmtDate, fmtDay, GENDERS, INCIDENT_TYPES, levelLabel, noReviewRightsText, whyText } from "@/lib/labels";
+import { ASSESSMENT_STATUS, fmtDate, fmtDay, GENDERS, INCIDENT_TYPES, levelLabel, noReviewRightsText, whyParts } from "@/lib/labels";
 import { call, RecordsError, type AssessmentSummary, type FileIncident, type Plan, type StudentFile } from "@/lib/records";
 import { roleLabel } from "@/lib/roles";
 import PlanSection from "./PlanSection";
@@ -24,11 +24,14 @@ function AssessmentDetails({ a }: { a: AssessmentSummary }) {
         {a.level !== null && <span>הצעת המערכת: {levelLabel(a.level)}</span>}
         {a.final_level !== null && <span>רמה סופית: <strong>{levelLabel(a.final_level)}</strong></span>}
         {a.escalate && <span className="badge warn">הוסלם להנהלה</span>}
-        <span className="row-meta">{fmtDate(a.created_at)}</span>
+        <span className="row-meta">הערכה מ־{fmtDate(a.created_at)}</span>
       </p>
       {a.why && a.why.length > 0 && (
         <ul className="why-list">
-          {a.why.map((w, i) => <li key={i}><strong>{DIMENSIONS[w.dimension] ?? w.dimension}:</strong> {whyText(w.text)}</li>)}
+          {a.why.map((w, i) => {
+            const p = whyParts(w);
+            return <li key={i}><strong>{p.label}:</strong> {p.quoted ? `״${p.text}״` : p.text}</li>;
+          })}
         </ul>
       )}
       {a.review_reason && <p className="muted">סיבת השינוי בבדיקה: {a.review_reason}</p>}
@@ -142,7 +145,8 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
               <li><span className="badge">כיתה {student.class_name}</span></li>
               <li><span className="badge">{GENDERS[student.gender] ?? student.gender}</span></li>
               <li><RiskBadge level={student.level} large /></li>
-              {student.level_since && <li><span className="badge">מאז {fmtDay(student.level_since)}</span></li>}
+              {/* level_since: when a review last set the level (services/records/routes/review.py), also when it kept it */}
+              {student.level_since && <li><span className="badge">נקבעה בבדיקה ב־{fmtDay(student.level_since)}</span></li>}
             </ul>
           </div>
           {canRecord && <Link href={recordHref} className="button secondary">תיעוד עבור {student.name}</Link>}

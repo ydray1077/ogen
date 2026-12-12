@@ -4,8 +4,9 @@ import { errorText } from "@/lib/labels";
 import { call, RecordsError } from "@/lib/records";
 import { requireStaff } from "@/lib/session";
 
-/** After a successful review: done, with what the server saved ("confirmed" or "changed", the final level). */
-export type ReviewState = { error?: string; done?: boolean; status?: string; level?: number; escalate?: boolean };
+/** After a successful review: done, with what the server saved ("confirmed" or "changed", the final level).
+ *  conflict: the assessment was already reviewed or replaced (409), so this card can no longer be decided. */
+export type ReviewState = { error?: string; conflict?: boolean; done?: boolean; status?: string; level?: number; escalate?: boolean };
 
 export async function reviewAssessment(_: ReviewState, form: FormData): Promise<ReviewState> {
   const staffId = await requireStaff();
@@ -20,7 +21,7 @@ export async function reviewAssessment(_: ReviewState, form: FormData): Promise<
     saved = await call<{ status?: string; level?: number; escalate?: boolean }>(`/assessments/${id}/review`, { method: "POST", staffId, body: JSON.stringify(body) });
   } catch (e) {
     if (e instanceof RecordsError && e.status === 422) return { error: "כשמשנים את הרמה או ההסלמה יש לכתוב סיבה לשינוי." };
-    if (e instanceof RecordsError && e.status === 409) return { error: "ההערכה כבר נבדקה או הוחלפה בהערכה חדשה. רעננו את הדף." };
+    if (e instanceof RecordsError && e.status === 409) return { error: "ההערכה כבר נבדקה או הוחלפה בהערכה חדשה. רעננו את הדף.", conflict: true };
     return { error: errorText(e instanceof RecordsError ? e.status : 500) };
   }
   revalidatePath("/review");

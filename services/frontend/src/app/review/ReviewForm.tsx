@@ -1,44 +1,42 @@
 "use client";
-import Link from "next/link";
-import { startTransition, useActionState, useRef, useState, type FormEvent } from "react";
-import { LEVELS, levelLabel, levelOption } from "@/lib/labels";
-import { lowerWarning } from "@/lib/review";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
+import { LEVELS, levelOption } from "@/lib/labels";
+import { lowerWarning, reviewOutcome, type Outcome } from "@/lib/review";
+import { reveal } from "@/lib/reveal";
 import { reviewAssessment, type ReviewState } from "./actions";
 
-/** "ההחלטה שלך": confirm the system's suggestion, or change the level or the escalation (with a reason). */
-export default function ReviewForm({ id, level, escalate, studentId, studentName, current, onStart }: {
-  id: number; level: number; escalate: boolean; studentId: number; studentName: string;
+/** "ההחלטה שלך": confirm the system's suggestion, or change the level or the escalation (with a reason).
+ *  After a save (or an "already reviewed" reply) the card shows the outcome at its top instead of this box. */
+export default function ReviewForm({ id, level, escalate, current, onStart, onOutcome }: {
+  id: number; level: number; escalate: boolean;
   /** The level now in the student's file (null: never reviewed); undefined when it could not be loaded. */
   current?: number | null;
   /** Called when a decision is sent, so the card stays on the page after it leaves the server's queue. */
   onStart: () => void;
+  /** Called with the saved decision, or the 409 message, which then replace this box. */
+  onOutcome: (o: Outcome) => void;
 }) {
-  const [state, action, pending] = useActionState<ReviewState, FormData>(reviewAssessment, {});
   const [lvl, setLvl] = useState(level);
   const [esc, setEsc] = useState(escalate);
   const [reason, setReason] = useState("");
   const [tried, setTried] = useState(false);
   const reasonField = useRef<HTMLInputElement>(null);
+  const errorBox = useRef<HTMLParagraphElement>(null);
+  const [state, action, pending] = useActionState<ReviewState, FormData>(async (prev, data) => {
+    const next = await reviewAssessment(prev, data);
+    const sent = { level: Number(data.get("final_level")), escalate: data.get("final_escalate") === "on" };
+    const outcome = reviewOutcome(next, sent, { level, escalate });
+    if (outcome) onOutcome(outcome);
+    return next;
+  }, {});
   const changed = lvl !== level || esc !== escalate;
   // The server's own rule (a reason only when something changes), checked here so the message is ours, in Hebrew.
   const reasonMissing = changed && !reason.trim();
   const showReasonError = tried && reasonMissing;
   const lowering = lowerWarning(current, lvl, lvl !== level);
 
-  if (state.done) {
-    const wasChanged = state.status ? state.status === "changed" : changed;
-    const newEscalation = (state.escalate ?? esc) && !escalate;
-    return (
-      <div className="banner ok review-done" role="status">
-        <p>
-          <strong>{wasChanged ? "השינוי נשמר." : "ההערכה אושרה."}</strong>{" "}
-          רמת הסיכון של {studentName} עודכנה ל&quot;{levelLabel(state.level ?? lvl)}&quot;.
-        </p>
-        {newEscalation && <p>נשלחה התראת הסלמה להנהלה.</p>}
-        <p><Link href={`/students/${studentId}`} className="forward">לתיק התלמיד</Link></p>
-      </div>
-    );
-  }
+  // Any other error stays here, next to the button; it is brought into view all the same.
+  useEffect(() => { if (state.error && !state.conflict) reveal(errorBox.current); }, [state]);
 
   // Dispatched here rather than by the form itself, so React does not reset the choices after a failed save.
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -83,7 +81,9 @@ export default function ReviewForm({ id, level, escalate, studentId, studentName
         </div>
       )}
       <div className="live-slot" aria-live="polite">{lowering && <p className="banner warn">{lowering}</p>}</div>
-      {state.error && <p className="banner bad" role="alert">{state.error}</p>}
+      {state.error && !state.conflict && (
+        <p className="banner bad reveal-target" role="alert" ref={errorBox} tabIndex={-1}>{state.error}</p>
+      )}
       <div className="actions">
         <button type="submit" disabled={pending} aria-busy={pending || undefined}>
           {pending ? "שומרים…" : changed ? "שמירת שינוי" : "אישור ההערכה"}

@@ -5,7 +5,8 @@ import { INCIDENT_TYPES } from "@/lib/labels";
 import type { Student } from "@/lib/records";
 import MultiSelect from "@/components/MultiSelect";
 import { missingParts, missingText, pickerResults, studentsWithoutRole, type Missing, type RecordKind } from "@/lib/record";
-import { ROLES, ROLE_LABELS, mergeSuggestion } from "@/lib/roles";
+import { reveal } from "@/lib/reveal";
+import { ROLES, ROLE_LABELS, mergeSuggestion, suggestionText } from "@/lib/roles";
 import { jerusalemNow } from "@/lib/time";
 import { createIncident, suggestRoles, type IncidentState } from "./actions";
 
@@ -79,12 +80,17 @@ export default function IncidentForm({ students, kinds, initialKind, initialStud
     setTouched(touchedNow.current);
   };
   const unchecked = kind === "incident" && picked.some((id) => suggested.has(id) && !touched.has(id));
+  // The roles the system filled and nobody changed yet, for the line by the save button.
+  const unconfirmed = picked.filter((id) => suggested.has(id) && !touched.has(id));
 
   const chosen = picked.map((id) => students.find((s) => s.id === id)).filter((s): s is Student => Boolean(s));
   const draft = {
     kind, date: when.date, time: when.time, students: chosen.map((s) => ({ id: s.id, name: s.name })), roles, types, description: text,
   };
   const missing = missingParts(draft);
+  const suggestLine = suggestionText(chosen.filter((s) => unconfirmed.includes(s.id)).map((s) => ({ name: s.name, role: roles[s.id] })));
+  // With one kind only (no choice to make), the "what" part is not shown and the parts are numbered from 1.
+  const offset = kinds.length > 1 ? 1 : 0;
   const missingLine = missingText(draft);
   const flag = (m: Missing) => checked && missing.includes(m);
   const noRole = new Set(studentsWithoutRole(draft).map((s) => s.id));
@@ -154,9 +160,9 @@ export default function IncidentForm({ students, kinds, initialKind, initialStud
     <form ref={form} action={action} onSubmit={onSubmit} noValidate className="card record-form">
       <input type="hidden" name="kind" value={kind} />
 
-      <section className="form-part" aria-labelledby="part-kind">
-        <PartTitle id="part-kind" n={1}>מה מתעדים?</PartTitle>
-        {kinds.length > 1 ? (
+      {kinds.length > 1 && (
+        <section className="form-part" aria-labelledby="part-kind">
+          <PartTitle id="part-kind" n={1}>מה מתעדים?</PartTitle>
           <div className="choice-cards" role="radiogroup" aria-labelledby="part-kind">
             {kinds.map((k) => (
               <label key={k} className="choice-card">
@@ -168,13 +174,11 @@ export default function IncidentForm({ students, kinds, initialKind, initialStud
               </label>
             ))}
           </div>
-        ) : (
-          <p>סוג התיעוד: <strong>{KIND_TEXT[kind].name}</strong></p>
-        )}
-      </section>
+        </section>
+      )}
 
       <section className="form-part" aria-labelledby="part-when">
-        <PartTitle id="part-when" n={2}>מתי</PartTitle>
+        <PartTitle id="part-when" n={offset + 1}>מתי</PartTitle>
         <div className="field-pair">
           <label>תאריך
             <input id="date" name="date" type="date" value={when.date} max={today} required
@@ -191,7 +195,7 @@ export default function IncidentForm({ students, kinds, initialKind, initialStud
       </section>
 
       <section className="form-part" aria-labelledby="part-who">
-        <PartTitle id="part-who" n={3}>{kind === "session" ? "עם מי התקיימה השיחה" : "תלמידים מעורבים"}</PartTitle>
+        <PartTitle id="part-who" n={offset + 2}>{kind === "session" ? "עם מי התקיימה השיחה" : "תלמידים מעורבים"}</PartTitle>
         {kind === "incident" && <p className="field-help">בחרו תפקיד לכל תלמיד. אחרי כתיבת התיאור המערכת מציעה תפקידים.</p>}
         <label>{chosen.length > 0 ? "הוספת תלמיד" : "חיפוש תלמיד"}
           <input id="student-search" type="search" placeholder="הקלידו שם או כיתה" value={query} autoComplete="off"
@@ -267,7 +271,7 @@ export default function IncidentForm({ students, kinds, initialKind, initialStud
       </section>
 
       <section className="form-part" aria-labelledby="part-what">
-        <PartTitle id="part-what" n={4}>{kind === "session" ? "על מה דיברתם" : "מה קרה"}</PartTitle>
+        <PartTitle id="part-what" n={offset + 3}>{kind === "session" ? "על מה דיברתם" : "מה קרה"}</PartTitle>
         {kind === "incident" && (
           <div id="types-field">
             <MultiSelect name="types" label="סוגי האירוע" options={INCIDENT_TYPES} placeholder="בחירת סוגים"
@@ -283,9 +287,20 @@ export default function IncidentForm({ students, kinds, initialKind, initialStud
         {textError && <p className="field-error" id="description-error">{textError}</p>}
       </section>
 
-      {unchecked && <p className="banner info" role="status">{SUGGESTED_TEXT}</p>}
+      {/* The suggestion fills the students part, above; this line (where the user is) says what it chose. */}
+      {unchecked && (
+        <div className="banner info" role="status">
+          <p>{suggestLine}</p>
+          <p>
+            <button type="button" className="quiet small"
+              onClick={() => reveal(form.current?.querySelector<HTMLElement>(`#role_${unconfirmed[0]}`) ?? null)}>
+              לבדיקת התפקידים
+            </button>
+          </p>
+        </div>
+      )}
       <div className="form-actions">
-        <button type="submit" disabled={pending || picked.length === 0} aria-busy={pending || undefined}
+        <button type="submit" disabled={pending} aria-busy={pending || undefined}
           aria-describedby={!pending && missingLine ? "save-note" : undefined}>
           {pending ? "שומרים…" : saveLabel}
         </button>
