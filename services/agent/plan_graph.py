@@ -12,6 +12,8 @@ from anonymize import TYPE_LABELS, anonymize
 from errors import ApiError
 from verify import check, check_conflicts, check_recommended, check_school, drop_superseded
 
+ALL_TYPES = tuple(TYPE_LABELS)   # violence, harassment, threat, verbal_abuse, self_harm_concern, other
+
 K_PER_CONCERN = 4
 K_PSYCH = 3
 K_REG = 4
@@ -183,9 +185,11 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
 
     def load(s: State) -> State:
         f = records.file(s["student_id"])
+        if not f["incidents"]:
+            raise ApiError(409, "NOTHING_TO_PLAN", "Nothing logged for this student")
         incidents = [i for i in f["incidents"] if i.get("kind", "incident") == "incident"]
-        if not incidents:  # sessions alone are context, not something a circular is searched for
-            raise ApiError(409, "NOTHING_TO_PLAN", "No incidents logged for this student")
+        # A file of routine sessions only (a pattern the risk assessment found across them) has no incident types:
+        # the analysis step names the type of each concern, and those become the file's types.
         types = sorted({t for i in incidents for t in i["types"]})
         return {"file": f, "types": types, "grade": _grade(f["student"].get("class_name"))}
 
@@ -194,21 +198,29 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         return {"text": text, "aliases": aliases}
 
     def analyze(s: State) -> State:
-        human = f"סוגי האירועים בתיק: {', '.join(s['types'])}\n\nהתיק:\n<file>\n{_fence(s['text'])}\n</file>"
+        sessions_only = not s["types"]
+        kinds = (f"סוגי האירועים בתיק: {', '.join(s['types'])}" if not sessions_only else
+                 "בתיק אין אירועים חריגים, רק שיחות שגרתיות עם היועצת. קרא אותן כמכלול: דפוס שחוזר בהן הוא סוגיה. "
+                 f"לכל סוגיה בחר type מתוך: {', '.join(ALL_TYPES)}.")
+        human = f"{kinds}\n\nהתיק:\n<file>\n{_fence(s['text'])}\n</file>"
         data = ask([SystemMessage(skills_info.read("plan-analyze.md")), HumanMessage(human)], "plan-analyze", _parse_obj)
-        allowed = set(s["types"]) | {"other"}
+        allowed = (set(s["types"]) | {"other"}) if not sessions_only else set(ALL_TYPES)
+        fallback = s["types"][0] if s["types"] else "other"
         concerns = []
         for c in (data.get("concerns") or [])[:MAX_CONCERNS]:
             if not isinstance(c, dict) or not str(c.get("query") or "").strip():
                 continue
-            t = c.get("type") if c.get("type") in allowed else s["types"][0]
+            t = c.get("type") if c.get("type") in allowed else fallback
             concerns.append({"title": str(c.get("title") or ""), "type": t, "query": str(c["query"])[:300],
                              "handled": c.get("handled") is True})
         if not concerns:  # the model found nothing: one concern per incident type, asked with the latest entry
             latest = s["text"].split("\n")[0]
             concerns = [{"title": TYPE_LABELS.get(t, t), "type": t, "query": f"{TYPE_LABELS.get(t, t)}: {latest}"[:300]}
-                        for t in s["types"]]
-        return {"summary": str(data.get("summary") or ""), "concerns": concerns}
+                        for t in (s["types"] or [fallback])]
+        out = {"summary": str(data.get("summary") or ""), "concerns": concerns}
+        if sessions_only:
+            out["types"] = sorted({c["type"] for c in concerns})
+        return out
 
     def retrieve(s: State) -> State:
         circ, psych = {}, {}

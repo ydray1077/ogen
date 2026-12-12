@@ -180,6 +180,34 @@ def test_concern_type_outside_file_is_corrected(respx_mock):
     assert circ[0]["types"][0] in ("violence", "verbal_abuse", "self_harm_concern")
 
 
+SESSION = {"id": 21, "version": 1, "kind": "session", "occurred_at": "2026-12-01T09:00:00+00:00", "types": [],
+           "description": "אורי ביטון חילק לחברים את הקלפים שלו והודה ליועצת על הכול.", "red_flag": False,
+           "my_role": None, "participants": [{"student_id": 3, "name": "אורי ביטון", "role": None}]}
+
+
+@respx.mock
+def test_sessions_only_file_gets_a_plan_with_the_types_the_analysis_names(respx_mock):
+    """A pattern across routine sessions has no incident types: the analysis names them, and the plan runs."""
+    mock_ok(respx_mock, file=file_for(3, incidents=[SESSION]))
+    analyze = json.dumps({"summary": "דפוס של סימני אזהרה לאובדנות לאורך השיחות", "concerns": [
+        {"title": "סימני אזהרה לאובדנות", "type": "self_harm_concern", "query": "נוהל כאשר מזהים סימני אזהרה לאובדנות"}]},
+        ensure_ascii=False)
+    llm = FakeLLM(analyze, DUTIES, RECOMMEND)
+    out = run(llm)
+    assert "רק שיחות שגרתיות" in llm.prompts[0] and "self_harm_concern" in llm.prompts[0]
+    circ = [s for s in searches(respx_mock) if s.get("collection", "circulars") == "circulars"]
+    assert [s["types"] for s in circ] == [["self_harm_concern"]]
+    assert out["id"] == 1
+
+
+@respx.mock
+def test_sessions_only_with_no_concerns_falls_back_to_other(respx_mock):
+    mock_ok(respx_mock, file=file_for(3, incidents=[SESSION]))
+    run(FakeLLM(json.dumps({"summary": "x", "concerns": []}), DUTIES, RECOMMEND))
+    circ = [s for s in searches(respx_mock) if s.get("collection", "circulars") == "circulars"]
+    assert [s["types"] for s in circ] == [["other"]]
+
+
 @respx.mock
 def test_graph_no_incidents_409_no_llm_call(respx_mock):
     respx_mock.get(f"{R}/students/3/file").mock(return_value=httpx.Response(200, json=file_for(3, incidents=[])))
