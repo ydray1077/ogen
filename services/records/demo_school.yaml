@@ -11,6 +11,8 @@
 # files of the students it names, or to every file of the entry when it names none.
 # Cast options: grade (ז|ח|ט), gender (male|female), same_as (a cast member of an earlier scenario,
 # "scenario-id.X"), and the scenario's gap (school days after that scenario's start).
+# A scenario with start: latest ends on the last school day. Scenarios added after a school was loaded are
+# written on the next load, with students who have no file yet; add them at the end of the list.
 
 scenarios:
 
@@ -983,3 +985,65 @@ scenarios:
       steps:
         - [0, vice, "שיחת בירור עם השלושה. ההורים עודכנו."]
         - [2, vice, "השלושה ניקו את הקירות יחד עם איש התחזוקה אחרי הלימודים."]
+
+# ---------- A pattern only the whole file shows ----------
+# Seven routine sessions over three months. Each one was closed as routine and none has a red-flag term,
+# so no single entry raises an alert. Read together they are the known warning signs of suicide risk:
+# a loss, dropping what he loved, no future, being a burden, no sleep, giving his things away, a goodbye
+# and a sudden calm. The last session is on the last day before the Hanukkah break.
+
+- id: quiet-pattern
+  start: latest
+  cast: {S: {grade: ט, gender: male}}
+  entries:
+    - kind: session
+      day: 0
+      text: >-
+        שיחת היכרות שגרתית עם תלמידי שכבה ט' לקראת בחירת המגמה בתיכון. {S.f} סיפר שבקיץ החבר הכי קרוב שלו
+        עבר עם המשפחה לקנדה, ושהם מדברים פחות ממה שחשב. מבחינת מגמה עוד לא החליט. לא עלו סימני מצוקה חריגים.
+      steps:
+        - [0, counselor, "נקבעה שיחה נוספת על בחירת המגמה לקראת ינואר."]
+    - kind: session
+      day: 8
+      text: >-
+        המאמן של נבחרת הכדורסל של בית הספר פנה: {S.f} הפסיק להגיע לאימונים אחרי שלוש שנים בנבחרת. בשיחה אמר
+        שאין לו כוח ושזה כבר לא מעניין אותו. הוסבר לו שטבעי שתחומי עניין משתנים בגיל הזה, וסוכם שיחשוב אם
+        להצטרף לחוג אחר.
+      steps:
+        - [1, counselor, "עדכון המאמן: ההחלטה להפסיק היא של התלמיד, אין צורך בפעולה נוספת."]
+    - kind: session
+      day: 16
+      text: >-
+        המחנכת הפנתה בגלל ירידה בציונים בשלושה מקצועות. {S.f} אמר שהוא לא מצליח להתרכז, ושזה לא משנה כבר כי
+        "ממילא אין לי מושג מה יהיה בשנה הבאה". הדברים הובנו כלחץ סביב המעבר לתיכון.
+      steps:
+        - [2, coordinator, "{S.f} שובץ לתגבור במתמטיקה ובאנגלית במסגרת שעות השילוב."]
+    - kind: session
+      day: 24
+      text: >-
+        המחנכת שמה לב ש{S.f} יושב לבד בהפסקות. בשיחה אמר שהוא מעדיף כך, ושהוא לא רוצה להעמיס על החברים
+        "עם השטויות שלי", כי "לכולם יש מספיק בעיות גם בלעדיי". הוצע לו להצטרף לקבוצת המנהיגות השכבתית;
+        אמר שיחשוב על זה.
+      steps:
+        - [0, counselor, "עדכון המחנכת. סוכם שתשבץ אותו לעבודה בזוגות עם תלמיד מהכיתה."]
+    - kind: session
+      day: 32
+      text: >-
+        שיחה אחרי שלושה איחורים בשבוע. {S.f} סיפר שהוא ישן מעט, שבלילות "יש הרבה מחשבות", ושהוא "מחכה שכל זה
+        כבר ייגמר". נראה עייף. ניתנו לו המלצות לשינה מסודרת ולהפחתת מסכים בערב.
+      steps:
+        - [1, counselor, "שיחת טלפון עם האם. סיפרה שהוא הרבה בחדר ומשחק במחשב עד מאוחר; הוצע לקבוע שעת כיבוי מסכים."]
+    - kind: session
+      day: 41
+      text: >-
+        המורה לספרות העבירה ליועצת עבודה בנושא "מכתב לעצמי בעוד עשר שנים": {S.f} הגיש דף עם משפט אחד, "אין לי
+        מה לכתוב, אני לא רואה את עצמי שם". בשיחה הסביר שפשוט לא היה לו רעיון ושהוא לא אוהב לכתוב. סוכם שיגיש
+        עבודה חלופית.
+      steps:
+        - [0, counselor, "עדכון המורה לספרות: תאושר עבודה חלופית בהיקף מצומצם."]
+    - kind: session
+      day: 50
+      text: >-
+        שיחה קצרה ביוזמת המחנכת, אחרי ש{S.f} חילק לחברים בכיתה את אוסף הקלפים שלו ונתן לאח הקטן את הקונסולה.
+        אמר שהוא "כבר לא צריך את זה". בסוף השיחה הודה ליועצת "על הכול" ואמר שהיא תמיד הייתה בסדר איתו. נראה
+        רגוע ושקט יותר מבשבועות הקודמים, והשיחה הסתיימה בטוב.

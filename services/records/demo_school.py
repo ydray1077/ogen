@@ -2,7 +2,7 @@
 
 All people and events are fictitious. The stories are in demo_school.yaml.
 
-    python demo_school.py load                 # write students, entries, steps (once; a second run does nothing)
+    python demo_school.py load                 # write students, entries, steps (once; later runs add only new scenarios)
     python demo_school.py assess URL TOKEN     # run the risk agent on each file's latest entry, a few at a time
     python demo_school.py review URL TOKEN     # confirm the agent's level for files quiet since REVIEW_BEFORE
 
@@ -35,7 +35,8 @@ FIRST_DAY, LAST_DAY = date(2026, 9, 1), date(2026, 12, 3)      # Hanukkah break 
 NO_SCHOOL = [(date(2026, 9, 11), date(2026, 9, 13)),            # Rosh Hashana
              (date(2026, 9, 20), date(2026, 10, 4))]            # Yom Kippur through Sukkot
 CLASSES = ["ז1", "ז2", "ח1", "ח2", "ט1", "ט2"]
-CLASS_SIZE, FILES = 25, 75
+CLASS_SIZE, FILES = 25, 76
+FIRST_LOAD = 63      # scenarios in the yaml when the first schools were loaded, before the list kept their ids
 REVIEW_BEFORE = date(2026, 11, 26)      # files with nothing newer are reviewed; newer ones wait in the queue
 META_KEY = "demo_school"
 STAFF = {"principal": "principal@ogen.demo", "vice": "vice@ogen.demo",
@@ -135,6 +136,17 @@ def _cast(rng: random.Random, scenarios: list[dict], kids: list[_Kid]) -> dict[s
     return out
 
 
+def _without_files(session: Session) -> list[_Kid]:
+    """Students already in the school who have no file yet, for scenarios added after the first load."""
+    has_file = select(models.Participant.student_id)
+    kids = []
+    for st in session.scalars(select(models.Student).where(models.Student.id.not_in(has_file)).order_by(models.Student.id)):
+        k = _Kid(st.name, st.gender, st.class_name)
+        k.row = st
+        kids.append(k)
+    return kids
+
+
 def _span(sc: dict) -> int:
     return max(e["day"] + max([s[0] for s in e.get("steps", [])] or [0]) for e in sc["entries"])
 
@@ -154,22 +166,31 @@ def _at(day: date, rng: random.Random, hour_from: int = 8, hour_to: int = 14) ->
 
 
 def run(session: Session, now: datetime | None = None, seed: int = 2026) -> dict:
-    """Writes the school year once. Returns {"students": [...], "latest": [...assessment ids]}."""
+    """Writes the school year once. A scenario added to the yaml later is written on a later run, with
+    students of the school who have no file yet. Returns {"students": [...], "latest": [...assessment ids],
+    "scenarios": [...ids written]}."""
     meta = session.get(models.AppMeta, META_KEY)
-    if meta:
+    all_scenarios = load()
+    done = set(meta.value.get("scenarios") or [sc["id"] for sc in all_scenarios[:FIRST_LOAD]]) if meta else set()
+    scenarios = [sc for sc in all_scenarios if sc["id"] not in done]
+    if meta and not scenarios:
         return meta.value
     now = now or datetime.now(UTC)
-    rng = random.Random(seed)
+    rng = random.Random(seed + len(done))
     staff = {k: session.scalar(select(models.Staff.id).where(models.Staff.email == e)) for k, e in STAFF.items()}
-    existing: dict[str, int] = {}
-    for c in session.scalars(select(models.Student.class_name)):
-        existing[c] = existing.get(c, 0) + 1
-    scenarios = load()
-    kids = _new_students(rng, existing)
-    casts = _cast(rng, scenarios, kids)
-    for k in kids:
-        k.row = models.Student(name=k.name, class_name=k.class_name, gender=k.gender)
-        session.add(k.row)
+    if meta:
+        if any(w.get("names") for sc in scenarios for w in sc["cast"].values()):
+            raise ValueError("a scenario added later cannot rename a student of the school (names)")
+        casts = _cast(rng, scenarios, _without_files(session))
+    else:
+        existing: dict[str, int] = {}
+        for c in session.scalars(select(models.Student.class_name)):
+            existing[c] = existing.get(c, 0) + 1
+        kids = _new_students(rng, existing)
+        casts = _cast(rng, scenarios, kids)
+        for k in kids:
+            k.row = models.Student(name=k.name, class_name=k.class_name, gender=k.gender)
+            session.add(k.row)
     session.flush()
 
     days = school_days()
@@ -178,7 +199,10 @@ def run(session: Session, now: datetime | None = None, seed: int = 2026) -> dict
     for sc in scenarios:
         last = len(days) - 1 - _span(sc)
         base = [start[w["same_as"].split(".")[0]] for w in sc["cast"].values() if w.get("same_as")]
-        start[sc["id"]] = min(max(base) + sc.get("gap", 0), last) if base else rng.randint(0, last)
+        if sc.get("start") == "latest":          # its last entry falls on the last school day
+            start[sc["id"]] = last
+        else:
+            start[sc["id"]] = min(max(base) + sc.get("gap", 0), last) if base else rng.randint(0, last)
         for e in sc["entries"]:
             i = start[sc["id"]] + e["day"]
             entries.append((_at(days[i], rng), sc, e, casts[sc["id"]], i))
@@ -230,10 +254,16 @@ def run(session: Session, now: datetime | None = None, seed: int = 2026) -> dict
         # Left for the agent; "failed" is what the retry endpoint picks up.
         a.status, a.created_at, a.updated_at = "failed", now, now
     session.flush()
-    result = {"students": sorted(latest), "latest": sorted(a.id for _, a in latest.values())}
+    old = meta.value if meta else {"students": [], "latest": []}
+    result = {"students": sorted(set(old["students"]) | set(latest)),
+              "latest": sorted(old["latest"] + [a.id for _, a in latest.values()]),
+              "scenarios": [sc["id"] for sc in all_scenarios if sc["id"] in done or sc in scenarios]}
     if len(result["students"]) != FILES:
         raise ValueError(f"{len(result['students'])} students have files, expected {FILES}")
-    session.add(models.AppMeta(key=META_KEY, value=result))
+    if meta:
+        meta.value = result
+    else:
+        session.add(models.AppMeta(key=META_KEY, value=result))
     session.commit()
     return result
 
