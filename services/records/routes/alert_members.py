@@ -1,8 +1,9 @@
 """Who sees the alerts area, managed by its owner (alerts.manage). An added member gets a copy of the area's open
-escalations and red flags; a removed member's open escalations and rule alerts close, their red flags stay."""
+escalations and red flags; a removed member's open escalations and rule alerts close, and their red flags too unless they hold alerts.red_flag."""
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 import alert_area
@@ -62,8 +63,10 @@ def add_member(body: AddIn, a: Actor = Depends(require("alerts.manage")), sessio
         raise ApiError(404, "STAFF_NOT_FOUND", "Unknown or inactive staff member")
     if body.staff_id in alert_area.owners(session):
         raise ApiError(409, "ALREADY_OWNER", "The owner of the area is always in it")
-    if not session.get(models.AlertMember, body.staff_id, with_for_update=True):
-        session.add(models.AlertMember(staff_id=body.staff_id, added_by=a.staff_id))
+    inserted = session.execute(
+        pg_insert(models.AlertMember).values(staff_id=body.staff_id, added_by=a.staff_id)
+        .on_conflict_do_nothing(index_elements=["staff_id"]).returning(models.AlertMember.staff_id)).first()
+    if inserted:      # a double submit adds once and copies once
         _copy_open(session, a.staff_id, body.staff_id)
     session.commit()
     return _state(session)
@@ -93,7 +96,9 @@ def remove_member(staff_id: int, _: Actor = Depends(require("alerts.manage")), s
     if m:
         session.delete(m)
         A = models.Alert
-        session.execute(update(A).where(A.staff_id == staff_id, A.status == "open",
-                                        A.kind.in_(["escalation", "rule"])).values(status="overridden", note=REMOVED))
+        # Red flags stay only for someone who still gets them in the review queue; otherwise no one could see them.
+        kinds = ["escalation", "rule"] + ([] if staff_id in alert_area.red_flag_recipients(session) else ["red_flag"])
+        session.execute(update(A).where(A.staff_id == staff_id, A.status == "open", A.kind.in_(kinds))
+                        .values(status="overridden", note=REMOVED))
     session.commit()
     return _state(session)

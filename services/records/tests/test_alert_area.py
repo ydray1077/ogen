@@ -101,7 +101,7 @@ def test_adding_the_counselor_does_not_copy_her_red_flag_again(client):
     assert len(rows(models.Alert, models.Alert.staff_id == staff_id(COUNSELOR))) == 1
 
 
-def test_removing_closes_escalations_and_keeps_red_flags(client):
+def test_removing_closes_escalations_and_red_flags_she_could_no_longer_see(client):
     [a] = new_incident(client)
     client.put(f"/assessments/{a.id}/result", json=result(level=4, escalate=True), headers=AGENT)
     client.post("/incidents", json=incident_body(description="אמר שהוא רוצה למות"), headers=as_staff(COUNSELOR))
@@ -109,8 +109,24 @@ def test_removing_closes_escalations_and_keeps_red_flags(client):
     assert r.status_code == 200 and r.json()["members"] == []
     got = {x.kind: x for x in rows(models.Alert, models.Alert.staff_id == staff_id(VICE))}
     assert got["escalation"].status == "overridden" and got["escalation"].note == "הוסר מאזור ההתראות"
-    assert got["red_flag"].status == "open"
+    assert got["red_flag"].status == "overridden"      # the vice has no review queue to see it in
     assert "alerts.member" not in me(client, VICE)
+
+
+def test_removed_counselor_keeps_her_red_flags(client):
+    client.post("/alerts/members", json={"staff_id": staff_id(COUNSELOR)}, headers=as_staff(PRINCIPAL))
+    client.post("/incidents", json=incident_body(description="אמר שהוא רוצה למות"), headers=as_staff(COUNSELOR))
+    client.delete(f"/alerts/members/{staff_id(COUNSELOR)}", headers=as_staff(PRINCIPAL))
+    [flag] = rows(models.Alert, models.Alert.staff_id == staff_id(COUNSELOR), models.Alert.kind == "red_flag")
+    assert flag.status == "open"
+
+
+def test_red_flags_need_a_review_queue_in_the_roles_editor(client):
+    roles = client.get("/roles", headers=as_staff(ADMIN)).json()
+    vice = next(r for r in roles if r["name"] == "סגנית מנהלת")
+    r = client.put(f"/roles/{vice['id']}/permissions", json={"permissions": vice["permissions"] + ["alerts.red_flag"]},
+                   headers=as_staff(ADMIN))
+    assert r.status_code == 422
 
 
 def test_owner_cannot_be_removed_or_added(client):

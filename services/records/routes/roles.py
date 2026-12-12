@@ -28,6 +28,9 @@ class PermsIn(BaseModel):
         unknown = sorted(set(v) - permissions.ALL)
         if unknown:
             raise ValueError(f"unknown permissions: {unknown}")
+        if "alerts.red_flag" in v and "assessment.review" not in v:
+            # Outside the alerts area red flags are shown in the review queue: without it they would reach no one.
+            raise ValueError("alerts.red_flag needs assessment.review")
         return sorted(set(v))
 
 
