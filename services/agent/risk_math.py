@@ -88,6 +88,10 @@ def score(code: dict, model: dict, scale: dict, has_red_flag: bool) -> tuple[flo
     s = {**code, **_model_scores(model, scale, has_red_flag)}
     total = round(max(0.0, sum(w[d] * s[d] for d in w)), 2)
     level = level_for(total, scale)
+    if s["red_flag_signs"] >= scale["escalate_red_flag_score"]:
+        # A clear danger to the student or to others (a plan, an attempt, or a pattern of warning signs across
+        # the file) is the top level, however few incidents the file has: routine sessions alone add little.
+        level = max(scale["levels"])
     escalate = level >= scale["escalate_level"] or s["red_flag_signs"] >= scale["escalate_red_flag_score"]
     return total, level, escalate
 

@@ -15,6 +15,7 @@ weights:
 # total < 3 → 1, < 7 → 2, < 11 → 3, otherwise 4
 thresholds: [3, 7, 11]
 escalate_level: 4
+# red_flag_signs at this score (danger to the student or others) is the top level and escalates.
 escalate_red_flag_score: 3
 # Any red-flag entry in the file keeps red_flag_signs at least this high.
 red_flag_floor: 2

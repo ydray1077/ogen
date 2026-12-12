@@ -59,7 +59,11 @@ def test_score_levels_and_escalation():
     assert rm.score({"frequency": 3, "trend": 3}, high, SCALE, has_red_flag=False)[1:] == (4, True)  # 11.5
     flag = {**zero, "red_flag_signs": {"score": 3}}
     total, level, esc = rm.score({"frequency": 0, "trend": 0}, flag, SCALE, has_red_flag=True)
-    assert esc is True and level == 2  # 6.0
+    assert esc is True and level == 4  # 6.0, but a clear danger is the top level
+    two = {**zero, "red_flag_signs": {"score": 2}}
+    assert rm.score({"frequency": 0, "trend": 0}, two, SCALE, has_red_flag=False)[1:] == (2, False)  # 4.0
+    quiet = {**flag, "protective_factors": {"score": 3}}
+    assert rm.score({"frequency": 0, "trend": 0}, quiet, SCALE, has_red_flag=False)[1:] == (4, True)  # sessions only
     protective = {**mid, "protective_factors": {"score": 3}}
     assert rm.score({"frequency": 1, "trend": 1}, protective, SCALE, has_red_flag=False)[0] == 2.0
 
