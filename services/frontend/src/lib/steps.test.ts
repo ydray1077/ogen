@@ -9,7 +9,7 @@ test("422 on a step explains text and date", () => {
 });
 
 test("step not found or student no longer on the entry are explained", () => {
-  assert.match(stepErrorText(404, "STUDENT_NOT_ON_INCIDENT"), /לא משויך/);
+  assert.match(stepErrorText(404, "STUDENT_NOT_ON_INCIDENT"), /כבר לא מופיע בתיעוד/);
   assert.match(stepErrorText(404, "STEP_NOT_FOUND"), /לא נמצא/);
 });
 

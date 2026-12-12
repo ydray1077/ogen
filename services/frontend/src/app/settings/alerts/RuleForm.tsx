@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
-import { INCIDENT_TYPES, LEVELS } from "@/lib/labels";
+import { INCIDENT_TYPES, LEVELS, levelOption } from "@/lib/labels";
 import { addRule, type RuleState } from "./actions";
 
 export default function RuleForm() {
@@ -29,7 +29,7 @@ export default function RuleForm() {
       )}
       {kind === "level" && (
         <label>מרמה
-          <select id="rule-level" name="min_level">{Object.entries(LEVELS).map(([k, v]) => <option key={k} value={k}>{k} · {v}</option>)}</select>
+          <select id="rule-level" name="min_level">{Object.keys(LEVELS).map((k) => <option key={k} value={k}>{levelOption(Number(k))}</option>)}</select>
         </label>
       )}
       {state.error && <p className="err" role="alert">{state.error}</p>}

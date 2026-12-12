@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attentionStudents, homePrimary, sortAlerts, sortQueue } from "./home.ts";
+import { attentionStudents, homePrimary, showsReviewNote, sortAlerts, sortQueue } from "./home.ts";
 import type { Alert, QueueItem, Student } from "./records.ts";
 
 const st = (id: number, level: number | null, since: string | null = null): Student =>
@@ -39,12 +39,20 @@ test("alerts: red flags first, then newest", () => {
   assert.deepEqual(out.map((a) => a.id), [4, 2, 3, 1]);
 });
 
-test("home primary button: first rule that holds", () => {
-  assert.equal(homePrimary(["roles.manage", "assessment.review"], 3)?.label, "תפקידים והרשאות");
-  assert.equal(homePrimary(["assessment.review", "incident.create"], 3)?.label, "לבדיקת 3 הערכות");
+test("home header button: only the review button, and only with a non-empty queue", () => {
+  assert.equal(homePrimary(["roles.manage", "assessment.review"], 3)?.label, "לבדיקת 3 הערכות");
+  assert.equal(homePrimary(["assessment.review", "incident.create"], 3)?.href, "/review");
   assert.equal(homePrimary(["assessment.review"], 1)?.label, "לבדיקת הערכה אחת");
-  assert.equal(homePrimary(["assessment.review", "incident.create", "session.create"], 0)?.label, "תיעוד חדש");
-  assert.equal(homePrimary(["assessment.review", "incident.create"], null)?.label, "תיעוד אירוע");
-  assert.equal(homePrimary(["student.view"], null)?.href, "/students");
+  assert.equal(homePrimary(["assessment.review", "incident.create", "session.create"], 0), null);
+  assert.equal(homePrimary(["assessment.review", "incident.create"], null), null);
+  assert.equal(homePrimary(["roles.manage"], null), null);
+  assert.equal(homePrimary(["incident.create", "student.view"], null), null);
   assert.equal(homePrimary([], null), null);
+});
+
+test("review note: red-flag receivers without the review permission only", () => {
+  assert.equal(showsReviewNote(["alerts.red_flag", "alerts.receive"]), true);
+  assert.equal(showsReviewNote(["alerts.red_flag", "assessment.review"]), false);
+  assert.equal(showsReviewNote(["alerts.receive", "incident.create"]), false);
+  assert.equal(showsReviewNote(["roles.manage"]), false);
 });

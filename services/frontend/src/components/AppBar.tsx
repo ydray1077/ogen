@@ -71,7 +71,6 @@ export default function AppBar({ items, record, name, role, canRules }: Props) {
 
   const current = (m: NavMatch) => (isActive(pathname, m) ? ("page" as const) : undefined);
   const recordCurrent = pathname.startsWith("/incidents") ? ("page" as const) : undefined;
-  const anyCount = items.some((i) => i.count);
   const closeAll = () => { setDrawer(false); setUserMenu(false); };
 
   const links = (cls: string) => items.map((i) => (
@@ -112,10 +111,11 @@ export default function AppBar({ items, record, name, role, canRules }: Props) {
             onClick={() => setDrawer((o) => !o)}>
             <span aria-hidden="true">{drawer ? "✕" : "☰"}</span>
             <span>{drawer ? "סגירת התפריט" : "תפריט"}</span>
-            {anyCount && !drawer && <span className="menu-dot" aria-hidden="true" />}
           </button>
         </div>
       </div>
+      {/* Dims the page behind the open drawer; a press on it closes the drawer. */}
+      {drawer && <div className="drawer-backdrop" aria-hidden="true" onClick={() => setDrawer(false)} />}
       {drawer && (
         <div id="nav-drawer" className="drawer" ref={drawerBox}>
           <nav aria-label="ניווט ראשי">

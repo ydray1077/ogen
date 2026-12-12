@@ -9,7 +9,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 const isRole = (r: unknown): r is Role => typeof r === "string" && (ROLES as readonly string[]).includes(r);
 
 export function roleLabel(r: string | null | undefined): string {
-  return isRole(r) ? ROLE_LABELS[r] : "לא סומן";
+  return isRole(r) ? ROLE_LABELS[r] : "לא סומן תפקיד";
 }
 
 /** The agent's suggestion fills only the roles the user has not chosen. */

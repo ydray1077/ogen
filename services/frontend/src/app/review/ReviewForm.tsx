@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
-import { LEVELS } from "@/lib/labels";
+import { LEVELS, levelOption } from "@/lib/labels";
 import { reviewAssessment, type ReviewState } from "./actions";
 
 export default function ReviewForm({ id, level, escalate }: { id: number; level: number; escalate: boolean }) {
@@ -15,7 +15,7 @@ export default function ReviewForm({ id, level, escalate }: { id: number; level:
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "end" }}>
         <label>רמה סופית
           <select id={`level-${id}`} name="final_level" value={lvl} onChange={(e) => setLvl(Number(e.target.value))}>
-            {Object.entries(LEVELS).map(([k, v]) => <option key={k} value={k}>{k} · {v}</option>)}
+            {Object.keys(LEVELS).map((k) => <option key={k} value={k}>{levelOption(Number(k))}</option>)}
           </select>
         </label>
         <label style={{ display: "flex", gap: 6, alignItems: "center", fontWeight: 400 }}>

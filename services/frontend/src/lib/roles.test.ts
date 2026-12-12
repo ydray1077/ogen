@@ -9,7 +9,7 @@ test("a suggestion fills only roles the user has not touched, and only known rol
 
 test("labels, with null as not marked", () => {
   assert.equal(roleLabel("initiator"), "פוגע/ת");
-  assert.equal(roleLabel(null), "לא סומן");
+  assert.equal(roleLabel(null), "לא סומן תפקיד");
 });
 
 test("roles are read from the form and empty choices dropped", () => {

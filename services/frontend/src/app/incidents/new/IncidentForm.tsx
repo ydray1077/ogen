@@ -9,11 +9,15 @@ import { createIncident, suggestRoles, type IncidentState } from "./actions";
 
 type Kind = "incident" | "session";
 
-export default function IncidentForm({ students, kinds }: { students: Student[]; kinds: Kind[] }) {
+export default function IncidentForm({ students, kinds, initialStudentId = null }: {
+  students: Student[];
+  kinds: Kind[];
+  initialStudentId?: number | null;
+}) {
   const [kind, setKind] = useState<Kind>(kinds[0]);
   const [state, action, pending] = useActionState<IncidentState, FormData>(createIncident, {});
   const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<number[]>([]);
+  const [picked, setPicked] = useState<number[]>(initialStudentId === null ? [] : [initialStudentId]);
   const shown = useMemo(
     () => students.filter((s) => s.name.includes(query.trim()) || s.class_name.includes(query.trim())),
     [students, query],

@@ -1,0 +1,35 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { alertReason, alertStudentHref } from "./alerts.ts";
+
+test("red flag reasons: one phrase, several phrases, an incident type, both, the edited suffix", () => {
+  assert.equal(alertReason("Red flag: למות"), "בתיעוד הופיע הביטוי ״למות״");
+  assert.equal(alertReason("Red flag: למות, להתאבד"), "בתיעוד הופיעו הביטויים ״למות״, ״להתאבד״");
+  assert.equal(alertReason("Red flag: type:self_harm_concern"), "סוג האירוע: חשש לפגיעה עצמית");
+  assert.equal(alertReason("Red flag: type:violence"), "סוג האירוע: אלימות");
+  assert.equal(alertReason("Red flag: למות, type:self_harm_concern"), "בתיעוד הופיע הביטוי ״למות״ · סוג האירוע: חשש לפגיעה עצמית");
+  assert.equal(alertReason("Red flag: למות, type:self_harm_concern (incident edited)"),
+    "בתיעוד הופיע הביטוי ״למות״ · סוג האירוע: חשש לפגיעה עצמית (התיעוד נערך מאז)");
+  assert.equal(alertReason("Red flag: נוגע בי (incident edited)"), "בתיעוד הופיע הביטוי ״נוגע בי״ (התיעוד נערך מאז)");
+});
+
+test("escalation and rule reasons are in Hebrew, with type codes translated", () => {
+  assert.equal(alertReason("AI · ממתין לבדיקה: חומרה גבוהה"), "המערכת המליצה להסלים: חומרה גבוהה");
+  assert.equal(alertReason("AI · ממתין לבדיקה: הוסלם ע״י רונית לוי: שיחה"), "הוסלם בבדיקה ע״י רונית לוי: שיחה");
+  assert.equal(alertReason("כלל: אירוע מסוג violence"), "תועד אירוע מסוג אלימות");
+  assert.equal(alertReason("כלל: 3 אירועים מסוג threat ב-30 ימים"), "התלמיד הגיע ל־3 אירועים מסוג איום בתוך 30 ימים");
+  assert.equal(alertReason("כלל: רמת סיכון 4 ומעלה מ-3"), "רמת הסיכון עלתה ל\"חייב התערבות\" (הכלל: מרמה 3 ומעלה)");
+  assert.equal(alertReason("כלל: אירוע מסוג verbal_abuse (incident edited)"), "תועד אירוע מסוג אלימות מילולית (התיעוד נערך מאז)");
+  assert.equal(alertReason("משהו אחר"), "משהו אחר");
+});
+
+test("no Latin left in a translated red flag", () => {
+  assert.doesNotMatch(alertReason("Red flag: למות, type:self_harm_concern (incident edited)"), /[A-Za-z]/);
+});
+
+test("student link only when the alert carries a student id", () => {
+  assert.equal(alertStudentHref({ student_id: 12 }), "/students/12");
+  assert.equal(alertStudentHref({ student_id: null }), null);
+  assert.equal(alertStudentHref({ student_id: undefined }), null);
+  assert.equal(alertStudentHref({ student_id: 0 }), null);
+});

@@ -4,8 +4,9 @@ import Nav from "@/components/Nav";
 import RiskBadge from "@/components/RiskBadge";
 import { currentUser } from "@/lib/auth";
 import { attempt, openAlerts, reviewQueue, type Loaded } from "@/lib/data";
-import { attentionStudents, homePrimary, sortAlerts, sortQueue } from "@/lib/home";
-import { ALERT_KIND, alertReason, countText, DIMENSIONS, fmtDate, fmtDay, levelLabel } from "@/lib/labels";
+import { ALERT_KIND, alertReason, alertStudentHref } from "@/lib/alerts";
+import { attentionStudents, homePrimary, showsReviewNote, sortAlerts, sortQueue } from "@/lib/home";
+import { countText, DIMENSIONS, fmtDate, fmtDay, levelLabel } from "@/lib/labels";
 import { canSeeAlerts } from "@/lib/nav";
 import { call, type Alert, type QueueItem, type Student } from "@/lib/records";
 
@@ -35,15 +36,16 @@ function AttentionCard({ students }: { students: Loaded<Student[]> }) {
       <div className="card-header">
         <h2 id="attention-title">תלמידים שדורשים תשומת לב</h2>
         <p className="card-sub">ברמת &quot;חייב התערבות&quot; או &quot;בסיכון&quot;. החדשים ברמה קודם.</p>
+        <p className="card-sub">הסיבה לסימון מופיעה בראש התיק של כל תלמיד.</p>
       </div>
       {!students.ok ? <LoadError /> : list.length === 0 ? <Empty text={"אין כרגע תלמידים ברמת \"בסיכון\" ומעלה."} /> : (
         <ul className="row-list">
           {list.slice(0, ATTENTION_ROWS).map((s) => (
-            <li key={s.id} className="row">
+            <li key={s.id} className="row attention-row">
               <Link href={`/students/${s.id}`} className="row-title">{s.name}</Link>
-              <span className="row-meta">{s.class_name}</span>
+              <span className="row-meta row-class">{s.class_name}</span>
               <RiskBadge level={s.level} />
-              {s.level_since && <span className="row-meta">מאז {fmtDay(s.level_since)}</span>}
+              {s.level_since && <span className="row-meta row-since">מאז {fmtDay(s.level_since)}</span>}
             </li>
           ))}
         </ul>
@@ -101,13 +103,17 @@ function AlertsCard({ alerts, canRules }: { alerts: Loaded<Alert[]>; canRules: b
       </div>
       {!alerts.ok ? <LoadError /> : items.length === 0 ? <Empty text="אין התראות פתוחות." /> : (
         <ul className="row-list">
-          {items.slice(0, PREVIEW_ROWS).map((a) => (
-            <li key={a.id} className="row stacked">
-              <p className="row-line"><AlertBadge kind={a.kind} /><span className="row-meta">{fmtDate(a.created_at)}</span></p>
-              <p>{alertReason(a.reason)}</p>
-              {a.student_id && <p><Link href={`/students/${a.student_id}`} className="forward">לתיק התלמיד</Link></p>}
-            </li>
-          ))}
+          {items.slice(0, PREVIEW_ROWS).map((a) => {
+            const href = alertStudentHref(a);
+            return (
+              <li key={a.id} className="row stacked">
+                <p className="row-line"><AlertBadge kind={a.kind} /><span className="row-meta">{fmtDate(a.created_at)}</span></p>
+                <p>{alertReason(a.reason)}</p>
+                {href ? <p><Link href={href} className="forward">לתיק התלמיד</Link></p>
+                  : a.kind === "red_flag" && <p className="row-meta">הדגל נשלח על התיעוד עצמו. התיעוד מסומן &quot;דגל אדום&quot; ביומן של כל תלמיד שמופיע בו.</p>}
+              </li>
+            );
+          })}
         </ul>
       )}
       <p className="link-row">
@@ -118,14 +124,26 @@ function AlertsCard({ alerts, canRules }: { alerts: Loaded<Alert[]>; canRules: b
   );
 }
 
-function ManageCard({ roles, school }: { roles: boolean; school: boolean }) {
+function ManageCard() {
   return (
     <section className="card" aria-labelledby="manage-title">
       <h2 id="manage-title">ניהול</h2>
       <ul className="link-list">
-        {roles && <li><Link href="/admin/roles" className="forward">תפקידים והרשאות</Link></li>}
-        {school && <li><Link href="/school" className="forward">העלאת תקנון בית הספר</Link></li>}
+        <li><Link href="/admin/roles" className="forward">תפקידים והרשאות</Link></li>
       </ul>
+    </section>
+  );
+}
+
+/** For staff who receive red flags but cannot review assessments: why they have no review queue. */
+function ReviewNote({ role }: { role: string }) {
+  return (
+    <section className="banner info" aria-labelledby="review-note-title">
+      <h2 id="review-note-title" className="banner-title">הערכות שממתינות לבדיקה</h2>
+      <p>
+        בדיקת הערכות הסיכון נעשית בידי אנשי צוות שקיבלו הרשאת &apos;בדיקת הערכות&apos;. לתפקיד שלך ({role}) אין הרשאה זו,
+        ולכן אין לך תור בדיקה. לקבלת ההרשאה פנו למנהל/ת המערכת של בית הספר.
+      </p>
     </section>
   );
 }
@@ -141,8 +159,6 @@ export default async function Home() {
     seeAlerts ? attempt(() => openAlerts(me.staff_id)) : null,
   ]);
   const primary = homePrimary(me.permissions, queue?.ok ? queue.data.length : null);
-  const manage = has("roles.manage") || has("school.manage");
-  const manageCard = manage && <ManageCard roles={has("roles.manage")} school={has("school.manage")} />;
 
   const attention = students?.ok ? attentionStudents(students.data) : null;
   const urgentStudents = attention?.some((s) => s.level === 4) ?? false;
@@ -163,50 +179,47 @@ export default async function Home() {
         {(attention || queue?.ok || alerts?.ok) && (
           <div className="stat-grid">
             {attention && (
-              <a href="#attention" className={urgentStudents ? "card stat is-urgent" : "card stat"}>
+              <Link href="/students?attention=1" className={urgentStudents ? "card stat is-urgent" : "card stat"}>
                 <span className="stat-label">דורשים תשומת לב</span>
                 <span className="stat-value">{attention.length}</span>
                 <span className="stat-sub">ברמת &quot;בסיכון&quot; ומעלה</span>
-              </a>
+              </Link>
             )}
             {queue?.ok && (
-              <a href="#review" className="card stat">
+              <Link href="/review" className="card stat">
                 <span className="stat-label">ממתינות לבדיקה</span>
                 <span className="stat-value">{queue.data.length}</span>
                 <span className="stat-sub">הערכות סיכון</span>
-              </a>
+              </Link>
             )}
             {alerts?.ok && (
-              <a href="#alerts" className={flags > 0 ? "card stat is-urgent" : "card stat"}>
+              <Link href="/alerts" className={flags > 0 ? "card stat is-urgent" : "card stat"}>
                 <span className="stat-label">התראות פתוחות</span>
                 <span className="stat-value">{alerts.data.length}</span>
                 {flags > 0 && <span className="stat-sub">מהן {countText(flags, "דגל אדום אחד", "דגלים אדומים")}</span>}
-              </a>
+              </Link>
             )}
           </div>
         )}
 
-        {has("roles.manage") && manageCard}
+        {has("roles.manage") && <ManageCard />}
 
         <div className="grid-2">
           <div className="stack">
             {students && <AttentionCard students={students} />}
           </div>
           <div className="stack">
-            {queue ? <ReviewCard queue={queue} /> : !has("roles.manage") && (
-              <p className="quiet-note">
-                את הערכות הסיכון בודקים אנשי צוות עם הרשאת &quot;בדיקת הערכות&quot;. מנהל המערכת מגדיר הרשאות בדף &quot;תפקידים והרשאות&quot;.
-              </p>
-            )}
+            {queue && <ReviewCard queue={queue} />}
+            {showsReviewNote(me.permissions) && <ReviewNote role={me.role} />}
             {alerts && <AlertsCard alerts={alerts} canRules={has("alerts.receive")} />}
             {has("student.view") && (
               <section className="card" aria-labelledby="regs-title">
                 <h2 id="regs-title">על מה נשענות תוכניות הפעולה</h2>
                 <p>על חוזרי מנכ״ל, ובנוסף על תקנון בית הספר אם הועלה.</p>
+                {has("school.manage") && <p className="card-sub">באותו דף אפשר גם להעלות, להחליף או להסיר את התקנון.</p>}
                 <p><Link href="/school" className="forward">לתקנון בית הספר</Link></p>
               </section>
             )}
-            {!has("roles.manage") && manageCard}
           </div>
         </div>
       </main>

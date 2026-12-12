@@ -22,7 +22,7 @@ test("alerts show with either alert permission, and only then", () => {
 });
 
 test("the record button label follows the two permissions", () => {
-  assert.equal(recordLabel(["incident.create", "session.create"]), "תיעוד חדש");
+  assert.equal(recordLabel(["incident.create", "session.create"]), "תיעוד אירוע או שיחה");
   assert.equal(recordLabel(["incident.create"]), "תיעוד אירוע");
   assert.equal(recordLabel(["session.create"]), "תיעוד שיחה");
   assert.equal(recordLabel(["student.view"]), null);

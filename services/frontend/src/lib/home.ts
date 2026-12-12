@@ -1,6 +1,5 @@
 // Ordering and choices for the home page. Pure, so they are tested without a server.
 import type { Alert, QueueItem, Student } from "./records.ts";
-import { recordLabel } from "./nav.ts";
 
 const time = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : -Infinity);
 
@@ -27,13 +26,14 @@ export function sortAlerts(alerts: Alert[]): Alert[] {
 
 export type Primary = { href: string; label: string };
 
-/** The one main button on the home page: the first rule that holds. `queue` is null when the queue did not load. */
+/** The header button on the home page: only "go review N assessments", for a reviewer with a non-empty queue.
+ *  Everything else is already one click away (the app bar's record button, the management card).
+ *  `queue` is null when the queue did not load. */
 export function homePrimary(perms: string[], queue: number | null): Primary | null {
-  if (perms.includes("roles.manage")) return { href: "/admin/roles", label: "תפקידים והרשאות" };
-  if (perms.includes("assessment.review") && queue)
-    return { href: "/review", label: queue === 1 ? "לבדיקת הערכה אחת" : `לבדיקת ${queue} הערכות` };
-  const rec = recordLabel(perms);
-  if (rec) return { href: "/incidents/new", label: rec };
-  if (perms.includes("student.view")) return { href: "/students", label: "לרשימת התלמידים" };
-  return null;
+  if (!perms.includes("assessment.review") || !queue) return null;
+  return { href: "/review", label: queue === 1 ? "לבדיקת הערכה אחת" : `לבדיקת ${queue} הערכות` };
 }
+
+/** Who sees the note "why you have no review queue": people who receive red flags (and so expect to act on
+ *  them) but cannot review assessments. */
+export const showsReviewNote = (perms: string[]) => !perms.includes("assessment.review") && perms.includes("alerts.red_flag");

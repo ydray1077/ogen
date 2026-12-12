@@ -6,6 +6,13 @@ import SourcesButton from "./SourcesButton";
 
 type Source = Recommendation["sources"][number];
 const HAT_LABEL: Record<string, string> = { authoritative: "סמכותית", responsible: "אחראית", therapeutic: "טיפולית" };
+/** One line per approach, so the names mean something before choosing. */
+const HAT_HELP: Record<string, string> = {
+  general: "ההמלצה המשולבת למקרה הזה, ומה עושים קודם.",
+  authoritative: "גבול ברור ולקיחת אחריות על המעשה, בלי השפלה.",
+  responsible: "בטיחות, תיאום בצוות, עבודה עם ההורים ומעקב.",
+  therapeutic: "קשר עם מבוגר משמעותי, ויסות רגשי ומה עומד מאחורי ההתנהגות.",
+};
 
 const toSource = (l: PlanLine): Source => ({
   chunk_id: l.chunk_id, quote: l.quote, circular_number: l.circular_number, circular_title: l.circular_title,
@@ -27,6 +34,7 @@ export default function ToneDial({ plan }: { plan: Plan & { recommendation: Reco
   const [chosen, setChosen] = useState("general");
   const [drag, setDrag] = useState<number | null>(null);
   const face = useRef<SVGSVGElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
   const current = options.find((o) => o.key === chosen) ?? options[0];
   const angle = drag ?? current.angle;
 
@@ -48,12 +56,27 @@ export default function ToneDial({ plan }: { plan: Plan & { recommendation: Reco
   const step = (dir: 1 | -1) => {
     const avail = options.filter((o) => o.text !== null);
     const i = avail.findIndex((o) => o.key === chosen);
-    setChosen(avail[(i + dir + avail.length) % avail.length].key);
+    const next = avail[(i + dir + avail.length) % avail.length].key;
+    setChosen(next);
+    // Focus follows the choice, as in any radio group, so the next arrow press starts from it.
+    wrap.current?.querySelector<HTMLButtonElement>(`[data-key="${next}"]`)?.focus();
   };
 
   return (
     <div className="tone-dial">
-      <div className="dial-wrap" role="radiogroup" aria-label="טונציית ההמלצה"
+      <div className="dial-intro">
+        <h4>בחירת גישה</h4>
+        <p className="field-help">לחצו על שם הגישה או סובבו את החוגה.</p>
+        <dl className="dial-legend">
+          {options.map((o) => (
+            <div key={o.key} className={o.key === chosen ? "on" : undefined}>
+              <dt>{o.label}</dt>
+              <dd>{o.text === null ? "לא נכתבה המלצה בגישה הזו למקרה הזה." : HAT_HELP[o.key]}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div className="dial-wrap" ref={wrap} role="radiogroup" aria-label="גישת ההמלצה"
         onKeyDown={(e) => {
           if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); step(1); }
           if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); step(-1); }
@@ -74,8 +97,8 @@ export default function ToneDial({ plan }: { plan: Plan & { recommendation: Reco
           <circle cx="100" cy="100" r="8" className="dial-hub" />
         </svg>
         {options.map((o) => (
-          <button key={o.key} type="button" role="radio" aria-checked={o.key === chosen} disabled={o.text === null}
-            tabIndex={o.key === chosen ? 0 : -1} title={o.text === null ? "אין המלצה בטונציה זו" : undefined}
+          <button key={o.key} data-key={o.key} type="button" role="radio" aria-checked={o.key === chosen} disabled={o.text === null}
+            tabIndex={o.key === chosen ? 0 : -1} title={o.text === null ? "לא נכתבה המלצה בגישה הזו למקרה הזה." : undefined}
             className={o.key === chosen ? "dial-label on" : "dial-label"} style={LABEL_POS[o.angle]}
             onClick={() => setChosen(o.key)}>
             {o.label}
@@ -86,10 +109,10 @@ export default function ToneDial({ plan }: { plan: Plan & { recommendation: Reco
         <div className="chips">
           <span className="chip">{current.label}</span>
           {current.key === "general" && plan.recommendation.hats.length > 0 && (
-            <span className="muted" style={{ fontSize: ".88rem" }}>משלבת: {plan.recommendation.hats.map((h) => HAT_LABEL[h] ?? h).join(", ")}</span>
+            <span className="muted small">ההמלצה הכללית משלבת את הגישות: {plan.recommendation.hats.map((h) => HAT_LABEL[h] ?? h).join(", ")}</span>
           )}
         </div>
-        <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{current.text}</p>
+        <p className="pre">{current.text}</p>
         <div><SourcesButton sources={current.sources} /></div>
       </div>
     </div>

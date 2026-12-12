@@ -3,45 +3,54 @@ import { useRef } from "react";
 import { inForce, quoteParts } from "@/lib/plan";
 import type { PlanLine } from "@/lib/records";
 
-/** The circular paragraph behind a plan line, shown only on demand, in a dialog. */
+/** The name of the source behind a plan line: a circular, the school regulations, or a professional publisher. */
+function sourceName(line: PlanLine): string {
+  if (line.collection === "psychology") return line.publisher || line.circular_title;
+  if (line.collection === "regulations") return "תקנון בית הספר";
+  return `חוזר מנכ״ל ${line.circular_number}`;
+}
+
+/** The paragraph behind a plan line, shown only on demand, in a dialog. The yellow marks are the sentences
+ *  the step is based on, and must stay clearly visible. */
 export default function SourceButton({ line }: { line: PlanLine }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const parts = quoteParts(line.quote, line.highlights);
   const marked = parts.some((p) => p.mark);
+  const name = sourceName(line);
   return (
     <>
-      <button type="button" className="secondary small" onClick={() => dialog.current?.showModal()}>
-        {line.collection === "psychology" ? `מקור: ${line.publisher || line.circular_title}`
-          : line.collection === "regulations" ? "מקור בתקנון בית הספר"
-          : <>מקור בחוזר מנכ&quot;ל {line.circular_number}</>}
+      <button type="button" className="secondary small source-button" onClick={() => dialog.current?.showModal()}>
+        על מה הצעד מבוסס? {name}
       </button>
-      <dialog ref={dialog} className="source-dialog"
-        aria-label={line.collection === "regulations" ? "מקור בתקנון בית הספר" : line.collection === "psychology" ? "מקור מקצועי" : "מקור בחוזר מנכ״ל"}
+      <dialog ref={dialog} className="source-dialog" aria-label={`על מה הצעד מבוסס: ${name}`}
         onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}>
-        <div className="source-body">
-          <header>
+        <header className="dialog-header">
+          <div>
             {line.collection === "regulations" ? (
               <>
-                <strong>תקנון בית הספר</strong>
-                <div className="muted">סעיף {line.section}{line.section_title ? ` · ${line.section_title}` : ""}</div>
+                <p className="dialog-title">תקנון בית הספר</p>
+                <p className="muted">סעיף {line.section}{line.section_title ? ` · ${line.section_title}` : ""}</p>
               </>
             ) : line.collection === "psychology" ? (
               <>
-                <strong>{line.circular_title}</strong>
-                <div className="muted">{line.publisher} · {line.section}</div>
+                <p className="dialog-title">{line.circular_title}</p>
+                <p className="muted">{line.publisher} · {line.section}</p>
               </>
             ) : (
               <>
-                <strong>חוזר מנכ&quot;ל {line.circular_number}</strong>
-                <div className="muted">{line.circular_title}</div>
-                <div className="muted">{line.section ? `סעיף ${line.section} · ` : ""}{line.section_title}</div>
-                {line.effective_date && <div className="muted">בתוקף מ־{inForce(line.effective_date)}</div>}
+                <p className="dialog-title">חוזר מנכ״ל {line.circular_number}</p>
+                <p className="muted">{line.circular_title}</p>
+                <p className="muted">{line.section ? `סעיף ${line.section} · ` : ""}{line.section_title}</p>
+                {line.effective_date && <p className="muted">בתוקף מ־{inForce(line.effective_date)}</p>}
               </>
             )}
-          </header>
-          {marked && <p className="muted" style={{ margin: 0 }}>מסומן בצהוב: המשפטים שעליהם הצעד נשען.</p>}
+          </div>
+          <form method="dialog"><button type="submit" className="quiet dialog-close-top"><span aria-hidden="true">✕</span> סגירה</button></form>
+        </header>
+        <div className="source-body">
+          {marked && <p className="muted"><span className="legend-swatch" aria-hidden="true" />מסומן בצהוב: המשפטים שעליהם הצעד נשען.</p>}
           <blockquote className="quote">
-            <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>
+            <p className="pre">
               {parts.map((p, i) => (p.mark ? <mark key={i} className="basis">{p.text}</mark> : <span key={i}>{p.text}</span>))}
             </p>
           </blockquote>

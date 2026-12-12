@@ -22,10 +22,11 @@ export function isActive(pathname: string, m: NavMatch): boolean {
   return (m.prefixes ?? []).some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-/** The record button's label: both permissions, only incidents, only sessions, or no button. */
+/** The record button's label: both permissions, only incidents, only sessions, or no button.
+ *  (The narrow mobile top row shows the short "תיעוד" instead.) */
 export function recordLabel(perms: string[]): string | null {
   const inc = perms.includes("incident.create"), ses = perms.includes("session.create");
-  if (inc && ses) return "תיעוד חדש";
+  if (inc && ses) return "תיעוד אירוע או שיחה";
   if (inc) return "תיעוד אירוע";
   if (ses) return "תיעוד שיחה";
   return null;
