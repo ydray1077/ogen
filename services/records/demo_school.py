@@ -35,7 +35,7 @@ FIRST_DAY, LAST_DAY = date(2026, 9, 1), date(2026, 12, 3)      # Hanukkah break 
 NO_SCHOOL = [(date(2026, 9, 11), date(2026, 9, 13)),            # Rosh Hashana
              (date(2026, 9, 20), date(2026, 10, 4))]            # Yom Kippur through Sukkot
 CLASSES = ["ז1", "ז2", "ח1", "ח2", "ט1", "ט2"]
-CLASS_SIZE, FILES = 25, 81
+CLASS_SIZE, FILES = 25, 82
 FIRST_LOAD = 63      # scenarios in the yaml when the first schools were loaded, before the list kept their ids
 REVIEW_BEFORE = date(2026, 11, 26)      # files with nothing newer are reviewed; newer ones wait in the queue
 META_KEY = "demo_school"

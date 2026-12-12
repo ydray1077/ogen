@@ -44,7 +44,7 @@ def test_school_days_skip_weekends_and_holidays():
         assert holiday not in days
 
 
-def test_school_of_150_with_81_files(loaded):
+def test_school_of_150_with_82_files(loaded):
     with db.SessionLocal() as s:
         per_class = Counter(s.scalars(select(models.Student.class_name)).all())
         names = s.scalars(select(models.Student.name)).all()
@@ -52,7 +52,7 @@ def test_school_of_150_with_81_files(loaded):
     assert sum(per_class.values()) == 150
     assert set(per_class) == {"ז1", "ז2", "ח1", "ח2", "ט1", "ט2"} and set(per_class.values()) == {25}
     assert len(set(names)) == 150
-    assert with_files == set(loaded["students"]) and len(with_files) == demo_school.FILES == 81
+    assert with_files == set(loaded["students"]) and len(with_files) == demo_school.FILES == 82
 
 
 def test_entries_dates_roles_and_flags(loaded):
@@ -173,7 +173,7 @@ def test_scenarios_added_later_go_to_students_without_a_file(monkeypatch):
         assert max(q.astimezone(TZ).date() for q in quiet) == demo_school.school_days()[-1]
         for sid in new:
             kid = s.get(models.Student, sid)
-            assert kid.class_name[0] in "חט"
+            assert kid.class_name[0] in "זחט"
         fresh = set(after["latest"]) - set(first["latest"])
         assert len(fresh) == len(new) and set(first["latest"]) <= set(after["latest"])
         assert all(s.get(models.Assessment, a).status == "failed" for a in fresh)
