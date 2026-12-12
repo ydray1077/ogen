@@ -67,6 +67,8 @@ export type QueueItem = {
 export type Alert = {
   id: number; kind: string; student_id: number | null; incident_id: number | null; reason: string;
   status: string; note: string | null; created_at: string; read_at: string | null;
+  /** Escalations: the level they were raised at (4 is urgent). */
+  level?: number | null;
   /** The students the alert is about: its student, or everyone in the record a red flag was raised on. */
   students?: { id: number; name: string; class_name: string }[];
 };

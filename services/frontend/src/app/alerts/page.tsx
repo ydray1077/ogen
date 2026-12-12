@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import AlertTabs from "@/components/AlertTabs";
 import Forbidden from "@/components/Forbidden";
 import Nav from "@/components/Nav";
@@ -14,6 +15,22 @@ export const metadata: Metadata = { title: "התראות" };
 
 export default async function Alerts() {
   const me = await currentUser();
+  if (!me.permissions.includes("alerts.member")) {
+    return (
+      <>
+        <Nav me={me} />
+        <main>
+          <section className="card" aria-labelledby="outside-title">
+            <h1 id="outside-title">התראות</h1>
+            <p>אזור ההתראות שייך להנהלה. המנהלת מחליטה מי מצוות בית הספר רואה אותו.</p>
+            {me.permissions.includes("alerts.red_flag") && me.permissions.includes("assessment.review") && (
+              <p><Link href="/review" className="forward">הדגלים האדומים שלך מופיעים בראש תור הבדיקה</Link></p>
+            )}
+          </section>
+        </main>
+      </>
+    );
+  }
   let alerts: Alert[] = [];
   let forbidden = false;
   try {
@@ -32,7 +49,7 @@ export default async function Alerts() {
     <>
       <Nav me={me} />
       <main>
-        <AlertTabs active="open" open={alerts.length} canRules={has("alerts.receive")} />
+        <AlertTabs active="open" open={alerts.length} canRules canManage={has("alerts.manage")} />
         {kinds.length > 0 && (
           <section aria-label="סוגי ההתראות" className="kind-legend">
             <ul>
@@ -42,7 +59,7 @@ export default async function Alerts() {
             </ul>
           </section>
         )}
-        <AlertList alerts={sortAlerts(alerts)} canReview={has("assessment.review")} canRules={has("alerts.receive")} ages={ages} />
+        <AlertList alerts={sortAlerts(alerts)} canReview={has("assessment.review")} canRules ages={ages} />
       </main>
     </>
   );

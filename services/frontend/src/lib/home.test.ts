@@ -51,8 +51,15 @@ test("home header button: only the review button, and only with a non-empty queu
 });
 
 test("review note: red-flag receivers without the review permission only", () => {
-  assert.equal(showsReviewNote(["alerts.red_flag", "alerts.receive"]), true);
+  assert.equal(showsReviewNote(["alerts.red_flag", "alerts.member"]), true);
   assert.equal(showsReviewNote(["alerts.red_flag", "assessment.review"]), false);
-  assert.equal(showsReviewNote(["alerts.receive", "incident.create"]), false);
+  assert.equal(showsReviewNote(["alerts.member", "incident.create"]), false);
   assert.equal(showsReviewNote(["roles.manage"]), false);
+});
+
+test("alerts: a new level 4 escalation sits with the red flags, by time", () => {
+  const esc = (id: number, level: number, at: string): Alert => ({ ...al(id, "escalation", at), level });
+  const out = sortAlerts([al(1, "red_flag", "2026-01-01T00:00:00Z"), esc(2, 4, "2026-01-05T00:00:00Z"),
+    esc(3, 2, "2026-01-09T00:00:00Z")]);
+  assert.deepEqual(out.map((a) => a.id), [2, 1, 3]);
 });
