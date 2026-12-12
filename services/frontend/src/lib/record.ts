@@ -26,6 +26,13 @@ export function missingParts(d: RecordDraft): Missing[] {
   return out;
 }
 
+/** Whether leaving the form would lose something the user entered: a description, a type, a student beyond the one
+ *  the form opened with, or a role for a chosen student. The date and time alone (prefilled with now) do not count. */
+export function hasUnsaved(d: RecordDraft, initialStudentId: number | null): boolean {
+  return d.description.trim() !== "" || d.types.length > 0
+    || d.students.some((s) => s.id !== initialStudentId || Boolean(d.roles[s.id]));
+}
+
 /** Students on an incident who still have no role. */
 export const studentsWithoutRole = (d: RecordDraft) => (d.kind === "incident" ? d.students.filter((s) => !d.roles[s.id]) : []);
 

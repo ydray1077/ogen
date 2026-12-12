@@ -84,7 +84,7 @@ export type PlanLine = {
 };
 export type Recommendation = {
   text: string; hats: string[];
-  sources: Pick<PlanLine, "chunk_id" | "quote" | "circular_number" | "circular_title" | "section" | "section_title" | "collection" | "publisher">[];
+  sources: Pick<PlanLine, "chunk_id" | "quote" | "circular_number" | "circular_title" | "section" | "section_title" | "collection" | "publisher" | "highlights">[];
 };
 export type Plan = {
   id: number; version: number; lines: PlanLine[]; recommendation?: Recommendation | null; removed_lines: number; not_found_types: string[];

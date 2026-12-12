@@ -70,6 +70,19 @@ export function siblingNote(waiting: QueueItem[], a: QueueItem): string | null {
     : `לתלמיד יש ${same.length} הערכות ממתינות, וזו לא החדשה מביניהן. בדיקה של החדשה תחליף גם את זו.`;
 }
 
+/** The level now in a student's file, for the "הרמה הנוכחית בתיק" line: the level this page has just saved for the
+ *  student (a review sets the file's level to its final level), else the one loaded with the page. Undefined (the
+ *  line is not shown) when the page could not load the levels (as before any save), or when the student is not
+ *  among them: the page loads only the levels of students in the queue, so after a refresh a card kept on the
+ *  screen may have none. */
+export function fileLevel(
+  loaded: Record<number, number | null> | null, saved: Record<number, number>, studentId: number,
+): number | null | undefined {
+  if (!loaded) return undefined;
+  if (studentId in saved) return saved[studentId];
+  return studentId in loaded ? loaded[studentId] : undefined;
+}
+
 /** The warning in the decision box when saving would lower the level in the file. In the records service a review
  *  always sets the student's level to the chosen final level, also when it is lower than the current one. */
 export function lowerWarning(current: number | null | undefined, chosen: number, changed: boolean): string | null {

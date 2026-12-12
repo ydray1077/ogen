@@ -5,7 +5,7 @@ import { useFormStatus } from "react-dom";
 import RiskBadge from "@/components/RiskBadge";
 import { DIMENSIONS, fmtDate, levelLabel, whyParts } from "@/lib/labels";
 import type { QueueItem } from "@/lib/records";
-import { moreText, PAGE, siblingNote, splitQueue, withKept, type Outcome } from "@/lib/review";
+import { fileLevel, moreText, PAGE, siblingNote, splitQueue, withKept, type Outcome } from "@/lib/review";
 import { reveal } from "@/lib/reveal";
 import { retryAssessment } from "./actions";
 import ReviewForm from "./ReviewForm";
@@ -85,8 +85,10 @@ function OutcomeBanner({ a, outcome }: { a: QueueItem; outcome: Outcome }) {
   );
 }
 
-function Card({ a, current, note, onStart }: {
+function Card({ a, current, note, onStart, onSaved }: {
   a: QueueItem; current: number | null | undefined; note: string | null; onStart: () => void;
+  /** Called with the level a successful save wrote to the student's file. */
+  onSaved: (level: number) => void;
 }) {
   const failed = a.status === "failed";
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -122,7 +124,7 @@ function Card({ a, current, note, onStart }: {
           <Dimensions a={a} />
           {!outcome && (
             <ReviewForm id={a.id} level={a.level ?? 1} escalate={Boolean(a.escalate)} current={current}
-              onStart={onStart} onOutcome={setOutcome} />
+              onStart={onStart} onOutcome={(o) => { setOutcome(o); if (o.ok) onSaved(o.level); }} />
           )}
         </>
       )}
@@ -140,6 +142,8 @@ export default function ReviewList({ items, levels }: { items: QueueItem[]; leve
   const [order, setOrder] = useState<number[]>([]);
   const [limit, setLimit] = useState(PAGE);
   const [focusId, setFocusId] = useState<number | null>(null);
+  // The level each save on this page wrote to a student's file, so no card of that student shows the old one.
+  const [saved, setSaved] = useState<Record<number, number>>({});
   const all = withKept(items, kept, order);
   const keep = (a: QueueItem) => {
     setOrder(all.map((x) => x.id));
@@ -148,7 +152,8 @@ export default function ReviewList({ items, levels }: { items: QueueItem[]; leve
   const { waiting, failed } = splitQueue(all);
   // Only the server's waiting items count for "several assessments of one student" (a kept card is already decided).
   const serverWaiting = splitQueue(items).waiting;
-  const current = (a: QueueItem) => (levels ? levels[a.student_id] ?? null : undefined);
+  const current = (a: QueueItem) => fileLevel(levels, saved, a.student_id);
+  const onSaved = (a: QueueItem) => (level: number) => setSaved((s) => ({ ...s, [a.student_id]: level }));
 
   // After "show more", the first new card's name gets the focus, so keyboard users continue from there.
   useEffect(() => {
@@ -173,7 +178,8 @@ export default function ReviewList({ items, levels }: { items: QueueItem[]; leve
         <ol className="review-list">
           {shown.map((a) => (
             <li key={a.id}>
-              <Card a={a} current={current(a)} note={siblingNote(serverWaiting, a)} onStart={() => keep(a)} />
+              <Card a={a} current={current(a)} note={siblingNote(serverWaiting, a)} onStart={() => keep(a)}
+                onSaved={onSaved(a)} />
             </li>
           ))}
         </ol>
@@ -195,7 +201,7 @@ export default function ReviewList({ items, levels }: { items: QueueItem[]; leve
           </p>
           <ol className="review-list">
             {failed.map((a) => (
-              <li key={a.id}><Card a={a} current={current(a)} note={null} onStart={() => keep(a)} /></li>
+              <li key={a.id}><Card a={a} current={current(a)} note={null} onStart={() => keep(a)} onSaved={onSaved(a)} /></li>
             ))}
           </ol>
         </details>

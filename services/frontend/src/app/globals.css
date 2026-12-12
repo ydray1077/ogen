@@ -249,6 +249,7 @@ button.menu-link { justify-content: flex-start; color: var(--text-1); }
     box-shadow: var(--shadow-float); max-height: calc(100dvh - var(--bar-h)); overflow-y: auto;
     padding-block: var(--space-1) var(--space-3);
   }
+  .drawer-nav:focus { outline: none; }
   .drawer-links li + li { border-block-start: 1px solid var(--line); }
   .drawer-link { min-height: 52px; padding-inline: var(--page-pad); font-size: 1.0625rem; }
   .drawer-link[aria-current="page"] { background: var(--green-wash); border-inline-start: 4px solid var(--accent);

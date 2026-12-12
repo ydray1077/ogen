@@ -4,7 +4,7 @@ import { startTransition, useActionState, useEffect, useMemo, useRef, useState, 
 import { INCIDENT_TYPES } from "@/lib/labels";
 import type { Student } from "@/lib/records";
 import MultiSelect from "@/components/MultiSelect";
-import { missingParts, missingText, pickerResults, studentsWithoutRole, type Missing, type RecordKind } from "@/lib/record";
+import { hasUnsaved, missingParts, missingText, pickerResults, studentsWithoutRole, type Missing, type RecordKind } from "@/lib/record";
 import { reveal } from "@/lib/reveal";
 import { ROLES, ROLE_LABELS, mergeSuggestion, suggestionText } from "@/lib/roles";
 import { jerusalemNow } from "@/lib/time";
@@ -121,6 +121,15 @@ export default function IncidentForm({ students, kinds, initialKind, initialStud
   };
 
   useEffect(() => { if (state.ok) doneTitle.current?.focus(); }, [state.ok]);
+
+  // Closing or reloading the tab with unsaved input asks the browser's own "leave the page?" first. Off once saved.
+  const unsaved = !state.ok && hasUnsaved(draft, initialStudentId);
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
 
   if (state.ok) {
     const ok = state.ok;

@@ -1,12 +1,13 @@
 "use client";
 import { useRef } from "react";
-import { tidyText } from "@/lib/plan";
+import { tidyText, unmarkedSourcesNote } from "@/lib/plan";
 import type { Recommendation } from "@/lib/records";
 
 /** All the sources behind the recommendation, in one dialog, on demand. */
 export default function SourcesButton({ sources }: { sources: Recommendation["sources"] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   if (sources.length === 0) return null;
+  const note = unmarkedSourcesNote(sources);
   return (
     <>
       <button type="button" className="secondary small" onClick={() => dialog.current?.showModal()}>
@@ -19,6 +20,7 @@ export default function SourcesButton({ sources }: { sources: Recommendation["so
           <form method="dialog"><button type="submit" className="quiet dialog-close-top"><span aria-hidden="true">✕</span> סגירה</button></form>
         </header>
         <div className="source-body">
+          {note && <p className="muted">{note}</p>}
           {sources.map((s) => (
             <section key={s.chunk_id} className="source-item">
               <header>

@@ -22,6 +22,9 @@ export function isActive(pathname: string, m: NavMatch): boolean {
   return (m.prefixes ?? []).some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
+/** The record button is the current page on the record form and below it ("/incidents/..."), never elsewhere. */
+export const recordActive = (pathname: string) => isActive(pathname, { prefixes: ["/incidents"] });
+
 /** The record button's label: both permissions, only incidents, only sessions, or no button.
  *  (The narrow mobile top row shows the short "תיעוד" instead.) */
 export function recordLabel(perms: string[]): string | null {

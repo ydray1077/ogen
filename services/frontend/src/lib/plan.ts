@@ -30,6 +30,15 @@ export function quoteParts(quote: string, highlights: number[][] | null | undefi
   return parts;
 }
 
+/** The line in the recommendation's sources dialog when none of its passages has a marked sentence (as the step
+ *  dialog says for one passage). Null when at least one passage has a mark. */
+export function unmarkedSourcesNote(sources: { quote: string; highlights?: number[][] | null }[]): string | null {
+  if (sources.some((s) => quoteParts(s.quote, s.highlights).some((p) => p.mark))) return null;
+  return sources.length === 1
+    ? "בקטע הזה לא סומנו משפטים מסוימים. ההמלצה נשענת על הקטע כולו."
+    : "בקטעים האלה לא סומנו משפטים מסוימים. ההמלצה נשענת על הקטעים כולם.";
+}
+
 /** Display-only cleanup of text extracted from PDFs: a run of spaces or tabs becomes one space, spaces next to a
  *  line break go, and more than one blank line becomes one. */
 export function tidyText(text: string): string {

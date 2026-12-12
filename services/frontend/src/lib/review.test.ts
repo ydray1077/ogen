@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { failedText, lowerWarning, moreText, reviewOutcome, siblingNote, splitQueue, withKept } from "./review.ts";
+import { failedText, fileLevel, lowerWarning, moreText, reviewOutcome, siblingNote, splitQueue, withKept } from "./review.ts";
 import { waitingOnly } from "./home.ts";
 import type { QueueItem } from "./records.ts";
 
@@ -95,4 +95,18 @@ test("show-more button: ten at a time, singular for one", () => {
   assert.deepEqual(moreText(13), { button: "הצגת 10 הערכות נוספות", rest: "נותרו עוד 13 הערכות ממתינות." });
   assert.deepEqual(moreText(3), { button: "הצגת 3 הערכות נוספות", rest: "נותרו עוד 3 הערכות ממתינות." });
   assert.deepEqual(moreText(1), { button: "הצגת הערכה נוספת אחת", rest: "נותרה עוד הערכה ממתינה אחת." });
+});
+
+test("the file's level: what this page just saved wins, and a student missing from the loaded levels shows none", () => {
+  const loaded = { 1: 2, 2: null };
+  assert.equal(fileLevel(loaded, {}, 1), 2);
+  assert.equal(fileLevel(loaded, {}, 2), null);
+  // Saved on this page: every card of the student shows the new level, also when the page had none for it.
+  assert.equal(fileLevel(loaded, { 1: 1 }, 1), 1);
+  assert.equal(fileLevel(loaded, { 3: 4 }, 3), 4);
+  // After a refresh the saved student may be gone from the loaded levels: no stale "טרם הוערך".
+  assert.equal(fileLevel(loaded, {}, 3), undefined);
+  assert.equal(fileLevel(null, {}, 1), undefined);
+  // Without loaded levels the line is never shown, before or after a save.
+  assert.equal(fileLevel(null, { 1: 3 }, 1), undefined);
 });

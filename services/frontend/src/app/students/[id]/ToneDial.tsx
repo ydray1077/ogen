@@ -1,6 +1,7 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dialOptions, nearestOption } from "@/lib/plan";
+import { scrollNear } from "@/lib/reveal";
 import type { Plan, PlanLine, Recommendation } from "@/lib/records";
 import SourcesButton from "./SourcesButton";
 
@@ -37,6 +38,15 @@ export default function ToneDial({ plan }: { plan: Plan & { recommendation: Reco
   const wrap = useRef<HTMLDivElement>(null);
   const current = options.find((o) => o.key === chosen) ?? options[0];
   const angle = drag ?? current.angle;
+  // After a switch, the new text is brought into view (on a phone it sits below the dial). Not while dragging,
+  // so the dial does not move under the finger: once it is released.
+  const recBox = useRef<HTMLDivElement>(null);
+  const shownKey = useRef(chosen);
+  useEffect(() => {
+    if (drag !== null || shownKey.current === chosen) return;
+    shownKey.current = chosen;
+    scrollNear(recBox.current);
+  }, [chosen, drag]);
 
   if (!open) {
     return <div><button type="button" onClick={() => setOpen(true)}>הצגת ההמלצה</button></div>;
@@ -105,7 +115,7 @@ export default function ToneDial({ plan }: { plan: Plan & { recommendation: Reco
           </button>
         ))}
       </div>
-      <div className="recommendation" aria-live="polite">
+      <div className="recommendation" aria-live="polite" ref={recBox}>
         <div className="chips">
           <span className="chip">{current.label}</span>
           {current.key === "general" && plan.recommendation.hats.length > 0 && (

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { logout } from "@/app/login/actions";
-import { isActive, type NavMatch } from "@/lib/nav";
+import { isActive, recordActive, type NavMatch } from "@/lib/nav";
 
 export type BarItem = { href: string; label: string; match: NavMatch; count?: number; countText?: string; urgent?: boolean };
 
@@ -65,12 +65,16 @@ export default function AppBar({ items, record, name, role, canRules }: Props) {
   useDismiss(drawer, bar, (byKey) => { setDrawer(false); if (byKey) menuButton.current?.focus(); });
   useDismiss(userMenu, userBox, (byKey) => { setUserMenu(false); if (byKey) userButton.current?.focus(); });
 
+  // On opening, the focus goes to the current page's item. With none (on the record form, whose button is in the
+  // bar), to the drawer's list itself: a focus ring on "בית" would look like the current page.
   useEffect(() => {
-    if (drawer) drawerBox.current?.querySelector<HTMLElement>("a, button")?.focus();
+    if (!drawer) return;
+    const box = drawerBox.current;
+    (box?.querySelector<HTMLElement>('a[aria-current="page"]') ?? box?.querySelector<HTMLElement>("nav"))?.focus();
   }, [drawer]);
 
   const current = (m: NavMatch) => (isActive(pathname, m) ? ("page" as const) : undefined);
-  const recordCurrent = pathname.startsWith("/incidents") ? ("page" as const) : undefined;
+  const recordCurrent = recordActive(pathname) ? ("page" as const) : undefined;
   const closeAll = () => { setDrawer(false); setUserMenu(false); };
 
   const links = (cls: string) => items.map((i) => (
@@ -118,7 +122,7 @@ export default function AppBar({ items, record, name, role, canRules }: Props) {
       {drawer && <div className="drawer-backdrop" aria-hidden="true" onClick={() => setDrawer(false)} />}
       {drawer && (
         <div id="nav-drawer" className="drawer" ref={drawerBox}>
-          <nav aria-label="ניווט ראשי">
+          <nav aria-label="ניווט ראשי" tabIndex={-1} className="drawer-nav">
             <ul className="drawer-links">{links("drawer-link")}</ul>
           </nav>
           <div className="drawer-user" role="group" aria-label="תפריט המשתמש">

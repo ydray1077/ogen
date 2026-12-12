@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isActive, navItems, recordLabel } from "./nav.ts";
+import { isActive, navItems, recordActive, recordLabel } from "./nav.ts";
 
 const ALL = ["incident.create", "session.create", "incident.edit", "student.view", "steps.record", "assessment.review",
   "plan.create", "alerts.receive", "alerts.red_flag", "roles.manage", "school.manage"];
@@ -36,4 +36,15 @@ test("active item: home only on /, alerts also on the rules page, no false prefi
   assert.ok(isActive("/settings/alerts", byKey.alerts));
   assert.ok(isActive("/admin/roles", byKey.roles));
   assert.ok(!isActive("/reviewer", byKey.review));
+});
+
+test("on the record form the record button is the current page, and no main item (not even home) is", () => {
+  const items = navItems(ALL);
+  for (const path of ["/incidents/new", "/incidents/12/edit"]) {
+    assert.ok(recordActive(path));
+    assert.deepEqual(items.filter((i) => isActive(path, i.match)).map((i) => i.key), []);
+  }
+  assert.ok(!recordActive("/"));
+  assert.ok(!recordActive("/incidentsx"));
+  assert.deepEqual(items.filter((i) => isActive("/", i.match)).map((i) => i.key), ["home"]);
 });

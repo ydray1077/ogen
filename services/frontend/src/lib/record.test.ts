@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hebrewList, missingParts, missingText, type RecordDraft, pickerResults } from "./record.ts";
+import { hasUnsaved, hebrewList, missingParts, missingText, type RecordDraft, pickerResults } from "./record.ts";
 
 const draft = (over: Partial<RecordDraft> = {}): RecordDraft => ({
   kind: "incident", date: "2026-12-12", time: "10:00", students: [{ id: 1, name: "דנה" }], roles: { 1: "target" },
@@ -50,4 +50,18 @@ test("student picker: nothing before typing, at most eight results, and how many
   assert.equal(r.total, 12);
   assert.equal(pickerResults(many, "ח2").shown.length, 6);
   assert.equal(pickerResults(many, "ח2").more, 0);
+});
+
+test("unsaved: anything the user entered, but not the prefilled time or the student the form opened with", () => {
+  const empty = draft({ students: [], roles: {}, types: [], description: "" });
+  assert.equal(hasUnsaved(empty, null), false);
+  assert.equal(hasUnsaved({ ...empty, date: "2026-01-02", time: "08:00" }, null), false);
+  assert.equal(hasUnsaved({ ...empty, students: [{ id: 5, name: "א" }] }, 5), false);
+  assert.equal(hasUnsaved({ ...empty, students: [{ id: 5, name: "א" }] }, null), true);
+  assert.equal(hasUnsaved({ ...empty, description: "  " }, null), false);
+  assert.equal(hasUnsaved({ ...empty, description: "שיחה" }, null), true);
+  assert.equal(hasUnsaved({ ...empty, types: ["violence"] }, null), true);
+  assert.equal(hasUnsaved({ ...empty, students: [{ id: 5, name: "א" }], roles: { 5: "target" } }, 5), true);
+  // A role left behind by a student no longer chosen is not input that would be lost.
+  assert.equal(hasUnsaved({ ...empty, roles: { 7: "target" } }, null), false);
 });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chooseFirstText, dialOptions, inForce, isolateName, modeLabel, nearestOption, oldPlansNote, planSteps, quoteParts, schoolSteps, tidyParts, tidyText, uploadProblem } from "./plan.ts";
+import { chooseFirstText, dialOptions, inForce, isolateName, modeLabel, nearestOption, oldPlansNote, planSteps, quoteParts, schoolSteps, tidyParts, tidyText, unmarkedSourcesNote, uploadProblem } from "./plan.ts";
 
 test("steps are the must and must-not lines, in the order the agent ranked them", () => {
   const lines = [
@@ -111,4 +111,14 @@ test("regulations page: older plans, the disabled upload's reason, file names is
   assert.equal(chooseFirstText(true), "בחרו קובץ כדי להחליף.");
   assert.equal(chooseFirstText(false), "בחרו קובץ כדי להעלות.");
   assert.equal(isolateName("תקנון.pdf"), "\u2066תקנון.pdf\u2069");
+});
+
+test("the recommendation's sources dialog explains passages without marks, and only then", () => {
+  assert.equal(unmarkedSourcesNote([{ quote: "א" }, { quote: "ב", highlights: [] }]),
+    "בקטעים האלה לא סומנו משפטים מסוימים. ההמלצה נשענת על הקטעים כולם.");
+  assert.equal(unmarkedSourcesNote([{ quote: "אבג", highlights: null }]),
+    "בקטע הזה לא סומנו משפטים מסוימים. ההמלצה נשענת על הקטע כולו.");
+  // A bad span (outside the quote) marks nothing, so it still counts as unmarked.
+  assert.match(unmarkedSourcesNote([{ quote: "אבג", highlights: [[10, 20]] }]) ?? "", /לא סומנו/);
+  assert.equal(unmarkedSourcesNote([{ quote: "א" }, { quote: "אבג", highlights: [[0, 2]] }]), null);
 });
