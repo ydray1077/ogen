@@ -12,11 +12,16 @@ export type IncidentState = {
 };
 
 const FIELD_TEXT: Record<string, string> = {
-  occurred_at: "התאריך לא תקין או בעתיד",
-  description: "צריך לתאר את האירוע",
-  student_ids: "צריך לבחור לפחות תלמיד אחד",
-  types: "צריך לבחור לפחות סוג אירוע אחד",
+  occurred_at: "התאריך לא תקין. אי אפשר לתעד מועד עתידי.",
+  description: "יש לכתוב תיאור של האירוע.",
+  student_ids: "יש לבחור לפחות תלמיד אחד.",
+  types: "יש לבחור לפחות סוג אירוע אחד.",
 };
+
+/** The field a 422 entry is about. The "an incident needs a type" check is on the whole body, so it has no field. */
+function fieldOf(f: { loc?: string[]; msg?: string }): string | undefined {
+  return f.loc?.[1] ?? (/\btypes?\b/.test(f.msg ?? "") ? "types" : undefined);
+}
 
 export async function createIncident(_: IncidentState, form: FormData): Promise<IncidentState> {
   const staffId = await requireStaff();
@@ -41,13 +46,19 @@ export async function createIncident(_: IncidentState, form: FormData): Promise<
     if (roleText) return { error: roleText };
     if (e instanceof RecordsError && e.status === 422) {
       const fields: Record<string, string> = {};
-      for (const f of (e.details.fields as { loc: string[] }[]) ?? []) {
-        const name = f.loc[1];
+      for (const f of (e.details.fields as { loc?: string[]; msg?: string }[]) ?? []) {
+        const name = fieldOf(f);
         if (name && FIELD_TEXT[name]) fields[name] = FIELD_TEXT[name];
       }
-      return { fields, error: Object.keys(fields).length ? undefined : "חלק מהשדות לא תקינים" };
+      if (fields.description && kind === "session") fields.description = "יש לכתוב סיכום של השיחה.";
+      return {
+        fields,
+        error: Object.keys(fields).length ? "חלק מהשדות לא מולאו כראוי. בדקו את השדות המסומנים." : "חלק מהשדות לא מולאו כראוי.",
+      };
     }
-    if (e instanceof RecordsError && e.code === "STUDENT_NOT_FOUND") return { error: "אחד התלמידים לא נמצא" };
+    if (e instanceof RecordsError && e.code === "STUDENT_NOT_FOUND") {
+      return { error: "אחד התלמידים שנבחרו לא נמצא במערכת. רעננו את הדף ובחרו שוב." };
+    }
     return { error: errorText(e instanceof RecordsError ? e.status : 500) };
   }
 }

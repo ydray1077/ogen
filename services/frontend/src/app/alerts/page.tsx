@@ -1,39 +1,48 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import AlertTabs from "@/components/AlertTabs";
+import Forbidden from "@/components/Forbidden";
 import Nav from "@/components/Nav";
+import { ALERT_KIND, ALERT_KIND_HELP, alertBadgeClass, alertKindsFor } from "@/lib/alerts";
 import { currentUser } from "@/lib/auth";
-import { fmtDate } from "@/lib/labels";
-import { call, RecordsError, type Alert } from "@/lib/records";
-import CloseForm from "./CloseForm";
+import { openAlerts } from "@/lib/data";
+import { sortAlerts } from "@/lib/home";
+import { RecordsError, type Alert } from "@/lib/records";
+import { ageText } from "@/lib/time";
+import AlertList from "./AlertList";
 
-const KIND: Record<string, string> = { red_flag: "דגל אדום", escalation: "הסלמה", rule: "כלל" };
+export const metadata: Metadata = { title: "התראות" };
 
 export default async function Alerts() {
   const me = await currentUser();
   let alerts: Alert[] = [];
   let forbidden = false;
   try {
-    alerts = await call<Alert[]>("/alerts?status=open", { staffId: me.staff_id });
+    // The same request as the app bar's counter (cached for this page load).
+    alerts = await openAlerts(me.staff_id);
   } catch (e) {
     if (e instanceof RecordsError && e.status === 403) forbidden = true;
     else throw e;
   }
-  const canClose = me.permissions.includes("assessment.review");
+  if (forbidden) return (<><Nav me={me} /><main><Forbidden /></main></>);
+  const has = (p: string) => me.permissions.includes(p);
+  const kinds = alertKindsFor(me.permissions);
+  // Ages are worked out here, on the server, so the text is the same on the server and in the browser.
+  const ages = Object.fromEntries(alerts.map((a) => [a.id, ageText(a.created_at)]));
   return (
     <>
       <Nav me={me} />
       <main>
-        <h1>התראות פתוחות</h1>
-        {forbidden && <p className="banner bad">אין לך הרשאה לפעולה הזו</p>}
-        {!forbidden && alerts.length === 0 && <p className="muted">אין התראות פתוחות.</p>}
-        {alerts.map((a) => (
-          <article key={a.id} className="card" style={{ display: "grid", gap: 8 }}>
-            <div><span className={a.kind === "red_flag" ? "flag" : ""}>{KIND[a.kind] ?? a.kind}</span>
-              {" · "}<span className="muted">{fmtDate(a.created_at)}</span></div>
-            <div>{a.reason}</div>
-            {a.student_id && <Link href={`/students/${a.student_id}`}>לתיק התלמיד</Link>}
-            {a.kind === "red_flag" && canClose && <CloseForm id={a.id} />}
-          </article>
-        ))}
+        <AlertTabs active="open" open={alerts.length} canRules={has("alerts.receive")} />
+        {kinds.length > 0 && (
+          <section aria-label="סוגי ההתראות" className="kind-legend">
+            <ul>
+              {kinds.map((k) => (
+                <li key={k}><span className={alertBadgeClass(k)}>{ALERT_KIND[k]}</span> <span>{ALERT_KIND_HELP[k]}</span></li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <AlertList alerts={sortAlerts(alerts)} canReview={has("assessment.review")} canRules={has("alerts.receive")} ages={ages} />
       </main>
     </>
   );

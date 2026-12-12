@@ -30,6 +30,48 @@ export function quoteParts(quote: string, highlights: number[][] | null | undefi
   return parts;
 }
 
+/** The line in the recommendation's sources dialog when none of its passages has a marked sentence (as the step
+ *  dialog says for one passage). Null when at least one passage has a mark. */
+export function unmarkedSourcesNote(sources: { quote: string; highlights?: number[][] | null }[]): string | null {
+  if (sources.some((s) => quoteParts(s.quote, s.highlights).some((p) => p.mark))) return null;
+  return sources.length === 1
+    ? "בקטע הזה לא סומנו משפטים מסוימים. ההמלצה נשענת על הקטע כולו."
+    : "בקטעים האלה לא סומנו משפטים מסוימים. ההמלצה נשענת על הקטעים כולם.";
+}
+
+/** Display-only cleanup of text extracted from PDFs: a run of spaces or tabs becomes one space, spaces next to a
+ *  line break go, and more than one blank line becomes one. */
+export function tidyText(text: string): string {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t\f\v ]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n");
+}
+
+/** tidyText on each part AFTER quoteParts split the raw quote, so the highlight offsets (which count the raw text)
+ *  stay correct. The same rules hold across part boundaries, and the quote's leading and trailing blanks go. */
+export function tidyParts(parts: QuotePart[]): QuotePart[] {
+  const out: QuotePart[] = [];
+  let tail = "";
+  for (const p of parts) {
+    let text = tidyText(p.text);
+    if (out.length === 0) text = text.replace(/^\s+/, "");
+    if (/[ \n]$/.test(tail)) text = text.replace(/^ +/, "");
+    const endBreaks = /\n*$/.exec(tail)![0].length;
+    if (endBreaks > 0) text = text.replace(/^\n+/, (m) => "\n".repeat(Math.max(0, Math.min(m.length, 2 - endBreaks))));
+    if (!text) continue;
+    out.push({ text, mark: p.mark });
+    tail = (tail + text).slice(-3);
+  }
+  const last = out[out.length - 1];
+  if (last) {
+    last.text = last.text.replace(/\s+$/, "");
+    if (!last.text) out.pop();
+  }
+  return out.length ? out : [{ text: "", mark: false }];
+}
+
 /** "2022-07-31" → "31.7.2022" (the circular is in force from this date). */
 export function inForce(iso: string | null | undefined): string {
   const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -44,21 +86,37 @@ export function schoolSteps<T extends { kind: string }>(lines: T[]): T[] {
 export const REGULATION_FORMATS = [".pdf", ".md", ".txt", ".docx", ".png", ".jpg", ".jpeg", ".webp"];
 export const MAX_REGULATION_BYTES = 10 * 1024 * 1024;
 
+export const UNSUPPORTED_TEXT = "אפשר להעלות קובץ PDF, \u200fDOCX, \u200fMD או תמונה (PNG, \u200fJPG).";
+export const TOO_LARGE_TEXT = "הקובץ גדול מ־10 מ״ב.";
+
 /** Why a file cannot be uploaded as the school regulations, or null if it can. Checked again by the server. */
 export function uploadProblem(name: string, size: number): string | null {
   if (!name || size === 0) return "בחרו קובץ להעלאה.";
   const ext = name.slice(name.lastIndexOf(".")).toLowerCase();
   if (ext === ".doc") return "קובץ DOC ישן אינו נתמך. שמרו אותו ב-Word כ-DOCX והעלו שוב.";
-  if (!REGULATION_FORMATS.includes(ext)) return "אפשר להעלות PDF, MD, DOCX או תמונה (PNG, JPG).";
-  if (size > MAX_REGULATION_BYTES) return "הקובץ גדול מ-10 MB.";
+  if (!REGULATION_FORMATS.includes(ext)) return UNSUPPORTED_TEXT;
+  if (size > MAX_REGULATION_BYTES) return TOO_LARGE_TEXT;
   return null;
 }
 
-/** How the agent reads the regulations, chosen by their length when they were uploaded. */
+/** The line under the current regulations: plans are built once and never rebuilt by themselves, so the ones
+ *  built before the upload (date and time, as shown above it) do not include it. */
+export const oldPlansNote = (uploaded: string) =>
+  `תוכניות שנבנו לפני ${uploaded} אינן כוללות את התקנון. כדי לכלול אותו, בנו תוכנית מעודכנת בתיק התלמיד.`;
+
+/** The reason next to the disabled upload button while no file is chosen. */
+export const chooseFirstText = (replacing: boolean) => (replacing ? "בחרו קובץ כדי להחליף." : "בחרו קובץ כדי להעלות.");
+
+/** A file name inside plain text (a confirm dialog), isolated and laid out left to right as in a file manager:
+ *  the name, then ".pdf" right after it, instead of "pdf." on the far side ("pdf.תקנון"). In the page itself a
+ *  <bdi dir="ltr"> (the FileName component) does the same. */
+export const isolateName = (name: string) => `⁦${name}⁩`;
+
+/** How the system reads the regulations, chosen by their length when they were uploaded. */
 export function modeLabel(mode: string): string {
   return mode === "full"
-    ? "תקנון קצר: הסוכן קורא אותו במלואו בכל תוכנית."
-    : "תקנון ארוך: הסוכן מאתר בו בחיפוש את הסעיפים שנוגעים לכל מקרה.";
+    ? "התקנון קצר, ולכן המערכת קוראת את כולו בכל בניית תוכנית."
+    : "התקנון ארוך, ולכן בכל בניית תוכנית המערכת מחפשת בו רק את הסעיפים שנוגעים למקרה.";
 }
 
 /** One position on the recommendation dial: the general recommendation at 12 o'clock, then each tone. */

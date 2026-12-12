@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dialOptions, inForce, modeLabel, nearestOption, planSteps, quoteParts, schoolSteps, uploadProblem } from "./plan.ts";
+import { chooseFirstText, dialOptions, inForce, isolateName, modeLabel, nearestOption, oldPlansNote, planSteps, quoteParts, schoolSteps, tidyParts, tidyText, unmarkedSourcesNote, uploadProblem } from "./plan.ts";
 
 test("steps are the must and must-not lines, in the order the agent ranked them", () => {
   const lines = [
@@ -47,8 +47,9 @@ test("upload check: allowed formats, old .doc and size", () => {
 });
 
 test("mode label says how the agent reads the regulations", () => {
-  assert.match(modeLabel("full"), /במלואו/);
-  assert.match(modeLabel("search"), /חיפוש/);
+  assert.match(modeLabel("full"), /את כולו/);
+  assert.match(modeLabel("search"), /מחפשת/);
+  assert.doesNotMatch(modeLabel("full") + modeLabel("search"), /סוכן/);
 });
 
 const SRC = { chunk_id: 1, quote: "ק", circular_number: "492", circular_title: "ח", section: "1", section_title: "ס", collection: "circulars" as const, publisher: "" };
@@ -81,4 +82,43 @@ test("dial: a drag snaps to the nearest position that has a recommendation", () 
   assert.equal(nearestOption(opts, 350), "general");
   assert.equal(nearestOption(opts, 300), "therapeutic");
   assert.equal(nearestOption(opts, 175), "authoritative");  // responsible is empty: the nearest available wins
+});
+
+test("tidyText collapses PDF gaps: spaces, tabs and blank lines", () => {
+  assert.equal(tidyText("א  \t ב\n\n\n\n\nג"), "א ב\n\nג");
+  assert.equal(tidyText("א \n  ב\r\n\r\n\r\nג"), "א\nב\n\nג");
+  assert.equal(tidyText("א\n\nב"), "א\n\nב");
+});
+
+test("tidyParts cleans each part after the split, so the marks stay on the same words", () => {
+  const raw = "\n\nפתיחה   רגילה\n\n\n\n" + "המשפט   התומך" + "\n\n\n\nסוף  \n\n";
+  const parts = quoteParts(raw, [[raw.indexOf("המשפט"), raw.indexOf("התומך") + "התומך".length]]);
+  assert.deepEqual(tidyParts(parts), [
+    { text: "פתיחה רגילה\n\n", mark: false }, { text: "המשפט התומך", mark: true }, { text: "\n\nסוף", mark: false },
+  ]);
+});
+
+test("tidyParts keeps at most one blank line and one space across a part boundary", () => {
+  assert.deepEqual(tidyParts([{ text: "א\n\n", mark: false }, { text: "\n\nב ", mark: true }, { text: " ג", mark: false }]), [
+    { text: "א\n\n", mark: false }, { text: "ב ", mark: true }, { text: "ג", mark: false },
+  ]);
+  assert.deepEqual(tidyParts([{ text: "  ", mark: false }]), [{ text: "", mark: false }]);
+});
+
+test("regulations page: older plans, the disabled upload's reason, file names isolated left to right", () => {
+  assert.equal(oldPlansNote("11.12.2026, 23:39"),
+    "תוכניות שנבנו לפני 11.12.2026, 23:39 אינן כוללות את התקנון. כדי לכלול אותו, בנו תוכנית מעודכנת בתיק התלמיד.");
+  assert.equal(chooseFirstText(true), "בחרו קובץ כדי להחליף.");
+  assert.equal(chooseFirstText(false), "בחרו קובץ כדי להעלות.");
+  assert.equal(isolateName("תקנון.pdf"), "\u2066תקנון.pdf\u2069");
+});
+
+test("the recommendation's sources dialog explains passages without marks, and only then", () => {
+  assert.equal(unmarkedSourcesNote([{ quote: "א" }, { quote: "ב", highlights: [] }]),
+    "בקטעים האלה לא סומנו משפטים מסוימים. ההמלצה נשענת על הקטעים כולם.");
+  assert.equal(unmarkedSourcesNote([{ quote: "אבג", highlights: null }]),
+    "בקטע הזה לא סומנו משפטים מסוימים. ההמלצה נשענת על הקטע כולו.");
+  // A bad span (outside the quote) marks nothing, so it still counts as unmarked.
+  assert.match(unmarkedSourcesNote([{ quote: "אבג", highlights: [[10, 20]] }]) ?? "", /לא סומנו/);
+  assert.equal(unmarkedSourcesNote([{ quote: "א" }, { quote: "אבג", highlights: [[0, 2]] }]), null);
 });

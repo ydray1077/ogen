@@ -40,7 +40,9 @@ async function request<T>(t: Target, path: string, init: RequestInit & { staffId
 }
 
 export type Me = { staff_id: number; name: string; role: string; permissions: string[] };
-export type Student = { id: number; name: string; class_name: string; gender: "male" | "female" | "other"; level: number | null };
+export type Student = {
+  id: number; name: string; class_name: string; gender: "male" | "female" | "other"; level: number | null; level_since?: string | null;
+};
 export type Step = { id: number; text: string; taken_on: string; author_id: number; author_name: string; updated_at: string | null };
 export type Participant = { student_id: number; name: string; role: string | null };
 export type FileIncident = {
@@ -68,6 +70,8 @@ export type Alert = {
 };
 export type IncidentOut = {
   id: number; version: number; red_flag: boolean; students: { id: number; name: string }[];
+  /** "incident" also for a session saved as an incident because of a dangerous phrase (then from_session). */
+  kind?: "incident" | "session"; from_session?: boolean;
 };
 
 export type PlanLine = {
@@ -80,7 +84,7 @@ export type PlanLine = {
 };
 export type Recommendation = {
   text: string; hats: string[];
-  sources: Pick<PlanLine, "chunk_id" | "quote" | "circular_number" | "circular_title" | "section" | "section_title" | "collection" | "publisher">[];
+  sources: Pick<PlanLine, "chunk_id" | "quote" | "circular_number" | "circular_title" | "section" | "section_title" | "collection" | "publisher" | "highlights">[];
 };
 export type Plan = {
   id: number; version: number; lines: PlanLine[]; recommendation?: Recommendation | null; removed_lines: number; not_found_types: string[];

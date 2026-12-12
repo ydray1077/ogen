@@ -15,8 +15,8 @@ export async function buildPlan(_: BuildState, form: FormData): Promise<BuildSta
     await callAgent("/plans", { method: "POST", staffId, body: JSON.stringify({ student_id: studentId }) });
   } catch (e) {
     const status = e instanceof RecordsError ? e.status : 500;
-    if (status === 409) return { error: "אין אירועים מתועדים לתלמיד" };
-    if (status === 502 || status === 503) return { error: "שירות הבינה המלאכותית לא זמין כרגע, נסו שוב" };
+    if (status === 409) return { error: "אין עדיין תיעוד בתיק, ולכן אין על מה לבנות תוכנית. תעדו אירוע או שיחה ונסו שוב." };
+    if (status === 502 || status === 503) return { error: "בניית תוכניות לא זמינה כרגע. נסו שוב בעוד כמה דקות. התוכנית הקיימת לא השתנתה." };
     return { error: errorText(status) };
   }
   revalidatePath(`/students/${studentId}`);
@@ -54,14 +54,14 @@ export async function saveRoles(prev: RolesState, form: FormData): Promise<Roles
   try {
     const file = await call<StudentFile>(`/students/${studentId}/file`, { staffId });
     const inc = file.incidents.find((i) => i.id === incidentId);
-    if (!inc) return { error: "האירוע לא נמצא בתיק" };
+    if (!inc) return { error: "האירוע כבר לא מופיע בתיק. רעננו את הדף." };
     const ids = (inc.participants ?? []).map((p) => p.student_id);
     const body = { kind: inc.kind, occurred_at: inc.occurred_at, types: inc.types, description: inc.description,
       student_ids: ids, roles: rolesFromForm(form, ids) };
     await call(`/incidents/${incidentId}`, { method: "PUT", staffId, body: JSON.stringify(body) });
   } catch (e) {
     if (!(e instanceof RecordsError)) return { error: errorText(500) };
-    if (e.status === 403) return { error: "אין הרשאה לערוך את האירוע" };
+    if (e.status === 403) return { error: "עריכת האירוע שמורה למי שתיעד אותו ולאנשי צוות עם הרשאת \"עריכת תיעוד של אחרים\"." };
     return { error: roleErrorText(e.code) ?? errorText(e.status) };
   }
   revalidatePath(`/students/${studentId}`);

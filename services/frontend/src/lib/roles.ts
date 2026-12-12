@@ -9,7 +9,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 const isRole = (r: unknown): r is Role => typeof r === "string" && (ROLES as readonly string[]).includes(r);
 
 export function roleLabel(r: string | null | undefined): string {
-  return isRole(r) ? ROLE_LABELS[r] : "לא סומן";
+  return isRole(r) ? ROLE_LABELS[r] : "לא סומן תפקיד";
 }
 
 /** The agent's suggestion fills only the roles the user has not chosen. */
@@ -20,6 +20,16 @@ export function mergeSuggestion(current: Record<number, string>, touched: Set<nu
     if (isRole(role) && !touched.has(Number(id))) out[Number(id)] = role;
   }
   return out;
+}
+
+/** The line by the save button after the system filled roles (higher up, in the students part, where someone
+ *  typing the description does not see it): which roles it chose, e.g. "המערכת הציעה תפקידים לפי התיאור:
+ *  אורין דיין: פוגע/ת; ביניאם: נפגע/ת. בדקו ושנו לפי הצורך." */
+export function suggestionText(students: { name: string; role: string | null | undefined }[]): string {
+  const list = students.map((s) => `${s.name}: ${roleLabel(s.role)}`).join("; ");
+  return list
+    ? `המערכת הציעה תפקידים לפי התיאור: ${list}. בדקו ושנו לפי הצורך.`
+    : "המערכת הציעה תפקידים לפי התיאור. בדקו ושנו לפי הצורך.";
 }
 
 export function rolesFromForm(form: FormData, ids: number[]): Record<number, string> {
@@ -33,6 +43,6 @@ export function rolesFromForm(form: FormData, ids: number[]): Record<number, str
 
 export function roleErrorText(code: string): string | undefined {
   if (code === "ROLE_MISSING") return "יש לבחור תפקיד לכל תלמיד";
-  if (code === "ROLE_STUDENT_NOT_LISTED") return "נבחר תפקיד לתלמיד שאינו ברשימת המעורבים";
+  if (code === "ROLE_STUDENT_NOT_LISTED") return "נבחר תפקיד לתלמיד שלא נבחר באירוע. בדקו את רשימת התלמידים.";
   return undefined;
 }
