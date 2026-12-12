@@ -14,6 +14,12 @@ from errors import ApiError
 router = APIRouter()
 
 
+class AlertStudent(BaseModel):
+    id: int
+    name: str
+    class_name: str
+
+
 class AlertOut(BaseModel):
     id: int
     kind: str
@@ -24,6 +30,9 @@ class AlertOut(BaseModel):
     note: str | None
     created_at: datetime
     read_at: datetime | None
+    # The students the alert is about, so the card can open their files: the alert's student, or for an alert on
+    # a record (red flags) everyone in that version of the record.
+    students: list[AlertStudent] = []
 
 
 class CloseIn(BaseModel):
@@ -52,7 +61,28 @@ def my_alerts(status: Literal["open", "overridden", "closed"] | None = None, a: 
         .order_by(models.Alert.created_at.desc(), models.Alert.id.desc())
     if status:
         stmt = stmt.where(models.Alert.status == status)
-    return [AlertOut.model_validate(x, from_attributes=True) for x in session.scalars(stmt)]
+    alerts = list(session.scalars(stmt))
+    return [AlertOut.model_validate(x, from_attributes=True).model_copy(update={"students": s})
+            for x, s in zip(alerts, _students(session, alerts))]
+
+
+def _students(session: Session, alerts: list[models.Alert]) -> list[list[AlertStudent]]:
+    S, P = models.Student, models.Participant
+    on_record = {(x.incident_id, x.incident_version) for x in alerts if x.student_id is None and x.incident_id}
+    by_record: dict[tuple[int, int], list[models.Student]] = {}
+    if on_record:
+        ids = {i for i, _ in on_record}
+        for p, st in session.execute(select(P, S).join(S, S.id == P.student_id)
+                                     .where(P.incident_id.in_(ids)).order_by(S.name)):
+            by_record.setdefault((p.incident_id, p.incident_version), []).append(st)
+    own = {x.student_id for x in alerts if x.student_id}
+    by_id = {st.id: st for st in session.scalars(select(S).where(S.id.in_(own)))} if own else {}
+
+    def out(sts) -> list[AlertStudent]:
+        return [AlertStudent(id=st.id, name=st.name, class_name=st.class_name) for st in sts]
+
+    return [out([by_id[x.student_id]] if x.student_id else by_record.get((x.incident_id, x.incident_version), []))
+            for x in alerts]
 
 
 @router.post("/alerts/{alert_id}/read", response_model=AlertOut)

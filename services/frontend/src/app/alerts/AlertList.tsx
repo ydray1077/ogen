@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ALERT_KIND, alertBadgeClass, alertReason, alertStudentHref } from "@/lib/alerts";
+import { ALERT_KIND, alertBadgeClass, alertReason, alertStudentLinks } from "@/lib/alerts";
 import { fmtDate } from "@/lib/labels";
 import { sortAlerts } from "@/lib/home";
 import type { Alert } from "@/lib/records";
@@ -12,7 +12,7 @@ const NO_STUDENT = "הדגל נשלח על התיעוד עצמו. התיעוד �
 function AlertCard({ a, closed, canReview, age, onClosed }: {
   a: Alert; closed: boolean; canReview: boolean; age: string | null; onClosed: () => void;
 }) {
-  const href = alertStudentHref(a);
+  const links = alertStudentLinks(a);
   const flag = a.kind === "red_flag";
   return (
     <article className={flag ? "card alert-card is-urgent" : "card alert-card"} aria-labelledby={`alert-${a.id}`}>
@@ -21,7 +21,8 @@ function AlertCard({ a, closed, canReview, age, onClosed }: {
         <span className="row-meta">{fmtDate(a.created_at)}{age && <> · <span className="alert-age">{age}</span></>}</span>
       </p>
       <p className="alert-reason">{alertReason(a.reason)}</p>
-      {href ? <p><Link href={href} className="forward">לתיק התלמיד</Link></p>
+      {links.length > 0
+        ? <p className="link-row">{links.map((l) => <Link key={l.href} href={l.href} className="forward">{l.label}</Link>)}</p>
         : flag && <p className="card-sub">{NO_STUDENT}</p>}
       {a.kind === "escalation" && (canReview
         ? <p><Link href="/review" className="forward">לתור הבדיקה</Link></p>

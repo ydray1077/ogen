@@ -42,6 +42,18 @@ export function alertStudentHref(alert: { student_id: number | null | undefined 
   return typeof id === "number" && Number.isInteger(id) && id > 0 ? `/students/${id}` : null;
 }
 
+/** One link per student the alert is about, to open their files from the alert. Red flags are raised on the
+ *  record, so they link to everyone in it; older servers that send no list fall back to the alert's student. */
+export function alertStudentLinks(alert: {
+  student_id: number | null | undefined; students?: { id: number; name: string; class_name: string }[];
+}): { href: string; label: string }[] {
+  if (alert.students?.length) {
+    return alert.students.map((s) => ({ href: `/students/${s.id}`, label: `לתיק של ${s.name} (${s.class_name})` }));
+  }
+  const href = alertStudentHref(alert);
+  return href ? [{ href, label: "לתיק התלמיד" }] : [];
+}
+
 /** One line per alert kind, for the explanation at the top of the alerts page. */
 export const ALERT_KIND_HELP: Record<string, string> = {
   red_flag: "בתיעוד הופיע ביטוי מסוכן, או שסוג האירוע הוא \"חשש לפגיעה עצמית\". נשלח מיד, בלי לחכות להערכה.",

@@ -4,7 +4,7 @@ import Nav from "@/components/Nav";
 import RiskBadge from "@/components/RiskBadge";
 import { currentUser } from "@/lib/auth";
 import { attempt, openAlerts, reviewQueue, type Loaded } from "@/lib/data";
-import { ALERT_KIND, alertReason, alertStudentHref } from "@/lib/alerts";
+import { ALERT_KIND, alertReason, alertStudentLinks } from "@/lib/alerts";
 import { attentionStudents, homePrimary, showsReviewNote, sortAlerts, sortQueue, waitingOnly } from "@/lib/home";
 import { countText, fmtDate, fmtDay, levelLabel, noReviewRightsText, whyLine } from "@/lib/labels";
 import { failedText } from "@/lib/review";
@@ -109,12 +109,13 @@ function AlertsCard({ alerts, canRules }: { alerts: Loaded<Alert[]>; canRules: b
       {!alerts.ok ? <LoadError /> : items.length === 0 ? <Empty text="אין התראות פתוחות." /> : (
         <ul className="row-list">
           {items.slice(0, PREVIEW_ROWS).map((a) => {
-            const href = alertStudentHref(a);
+            const links = alertStudentLinks(a);
             return (
               <li key={a.id} className="row stacked">
                 <p className="row-line"><AlertBadge kind={a.kind} /><span className="row-meta">{fmtDate(a.created_at)}</span></p>
                 <p>{alertReason(a.reason)}</p>
-                {href ? <p><Link href={href} className="forward">לתיק התלמיד</Link></p>
+                {links.length > 0
+                  ? <p className="link-row">{links.map((l) => <Link key={l.href} href={l.href} className="forward">{l.label}</Link>)}</p>
                   : a.kind === "red_flag" && <p className="row-meta">הדגל נשלח על התיעוד עצמו. התיעוד מסומן &quot;דגל אדום&quot; ביומן של כל תלמיד שמופיע בו.</p>}
               </li>
             );

@@ -68,6 +68,14 @@
               }
             ],
             "title": "Student Id"
+          },
+          "students": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AlertStudent"
+            },
+            "title": "Students",
+            "type": "array"
           }
         },
         "required": [
@@ -82,6 +90,29 @@
           "read_at"
         ],
         "title": "AlertOut",
+        "type": "object"
+      },
+      "AlertStudent": {
+        "properties": {
+          "class_name": {
+            "title": "Class Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "class_name"
+        ],
+        "title": "AlertStudent",
         "type": "object"
       },
       "CloseIn": {
