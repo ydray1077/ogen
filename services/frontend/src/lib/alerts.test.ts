@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alertReason, alertStudentHref } from "./alerts.ts";
+import { ALERT_KIND, ALERT_KIND_HELP, alertKindsFor, alertReason, alertStudentHref } from "./alerts.ts";
 
 test("red flag reasons: one phrase, several phrases, an incident type, both, the edited suffix", () => {
   assert.equal(alertReason("Red flag: למות"), "בתיעוד הופיע הביטוי ״למות״");
@@ -32,4 +32,12 @@ test("student link only when the alert carries a student id", () => {
   assert.equal(alertStudentHref({ student_id: null }), null);
   assert.equal(alertStudentHref({ student_id: undefined }), null);
   assert.equal(alertStudentHref({ student_id: 0 }), null);
+});
+
+test("the kinds explained are the ones the user can receive", () => {
+  assert.deepEqual(alertKindsFor(["alerts.red_flag"]), ["red_flag"]);
+  assert.deepEqual(alertKindsFor(["alerts.receive"]), ["escalation", "rule"]);
+  assert.deepEqual(alertKindsFor(["alerts.receive", "alerts.red_flag"]), ["red_flag", "escalation", "rule"]);
+  assert.deepEqual(alertKindsFor([]), []);
+  for (const k of ["red_flag", "escalation", "rule"]) assert.ok(ALERT_KIND[k] && ALERT_KIND_HELP[k]);
 });

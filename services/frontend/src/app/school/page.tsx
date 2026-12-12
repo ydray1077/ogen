@@ -25,37 +25,60 @@ export default async function SchoolProfile() {
   return (
     <>
       <Nav me={me} />
-      <main>
-        <header className="feature-band">
-          <h1>תקנון בית הספר</h1>
-          <p>המסמך של בית הספר שעליו נשענות תוכניות הפעולה, לצד חוזרי המנכ״ל.</p>
+      <main className="school-page">
+        <header className="page-header">
+          <div className="page-header-text">
+            <h1>תקנון בית הספר</h1>
+            <p className="page-sub">המסמך של בית הספר שעליו נשענות תוכניות הפעולה, לצד חוזרי המנכ״ל.</p>
+          </div>
         </header>
-        <section className="card school-regs" style={{ display: "grid", gap: 12 }}>
-          <h2 style={{ margin: 0 }}>תקנון בית הספר</h2>
-          <p className="muted" style={{ margin: 0 }}>
-            העלאת תקנון היא רשות. כשיש תקנון, תוכניות הפעולה מוסיפות צעדים לפיו, כהשלמה לחוזרי המנכ&quot;ל.
-            חוזרי המנכ&quot;ל תמיד גוברים: אם התקנון סותר חוזר, הצעד נקבע לפי החוזר והסתירה מוצגת בתחתית הצעדים.
-          </p>
+
+        <section className="card" aria-labelledby="regs-why">
+          <h2 id="regs-why">למה משמש התקנון</h2>
+          <ul className="regs-points">
+            <li>תוכניות הפעולה מוסיפות צעדים לפי התקנון, בקטע &quot;צעדים לפי תקנון בית הספר&quot;.</li>
+            <li>חוזרי המנכ״ל תמיד גוברים.</li>
+            <li>סתירה בין התקנון לחוזר מוצגת בתוכנית, תחת &quot;סתירה עם תקנון בית הספר&quot;.</li>
+          </ul>
+          <p className="card-sub">העלאת תקנון היא רשות.</p>
+        </section>
+
+        <section className="card school-regs" aria-labelledby="regs-current">
+          <h2 id="regs-current">התקנון הנוכחי</h2>
           {unavailable && <p className="banner bad" role="alert">שירות התקנון אינו זמין כרגע. נסו לרענן בעוד כמה דקות.</p>}
-          {!unavailable && !regs && <p style={{ margin: 0 }}>בית הספר עדיין לא העלה תקנון. התוכניות נבנות לפי חוזרי המנכ&quot;ל בלבד.</p>}
+          {!unavailable && !regs && <p>בית הספר עדיין לא העלה תקנון. התוכניות נבנות לפי חוזרי המנכ״ל בלבד.</p>}
           {regs && (
-            <div style={{ display: "grid", gap: 8 }}>
-              <p style={{ margin: 0 }}><strong>קובץ:</strong> <span dir="auto">{regs.filename}</span> · הועלה {fmtDate(regs.uploaded_at)}</p>
-              <p className="muted" style={{ margin: 0 }}>{modeLabel(regs.mode)} ({regs.chars.toLocaleString("he-IL")} תווים)</p>
-              <details>
-                <summary>הטקסט שנקרא מהקובץ (לבדיקה)</summary>
+            <>
+              <dl className="regs-meta">
+                <div><dt>קובץ</dt><dd dir="auto">{regs.filename}</dd></div>
+                <div><dt>הועלה</dt><dd className="num">{fmtDate(regs.uploaded_at)}</dd></div>
+              </dl>
+              <p>{modeLabel(regs.mode)}</p>
+              <details className="regs-text">
+                <summary>הטקסט שהמערכת קראה מהקובץ</summary>
+                <p className="field-help">כדאי לוודא שהטקסט נקרא נכון. אם חסרים חלקים, העלו קובץ ברור יותר.</p>
                 <div className="regulations-text" dir="auto">{regs.text}</div>
               </details>
-            </div>
+            </>
           )}
-          {canManage && !unavailable && (
-            <div style={{ display: "grid", gap: 12 }}>
-              <UploadForm replacing={!!regs} />
-              {regs && <RemoveForm />}
-            </div>
-          )}
-          {!canManage && <p className="muted" style={{ margin: 0 }}>העלאה והסרה של התקנון שמורות לבעלי הרשאת &quot;ניהול תקנון בית הספר&quot;.</p>}
         </section>
+
+        {canManage && !unavailable && (
+          <section className="card" aria-labelledby="regs-upload">
+            <h2 id="regs-upload">{regs ? "העלאה והחלפה" : "העלאת התקנון"}</h2>
+            <UploadForm replacing={!!regs} current={regs?.filename ?? null} />
+          </section>
+        )}
+        {canManage && !unavailable && regs && (
+          <section className="card danger-zone" aria-labelledby="regs-remove">
+            <h2 id="regs-remove">הסרת התקנון</h2>
+            <p className="card-sub">אחרי ההסרה התוכניות החדשות ייבנו לפי חוזרי המנכ״ל בלבד. תוכניות קיימות לא ישתנו.</p>
+            <RemoveForm />
+          </section>
+        )}
+        {!canManage && (
+          <p className="muted">העלאה, החלפה והסרה של התקנון שמורות לאנשי צוות עם הרשאת &quot;ניהול תקנון בית הספר&quot;.</p>
+        )}
       </main>
     </>
   );

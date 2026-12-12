@@ -47,8 +47,9 @@ test("upload check: allowed formats, old .doc and size", () => {
 });
 
 test("mode label says how the agent reads the regulations", () => {
-  assert.match(modeLabel("full"), /במלואו/);
-  assert.match(modeLabel("search"), /חיפוש/);
+  assert.match(modeLabel("full"), /את כולו/);
+  assert.match(modeLabel("search"), /מחפשת/);
+  assert.doesNotMatch(modeLabel("full") + modeLabel("search"), /סוכן/);
 });
 
 const SRC = { chunk_id: 1, quote: "ק", circular_number: "492", circular_title: "ח", section: "1", section_title: "ס", collection: "circulars" as const, publisher: "" };

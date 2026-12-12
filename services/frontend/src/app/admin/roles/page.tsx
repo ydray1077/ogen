@@ -20,21 +20,47 @@ export default async function RolesAdmin() {
     <>
       <Nav me={me} />
       <main>
-        <h1>ניהול תפקידים</h1>
-        <p className="muted">כל בית ספר מגדיר את צוות הניהול שלו. ההרשאות נבדקות בכל פעולה, ושינוי חל מיד.</p>
-        <h2>תפקידים והרשאות</h2>
-        {roles.map((r) => <RoleRow key={r.id} role={r} />)}
-        <AddRoleForm />
-        <h2>אנשי צוות</h2>
-        <section className="card flush">
-          <table><tbody>
-            {staff.map((s) => (
-              <tr key={s.id}>
-                <td>{s.name}<div className="muted small" dir="ltr">{s.email}</div></td>
-                <td><StaffRoleForm staff={s} roles={roles} /></td>
-              </tr>
-            ))}
-          </tbody></table>
+        <header className="page-header">
+          <div className="page-header-text">
+            <h1>תפקידים והרשאות</h1>
+            <p className="page-sub">
+              כל בית ספר מגדיר את צוות הניהול שלו. ההרשאות נבדקות בכל פעולה, ושינוי חל מיד. כל איש צוות משויך לתפקיד
+              אחד ומקבל את ההרשאות שלו.
+            </p>
+          </div>
+        </header>
+        <nav className="anchor-nav" aria-label="קטעים בדף">
+          <a href="#roles">תפקידים</a>
+          <a href="#staff">אנשי צוות</a>
+        </nav>
+
+        <section className="stack anchor-target" id="roles" aria-labelledby="roles-title">
+          <div className="card-header">
+            <h2 id="roles-title">תפקידים</h2>
+            <p className="card-sub">פתחו תפקיד כדי לראות ולשנות את ההרשאות שלו.</p>
+          </div>
+          {roles.map((r) => <RoleRow key={r.id} role={r} />)}
+          <AddRoleForm />
+        </section>
+
+        <section className="stack anchor-target" id="staff" aria-labelledby="staff-title">
+          <h2 id="staff-title">אנשי צוות</h2>
+          <div className="card flush">
+            <table className="table-stack staff-table">
+              <thead>
+                <tr><th scope="col">שם</th><th scope="col">אימייל</th><th scope="col">תפקיד</th></tr>
+              </thead>
+              <tbody>
+                {staff.map((s) => (
+                  <tr key={s.id}>
+                    <td className="staff-name">{s.name}</td>
+                    <td className="staff-email" data-label="אימייל"><span dir="ltr">{s.email}</span></td>
+                    <td className="staff-role"><StaffRoleForm staff={s} roles={roles} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       </main>
     </>

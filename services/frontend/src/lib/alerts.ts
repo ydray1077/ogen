@@ -41,3 +41,22 @@ export function alertStudentHref(alert: { student_id: number | null | undefined 
   const id = alert.student_id;
   return typeof id === "number" && Number.isInteger(id) && id > 0 ? `/students/${id}` : null;
 }
+
+/** One line per alert kind, for the explanation at the top of the alerts page. */
+export const ALERT_KIND_HELP: Record<string, string> = {
+  red_flag: "בתיעוד הופיע ביטוי מסוכן, או שסוג האירוע הוא \"חשש לפגיעה עצמית\". נשלח מיד, בלי לחכות להערכה.",
+  escalation: "הערכת הסיכון המליצה להעלות את המקרה להנהלה.",
+  rule: "התקיים תנאי שהגדרתם בכללי ההתראה שלכם.",
+};
+
+/** The kinds this user can receive, in the page's order: red flags with "alerts.red_flag", escalations and personal
+ *  rules with "alerts.receive" (as the records service sends them). */
+export function alertKindsFor(perms: string[]): string[] {
+  return [
+    ...(perms.includes("alerts.red_flag") ? ["red_flag"] : []),
+    ...(perms.includes("alerts.receive") ? ["escalation", "rule"] : []),
+  ];
+}
+
+/** The badge style of an alert kind. */
+export const alertBadgeClass = (kind: string) => (kind === "red_flag" ? "badge flag" : kind === "escalation" ? "badge warn" : "badge");

@@ -50,3 +50,13 @@ export function missingText(d: RecordDraft): string | null {
   if (m.length === 0) return null;
   return `חסר כדי לשמור: ${hebrewList(m.map((x) => partName(x, d)))}.`;
 }
+
+/** Search results in the student picker: nothing until something is typed, then at most `max` matches (by name or
+ *  class) and how many more there are. */
+export function pickerResults<T extends { name: string; class_name: string }>(students: T[], query: string, max = 8):
+  { shown: T[]; more: number; total: number } {
+  const q = query.trim();
+  if (!q) return { shown: [], more: 0, total: 0 };
+  const all = students.filter((s) => s.name.includes(q) || s.class_name.includes(q));
+  return { shown: all.slice(0, max), more: Math.max(0, all.length - max), total: all.length };
+}

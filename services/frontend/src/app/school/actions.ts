@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { errorText } from "@/lib/labels";
-import { uploadProblem } from "@/lib/plan";
+import { TOO_LARGE_TEXT, UNSUPPORTED_TEXT, uploadProblem } from "@/lib/plan";
 import { call, RecordsError } from "@/lib/records";
 import { requireStaff } from "@/lib/session";
 
@@ -13,11 +13,11 @@ function message(e: unknown): string {
   if (!(e instanceof RecordsError)) return errorText(500);
   switch (e.code) {
     case "DOC_NOT_SUPPORTED": return "קובץ DOC ישן אינו נתמך. שמרו אותו ב-Word כ-DOCX והעלו שוב.";
-    case "UNSUPPORTED_FORMAT": return "אפשר להעלות PDF, MD, DOCX או תמונה (PNG, JPG).";
-    case "FILE_TOO_LARGE": return "הקובץ גדול מ-10 MB.";
-    case "TOO_MANY_PAGES": return "הקובץ ארוך מדי (יותר מ-60 עמודים).";
+    case "UNSUPPORTED_FORMAT": return UNSUPPORTED_TEXT;
+    case "FILE_TOO_LARGE": return TOO_LARGE_TEXT;
+    case "TOO_MANY_PAGES": return "הקובץ ארוך מדי: אפשר עד 60 עמודים.";
     case "TOO_MANY_SCANNED_PAGES": return "יש בקובץ יותר מ-15 עמודים סרוקים. העלו קובץ עם טקסט (למשל DOCX או PDF שנשמר מ-Word).";
-    case "TEXT_TOO_LONG": return "התקנון ארוך מדי לקריאה.";
+    case "TEXT_TOO_LONG": return "התקנון ארוך מדי. העלו רק את הפרקים הרלוונטיים.";
     case "NO_TEXT": return "לא נמצא טקסט קריא בקובץ. נסו קובץ ברור יותר.";
     case "BAD_FILE": return "לא הצלחנו לקרוא את הקובץ. ודאו שהוא תקין ושהסיומת מתאימה לסוג הקובץ.";
     case "NO_REGULATIONS": return "אין תקנון להסרה.";
@@ -42,7 +42,7 @@ export async function uploadRegulations(_: SchoolState, form: FormData): Promise
     return { error: message(e) };
   }
   revalidatePath("/school");
-  return { ok: "התקנון נשמר. מעכשיו התוכניות החדשות יתחשבו בו." };
+  return { ok: "התקנון נשמר. מעכשיו התוכניות החדשות יתחשבו בו. תוכניות קיימות לא משתנות; לעדכון, בנו אותן מחדש בתיק התלמיד." };
 }
 
 export async function removeRegulations(): Promise<SchoolState> {
@@ -53,5 +53,5 @@ export async function removeRegulations(): Promise<SchoolState> {
     return { error: message(e) };
   }
   revalidatePath("/school");
-  return { ok: "התקנון הוסר. התוכניות החדשות ייבנו לפי חוזרי המנכ\"ל בלבד." };
+  return { ok: "התקנון הוסר. התוכניות החדשות ייבנו לפי חוזרי המנכ״ל בלבד." };
 }

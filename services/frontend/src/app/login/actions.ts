@@ -13,8 +13,8 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
       body: JSON.stringify({ email: String(form.get("email") ?? ""), password: String(form.get("password") ?? "") }),
     });
   } catch (e) {
-    if (e instanceof RecordsError && e.status === 401) return { error: "אימייל או סיסמה שגויים" };
-    return { error: "משהו השתבש, נסו שוב" };
+    if (e instanceof RecordsError && e.status === 401) return { error: "אימייל או סיסמה שגויים." };
+    return { error: "הכניסה לא הצליחה בגלל תקלה. נסו שוב בעוד רגע." };
   }
   await setSession(me.staff_id);
   redirect("/");

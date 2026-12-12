@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import RiskBadge from "@/components/RiskBadge";
 import { DIMENSIONS, fmtDate, whyText } from "@/lib/labels";
 import type { QueueItem } from "@/lib/records";
-import { withKept } from "@/lib/review";
+import { moreText, PAGE, siblingNote, splitQueue, withKept } from "@/lib/review";
 import { retryAssessment } from "./actions";
 import ReviewForm from "./ReviewForm";
 
@@ -65,58 +65,108 @@ function Dimensions({ a }: { a: QueueItem }) {
   );
 }
 
-/** The review queue's cards. A card whose decision was just sent stays (with its success message) until the next
- *  page load, although the refreshed queue from the server no longer has it. */
-export default function ReviewList({ items }: { items: QueueItem[] }) {
-  const [kept, setKept] = useState<QueueItem[]>([]);
-  const keep = (a: QueueItem) => setKept((k) => (k.some((x) => x.id === a.id) ? k : [...k, a]));
-  const shown = withKept(items, kept);
+function Card({ a, current, note, onStart }: {
+  a: QueueItem; current: number | null | undefined; note: string | null; onStart: () => void;
+}) {
+  const failed = a.status === "failed";
+  return (
+    <article className={failed ? "card review-card is-failed" : a.escalate ? "card review-card is-escalated" : "card review-card"}
+      aria-labelledby={`student-${a.id}`}>
+      <div className="review-head">
+        <h2 className="review-name" id={`student-${a.id}`}>
+          <Link href={`/students/${a.student_id}`} id={`card-link-${a.id}`}>{a.student_name}</Link> <span className="muted">· {a.class_name}</span>
+        </h2>
+        <span className="row-meta">{a.kind === "session" ? "אחרי שיחה" : "אחרי אירוע חריג"} · {fmtDate(a.created_at)}</span>
+      </div>
+      {failed ? <Failed a={a} onStart={onStart} /> : (
+        <>
+          <p className="chips">
+            <span className="suggestion"><span>הצעת המערכת:</span> <RiskBadge level={a.level} /></span>
+            {current !== undefined && <span className="suggestion"><span>הרמה הנוכחית בתיק:</span> <RiskBadge level={current} /></span>}
+            {a.escalate && <span className="badge warn">המלצה להסלמה</span>}
+          </p>
+          {note && <p className="field-help">{note}</p>}
+          {a.why && a.why.length > 0 && (
+            <div className="review-why">
+              <h3>{a.level === 1 ? "על מה ההערכה נשענת" : "למה סומן"}</h3>
+              <ul className="why-list">
+                {a.why.map((w, i) => <li key={i}><strong>{DIMENSIONS[w.dimension] ?? w.dimension}:</strong> {whyText(w.text)}</li>)}
+              </ul>
+            </div>
+          )}
+          <Dimensions a={a} />
+          <ReviewForm id={a.id} level={a.level ?? 1} escalate={Boolean(a.escalate)} studentId={a.student_id}
+            studentName={a.student_name} current={current} onStart={onStart} />
+        </>
+      )}
+    </article>
+  );
+}
 
-  if (shown.length === 0) {
-    return (
-      <section className="card">
-        <div className="empty">
-          <span className="empty-icon" aria-hidden="true">✓</span>
-          <p className="empty-title">אין כרגע הערכות שממתינות לבדיקה.</p>
-          <p><Link href="/students?attention=1" className="forward">לתלמידים שדורשים תשומת לב</Link></p>
-        </div>
-      </section>
-    );
-  }
+/** The review queue's cards: the waiting ones (ten at first, more on request) and, apart at the bottom, the
+ *  failed ones. A card whose decision was just sent stays (with its success message) until the next page load,
+ *  although the refreshed queue from the server no longer has it. `levels` is the level now in each student's
+ *  file, or null when it could not be loaded. */
+export default function ReviewList({ items, levels }: { items: QueueItem[]; levels: Record<number, number | null> | null }) {
+  const [kept, setKept] = useState<QueueItem[]>([]);
+  const [limit, setLimit] = useState(PAGE);
+  const [focusId, setFocusId] = useState<number | null>(null);
+  const keep = (a: QueueItem) => setKept((k) => (k.some((x) => x.id === a.id) ? k : [...k, a]));
+  const { waiting, failed } = splitQueue(withKept(items, kept));
+  // Only the server's waiting items count for "several assessments of one student" (a kept card is already decided).
+  const serverWaiting = splitQueue(items).waiting;
+  const current = (a: QueueItem) => (levels ? levels[a.student_id] ?? null : undefined);
+
+  // After "show more", the first new card's name gets the focus, so keyboard users continue from there.
+  useEffect(() => {
+    if (focusId !== null) document.getElementById(`card-link-${focusId}`)?.focus();
+  }, [focusId]);
+
+  const shown = waiting.slice(0, limit);
+  const remaining = waiting.length - shown.length;
+  const more = moreText(remaining);
 
   return (
-    <ol className="review-list">
-      {shown.map((a) => (
-        <li key={a.id}>
-          <article className={a.status === "failed" ? "card review-card is-failed" : "card review-card"} aria-labelledby={`student-${a.id}`}>
-            <div className="review-head">
-              <h2 className="review-name" id={`student-${a.id}`}>
-                <Link href={`/students/${a.student_id}`}>{a.student_name}</Link> <span className="muted">· {a.class_name}</span>
-              </h2>
-              <span className="row-meta">{a.kind === "session" ? "אחרי שיחה" : "אחרי אירוע חריג"} · {fmtDate(a.created_at)}</span>
-            </div>
-            {a.status === "failed" ? <Failed a={a} onStart={() => keep(a)} /> : (
-              <>
-                <p className="chips">
-                  <span className="suggestion"><span>הצעת המערכת:</span> <RiskBadge level={a.level} /></span>
-                  {a.escalate && <span className="badge warn">המערכת ממליצה להסלים להנהלה</span>}
-                </p>
-                {a.why && a.why.length > 0 && (
-                  <div className="review-why">
-                    <h3>למה סומן</h3>
-                    <ul className="why-list">
-                      {a.why.map((w, i) => <li key={i}><strong>{DIMENSIONS[w.dimension] ?? w.dimension}:</strong> {whyText(w.text)}</li>)}
-                    </ul>
-                  </div>
-                )}
-                <Dimensions a={a} />
-                <ReviewForm id={a.id} level={a.level ?? 1} escalate={Boolean(a.escalate)} studentId={a.student_id}
-                  studentName={a.student_name} onStart={() => keep(a)} />
-              </>
-            )}
-          </article>
-        </li>
-      ))}
-    </ol>
+    <>
+      {waiting.length === 0 ? (
+        <section className="card">
+          <div className="empty">
+            <span className="empty-icon" aria-hidden="true">✓</span>
+            <p className="empty-title">אין כרגע הערכות שממתינות לבדיקה.</p>
+            <p><Link href="/students?attention=1" className="forward">לתלמידים שדורשים תשומת לב</Link></p>
+          </div>
+        </section>
+      ) : (
+        <ol className="review-list">
+          {shown.map((a) => (
+            <li key={a.id}>
+              <Card a={a} current={current(a)} note={siblingNote(serverWaiting, a)} onStart={() => keep(a)} />
+            </li>
+          ))}
+        </ol>
+      )}
+      {remaining > 0 && (
+        <div className="more-row">
+          <button type="button" className="secondary" onClick={() => { setFocusId(waiting[limit]?.id ?? null); setLimit((l) => l + PAGE); }}>
+            {more.button}
+          </button>
+          <p className="row-meta">{more.rest}</p>
+        </div>
+      )}
+      {failed.length > 0 && (
+        <details className="card failed-section">
+          <summary>הערכות שלא הושלמו ({failed.length})</summary>
+          <p className="card-sub">
+            המערכת לא הצליחה להעריך את התיעוד, בדרך כלל בגלל תקלה זמנית. הערכה שלא הושלמה לא נספרת בין ההערכות
+            הממתינות. אחרי &quot;הערכה מחדש&quot; היא חוזרת לתור כשהיא מוכנה.
+          </p>
+          <ol className="review-list">
+            {failed.map((a) => (
+              <li key={a.id}><Card a={a} current={current(a)} note={null} onStart={() => keep(a)} /></li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </>
   );
 }

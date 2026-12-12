@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import Nav from "@/components/Nav";
 import RiskBadge from "@/components/RiskBadge";
 import { currentUser } from "@/lib/auth";
-import { ASSESSMENT_STATUS, DIMENSIONS, fmtDate, fmtDay, GENDERS, INCIDENT_TYPES, levelLabel, whyText } from "@/lib/labels";
+import { ASSESSMENT_STATUS, DIMENSIONS, fmtDate, fmtDay, GENDERS, INCIDENT_TYPES, levelLabel, noReviewRightsText, whyText } from "@/lib/labels";
 import { call, RecordsError, type AssessmentSummary, type FileIncident, type Plan, type StudentFile } from "@/lib/records";
 import { roleLabel } from "@/lib/roles";
 import PlanSection from "./PlanSection";
@@ -14,7 +14,6 @@ import StepsCell from "./StepsCell";
 export const metadata: Metadata = { title: "תיק תלמיד" };
 
 const REVIEWED = ["confirmed", "changed"];
-const NO_REVIEW_RIGHTS = "את ההערכה בודקים אנשי צוות שקיבלו הרשאת 'בדיקת הערכות'. לתפקיד שלך לא הוגדרה ההרשאה הזו, ולכן אין כאן כפתור בדיקה. במקרה דחוף פנו לאחד מהם ישירות. לקבלת ההרשאה פנו למנהל/ת המערכת של בית הספר.";
 
 /** One assessment: its status line, the reasons (the main content) and the reviewer's reason for a change. */
 function AssessmentDetails({ a }: { a: AssessmentSummary }) {
@@ -38,12 +37,12 @@ function AssessmentDetails({ a }: { a: AssessmentSummary }) {
 }
 
 /** The newest assessment while it is not final (running, awaiting review, failed): what happens next. */
-function NextSteps({ a, canReview }: { a: AssessmentSummary; canReview: boolean }) {
+function NextSteps({ a, canReview, role }: { a: AssessmentSummary; canReview: boolean; role: string }) {
   if (a.status === "pending_review") {
     return (
       <div className="banner info">
         <p>עד הבדיקה, רמת הסיכון בראש התיק נשארת כפי שנקבעה בבדיקה הקודמת.</p>
-        {canReview ? <p><Link href="/review" className="forward">לבדיקה בתור</Link></p> : <p>{NO_REVIEW_RIGHTS}</p>}
+        {canReview ? <p><Link href="/review" className="forward">לבדיקה בתור</Link></p> : <p>{noReviewRightsText(role)}</p>}
       </div>
     );
   }
@@ -63,7 +62,9 @@ function NextSteps({ a, canReview }: { a: AssessmentSummary; canReview: boolean 
 
 /** "למה סומן". When the newest assessment is still open (awaiting review, running or failed), the level in the
  *  header is the one set at the last review: first its reasons, then, apart, the new assessment. */
-function WhySection({ assessments, level, canReview }: { assessments: AssessmentSummary[]; level: number | null; canReview: boolean }) {
+function WhySection({ assessments, level, canReview, role }: {
+  assessments: AssessmentSummary[]; level: number | null; canReview: boolean; role: string;
+}) {
   const newest = assessments[0];
   const open = newest && ["pending_review", "pending", "failed"].includes(newest.status);
   const current = open ? assessments.find((a) => REVIEWED.includes(a.status)) : undefined;
@@ -88,7 +89,7 @@ function WhySection({ assessments, level, canReview }: { assessments: Assessment
             <h3>{newest.status === "pending_review" ? "הערכה חדשה ממתינה לבדיקה"
               : newest.status === "pending" ? "הערכה חדשה בתהליך" : "הערכה חדשה לא הושלמה"}</h3>
             <AssessmentDetails a={newest} />
-            <NextSteps a={newest} canReview={canReview} />
+            <NextSteps a={newest} canReview={canReview} role={role} />
           </div>
         </>
       )}
@@ -153,7 +154,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           <a href="#log">יומן ({incidents.length})</a>
         </nav>
 
-        <WhySection assessments={file.assessments} level={student.level} canReview={has("assessment.review")} />
+        <WhySection assessments={file.assessments} level={student.level} canReview={has("assessment.review")} role={me.role} />
 
         <PlanSection studentId={student.id} plan={plan} canBuild={has("plan.create")} />
 

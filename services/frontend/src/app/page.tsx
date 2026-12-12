@@ -5,8 +5,9 @@ import RiskBadge from "@/components/RiskBadge";
 import { currentUser } from "@/lib/auth";
 import { attempt, openAlerts, reviewQueue, type Loaded } from "@/lib/data";
 import { ALERT_KIND, alertReason, alertStudentHref } from "@/lib/alerts";
-import { attentionStudents, homePrimary, showsReviewNote, sortAlerts, sortQueue } from "@/lib/home";
-import { countText, DIMENSIONS, fmtDate, fmtDay, levelLabel, whyText } from "@/lib/labels";
+import { attentionStudents, homePrimary, showsReviewNote, sortAlerts, sortQueue, waitingOnly } from "@/lib/home";
+import { countText, DIMENSIONS, fmtDate, fmtDay, levelLabel, noReviewRightsText, whyText } from "@/lib/labels";
+import { failedText } from "@/lib/review";
 import { canSeeAlerts } from "@/lib/nav";
 import { call, type Alert, type QueueItem, type Student } from "@/lib/records";
 
@@ -58,31 +59,35 @@ function AttentionCard({ students }: { students: Loaded<Student[]> }) {
 }
 
 function ReviewCard({ queue }: { queue: Loaded<QueueItem[]> }) {
-  const items = queue.ok ? sortQueue(queue.data) : [];
+  // Failed assessments are not waiting for a decision: counted apart, and not in the preview.
+  const items = queue.ok ? sortQueue(waitingOnly(queue.data)) : [];
+  const failed = queue.ok ? queue.data.length - items.length : 0;
   return (
     <section className="card" id="review" aria-labelledby="review-title">
       <div className="card-header">
         <h2 id="review-title">הערכות שממתינות לבדיקה{queue.ok && ` (${items.length})`}</h2>
       </div>
-      {!queue.ok ? <LoadError /> : items.length === 0 ? <Empty text="אין הערכות שממתינות לבדיקה." /> : (
+      {!queue.ok ? <LoadError /> : (
         <>
-          <ul className="row-list">
-            {items.slice(0, PREVIEW_ROWS).map((a) => (
-              <li key={a.id} className="row stacked">
-                <p className="row-line">
-                  <Link href={`/students/${a.student_id}`} className="row-title">{a.student_name}</Link>
-                  <span className="row-meta">{a.class_name}</span>
-                  {a.status === "failed"
-                    ? <span className="badge warn">ההערכה לא הושלמה</span>
-                    : <span>הצעת המערכת: {levelLabel(a.level)}</span>}
-                </p>
-                {a.status !== "failed" && a.why && a.why.length > 0 && (
-                  <p className="row-meta">{DIMENSIONS[a.why[0].dimension] ?? a.why[0].dimension}: {whyText(a.why[0].text)}</p>
-                )}
-              </li>
-            ))}
-          </ul>
-          <p><Link href="/review" className="button">לתור הבדיקה</Link></p>
+          {items.length === 0 ? <Empty text="אין הערכות שממתינות לבדיקה." /> : (
+            <ul className="row-list">
+              {items.slice(0, PREVIEW_ROWS).map((a) => (
+                <li key={a.id} className="row stacked">
+                  <p className="row-line">
+                    <Link href={`/students/${a.student_id}`} className="row-title">{a.student_name}</Link>
+                    <span className="row-meta">{a.class_name}</span>
+                    <span>הצעת המערכת: {levelLabel(a.level)}</span>
+                    {a.escalate && <span className="badge warn">המלצה להסלמה</span>}
+                  </p>
+                  {a.why && a.why.length > 0 && (
+                    <p className="row-meta">{DIMENSIONS[a.why[0].dimension] ?? a.why[0].dimension}: {whyText(a.why[0].text)}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {failed > 0 && <p className="card-sub">{failedText(failed)}. אפשר להפעיל {failed === 1 ? "אותה" : "אותן"} מחדש בתחתית תור הבדיקה.</p>}
+          {(items.length > 0 || failed > 0) && <p><Link href="/review" className="button">לתור הבדיקה</Link></p>}
         </>
       )}
     </section>
@@ -140,10 +145,7 @@ function ReviewNote({ role }: { role: string }) {
   return (
     <section className="banner info" aria-labelledby="review-note-title">
       <h2 id="review-note-title" className="banner-title">הערכות שממתינות לבדיקה</h2>
-      <p>
-        בדיקת הערכות הסיכון נעשית בידי אנשי צוות שקיבלו הרשאת &apos;בדיקת הערכות&apos;. לתפקיד שלך ({role}) אין הרשאה זו,
-        ולכן אין לך תור בדיקה. לקבלת ההרשאה פנו למנהל/ת המערכת של בית הספר.
-      </p>
+      <p>{noReviewRightsText(role)}</p>
     </section>
   );
 }
@@ -158,7 +160,8 @@ export default async function Home() {
     has("assessment.review") ? attempt(() => reviewQueue(me.staff_id)) : null,
     seeAlerts ? attempt(() => openAlerts(me.staff_id)) : null,
   ]);
-  const primary = homePrimary(me.permissions, queue?.ok ? queue.data.length : null);
+  const waiting = queue?.ok ? waitingOnly(queue.data).length : null;
+  const primary = homePrimary(me.permissions, waiting);
 
   const attention = students?.ok ? attentionStudents(students.data) : null;
   const urgentStudents = attention?.some((s) => s.level === 4) ?? false;
@@ -188,7 +191,7 @@ export default async function Home() {
             {queue?.ok && (
               <Link href="/review" className="card stat">
                 <span className="stat-label">ממתינות לבדיקה</span>
-                <span className="stat-value">{queue.data.length}</span>
+                <span className="stat-value">{waiting}</span>
                 <span className="stat-sub">הערכות סיכון</span>
               </Link>
             )}

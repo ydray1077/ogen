@@ -4,7 +4,7 @@ import { startTransition, useActionState, useEffect, useMemo, useRef, useState, 
 import { INCIDENT_TYPES } from "@/lib/labels";
 import type { Student } from "@/lib/records";
 import MultiSelect from "@/components/MultiSelect";
-import { missingParts, missingText, studentsWithoutRole, type Missing, type RecordKind } from "@/lib/record";
+import { missingParts, missingText, pickerResults, studentsWithoutRole, type Missing, type RecordKind } from "@/lib/record";
 import { ROLES, ROLE_LABELS, mergeSuggestion } from "@/lib/roles";
 import { jerusalemNow } from "@/lib/time";
 import { createIncident, suggestRoles, type IncidentState } from "./actions";
@@ -19,8 +19,10 @@ function PartTitle({ id, n, children }: { id: string; n: number; children: React
   return <h2 className="part-title" id={id}><span className="part-num" aria-hidden="true">{n}</span>{children}</h2>;
 }
 
-export default function IncidentForm({ students, kinds, initialKind, initialStudentId = null, cancelHref }: {
+export default function IncidentForm({ students, kinds, initialKind, initialStudentId = null, cancelHref, canReview }: {
   students: Student[];
+  /** Whether the user may review assessments (sees the review queue): only then is the queue mentioned. */
+  canReview: boolean;
   kinds: RecordKind[];
   initialKind: RecordKind;
   initialStudentId?: number | null;
@@ -31,7 +33,10 @@ export default function IncidentForm({ students, kinds, initialKind, initialStud
   const [state, action, pending] = useActionState<IncidentState, FormData>(createIncident, {});
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<number[]>(initialStudentId === null ? [] : [initialStudentId]);
-  const shown = useMemo(
+  // Nothing is listed until the user types; "הצגת כל התלמידים" opens the whole list in a scroll box.
+  const [browse, setBrowse] = useState(false);
+  const results = useMemo(() => pickerResults(students, query), [students, query]);
+  const browsed = useMemo(
     () => students.filter((s) => s.name.includes(query.trim()) || s.class_name.includes(query.trim())),
     [students, query],
   );
@@ -131,7 +136,9 @@ export default function IncidentForm({ students, kinds, initialKind, initialStud
           </ul>
         </div>
         <p className="muted">
-          המערכת מעריכה עכשיו את רמת הסיכון של כל תלמיד (עד שתי דקות). ההערכה תופיע בתיק ובתור הבדיקה, ורמת הסיכון תתעדכן אחרי שתיבדק.
+          {canReview
+            ? "המערכת מעריכה עכשיו את רמת הסיכון של כל תלמיד (עד שתי דקות). ההערכה תופיע בתיק ובתור הבדיקה, ורמת הסיכון תתעדכן אחרי שתיבדק."
+            : "המערכת מעריכה עכשיו את רמת הסיכון של כל תלמיד (עד שתי דקות). הערכת הסיכון תופיע בתיק התלמיד אחרי שאיש צוות מורשה יבדוק אותה."}
         </p>
         <div className="actions">
           {ok.students.length === 1 && <Link href={`/students/${ok.students[0].id}`} className="button">לתיק של {ok.students[0].name}</Link>}
@@ -186,6 +193,46 @@ export default function IncidentForm({ students, kinds, initialKind, initialStud
       <section className="form-part" aria-labelledby="part-who">
         <PartTitle id="part-who" n={3}>{kind === "session" ? "עם מי התקיימה השיחה" : "תלמידים מעורבים"}</PartTitle>
         {kind === "incident" && <p className="field-help">בחרו תפקיד לכל תלמיד. אחרי כתיבת התיאור המערכת מציעה תפקידים.</p>}
+        <label>{chosen.length > 0 ? "הוספת תלמיד" : "חיפוש תלמיד"}
+          <input id="student-search" type="search" placeholder="הקלידו שם או כיתה" value={query} autoComplete="off"
+            aria-controls="student-picker" aria-invalid={studentsError ? true : undefined}
+            aria-describedby={studentsError ? "students-error" : undefined} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <div id="student-picker" className="picker-area">
+          {students.length === 0 ? <p className="picker-empty">אין תלמידים במערכת.</p> : browse ? (
+            <div className="picker" role="group" aria-label="כל התלמידים">
+              {browsed.length === 0 ? <p className="picker-empty">לא נמצאו תלמידים לחיפוש &quot;{query.trim()}&quot;.</p>
+                : browsed.map((s) => (
+                  <label key={s.id}>
+                    <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
+                    {s.name} <span className="muted">({s.class_name})</span>
+                  </label>
+                ))}
+            </div>
+          ) : query.trim() && (
+            <div className="picker-results" role="group" aria-label="תוצאות החיפוש">
+              {results.total === 0 ? <p className="picker-empty">לא נמצאו תלמידים לחיפוש &quot;{query.trim()}&quot;.</p>
+                : results.shown.map((s) => (
+                  <label key={s.id}>
+                    <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
+                    {s.name} <span className="muted">({s.class_name})</span>
+                  </label>
+                ))}
+              {results.more > 0 && (
+                <p className="picker-more">{results.more === 1 ? "נמצא עוד תלמיד אחד" : `נמצאו עוד ${results.more} תלמידים`}, דייקו את החיפוש.</p>
+              )}
+            </div>
+          )}
+          <p className="sr-only" role="status">
+            {!browse && query.trim() ? (results.total === 0 ? "לא נמצאו תלמידים" : results.total === 1 ? "נמצא תלמיד אחד" : `נמצאו ${results.total} תלמידים`) : ""}
+          </p>
+        </div>
+        {students.length > 0 && (
+          <button type="button" className="quiet small picker-toggle" aria-expanded={browse} aria-controls="student-picker"
+            onClick={() => setBrowse((b) => !b)}>
+            {browse ? "הסתרת רשימת כל התלמידים" : "הצגת כל התלמידים"}
+          </button>
+        )}
         {chosen.length > 0 && (
           <ul className="picked-list" aria-label="תלמידים שנבחרו">
             {chosen.map((s) => {
@@ -216,26 +263,11 @@ export default function IncidentForm({ students, kinds, initialKind, initialStud
           </ul>
         )}
         {unchecked && <p className="field-help suggest-note">{SUGGESTED_TEXT}</p>}
-        <label>{chosen.length > 0 ? "הוספת תלמיד" : "חיפוש תלמיד"}
-          <input id="student-search" type="search" placeholder="חיפוש לפי שם או כיתה" value={query} autoComplete="off"
-            aria-controls="student-picker" aria-invalid={studentsError ? true : undefined}
-            aria-describedby={studentsError ? "students-error" : undefined} onChange={(e) => setQuery(e.target.value)} />
-        </label>
-        <div className="picker" id="student-picker" role="group" aria-label="רשימת התלמידים">
-          {students.length === 0 ? <p className="picker-empty">אין תלמידים במערכת.</p>
-            : shown.length === 0 ? <p className="picker-empty">לא נמצאו תלמידים לחיפוש &quot;{query.trim()}&quot;.</p>
-            : shown.map((s) => (
-              <label key={s.id}>
-                <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
-                {s.name} <span className="muted">({s.class_name})</span>
-              </label>
-            ))}
-        </div>
         {studentsError && <p className="field-error" id="students-error">{studentsError}</p>}
       </section>
 
       <section className="form-part" aria-labelledby="part-what">
-        <PartTitle id="part-what" n={4}>מה קרה</PartTitle>
+        <PartTitle id="part-what" n={4}>{kind === "session" ? "על מה דיברתם" : "מה קרה"}</PartTitle>
         {kind === "incident" && (
           <div id="types-field">
             <MultiSelect name="types" label="סוגי האירוע" options={INCIDENT_TYPES} placeholder="בחירת סוגים"

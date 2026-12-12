@@ -2,11 +2,14 @@
 import Link from "next/link";
 import { startTransition, useActionState, useRef, useState, type FormEvent } from "react";
 import { LEVELS, levelLabel, levelOption } from "@/lib/labels";
+import { lowerWarning } from "@/lib/review";
 import { reviewAssessment, type ReviewState } from "./actions";
 
 /** "ההחלטה שלך": confirm the system's suggestion, or change the level or the escalation (with a reason). */
-export default function ReviewForm({ id, level, escalate, studentId, studentName, onStart }: {
+export default function ReviewForm({ id, level, escalate, studentId, studentName, current, onStart }: {
   id: number; level: number; escalate: boolean; studentId: number; studentName: string;
+  /** The level now in the student's file (null: never reviewed); undefined when it could not be loaded. */
+  current?: number | null;
   /** Called when a decision is sent, so the card stays on the page after it leaves the server's queue. */
   onStart: () => void;
 }) {
@@ -20,6 +23,7 @@ export default function ReviewForm({ id, level, escalate, studentId, studentName
   // The server's own rule (a reason only when something changes), checked here so the message is ours, in Hebrew.
   const reasonMissing = changed && !reason.trim();
   const showReasonError = tried && reasonMissing;
+  const lowering = lowerWarning(current, lvl, lvl !== level);
 
   if (state.done) {
     const wasChanged = state.status ? state.status === "changed" : changed;
@@ -78,6 +82,7 @@ export default function ReviewForm({ id, level, escalate, studentId, studentName
           {showReasonError && <p className="field-error" id={`reason-error-${id}`}>יש לכתוב סיבה לשינוי.</p>}
         </div>
       )}
+      <div className="live-slot" aria-live="polite">{lowering && <p className="banner warn">{lowering}</p>}</div>
       {state.error && <p className="banner bad" role="alert">{state.error}</p>}
       <div className="actions">
         <button type="submit" disabled={pending} aria-busy={pending || undefined}>

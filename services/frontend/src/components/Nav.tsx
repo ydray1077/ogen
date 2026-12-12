@@ -1,4 +1,5 @@
 import { attempt, openAlerts, reviewQueue } from "@/lib/data";
+import { waitingOnly } from "@/lib/home";
 import { countText } from "@/lib/labels";
 import { canSeeAlerts, navItems, recordLabel } from "@/lib/nav";
 import type { Me } from "@/lib/records";
@@ -13,8 +14,10 @@ export default async function Nav({ me }: { me: Me }) {
   ]);
 
   const items: BarItem[] = navItems(perms).map(({ key, href, label, match }) => {
-    if (key === "review" && queue?.ok && queue.data.length > 0) {
-      const n = queue.data.length;
+    // Failed assessments are not counted: there is nothing to review in them until they run again.
+    const waiting = key === "review" && queue?.ok ? waitingOnly(queue.data).length : 0;
+    if (waiting > 0) {
+      const n = waiting;
       return { href, label, match, count: n, countText: countText(n, "הערכה אחת ממתינה לבדיקה", "הערכות ממתינות לבדיקה") };
     }
     if (key === "alerts" && alerts?.ok && alerts.data.length > 0) {

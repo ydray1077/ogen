@@ -77,21 +77,24 @@ export function schoolSteps<T extends { kind: string }>(lines: T[]): T[] {
 export const REGULATION_FORMATS = [".pdf", ".md", ".txt", ".docx", ".png", ".jpg", ".jpeg", ".webp"];
 export const MAX_REGULATION_BYTES = 10 * 1024 * 1024;
 
+export const UNSUPPORTED_TEXT = "אפשר להעלות קובץ PDF, \u200fDOCX, \u200fMD או תמונה (PNG, \u200fJPG).";
+export const TOO_LARGE_TEXT = "הקובץ גדול מ־10 מ״ב.";
+
 /** Why a file cannot be uploaded as the school regulations, or null if it can. Checked again by the server. */
 export function uploadProblem(name: string, size: number): string | null {
   if (!name || size === 0) return "בחרו קובץ להעלאה.";
   const ext = name.slice(name.lastIndexOf(".")).toLowerCase();
   if (ext === ".doc") return "קובץ DOC ישן אינו נתמך. שמרו אותו ב-Word כ-DOCX והעלו שוב.";
-  if (!REGULATION_FORMATS.includes(ext)) return "אפשר להעלות PDF, MD, DOCX או תמונה (PNG, JPG).";
-  if (size > MAX_REGULATION_BYTES) return "הקובץ גדול מ-10 MB.";
+  if (!REGULATION_FORMATS.includes(ext)) return UNSUPPORTED_TEXT;
+  if (size > MAX_REGULATION_BYTES) return TOO_LARGE_TEXT;
   return null;
 }
 
-/** How the agent reads the regulations, chosen by their length when they were uploaded. */
+/** How the system reads the regulations, chosen by their length when they were uploaded. */
 export function modeLabel(mode: string): string {
   return mode === "full"
-    ? "תקנון קצר: הסוכן קורא אותו במלואו בכל תוכנית."
-    : "תקנון ארוך: הסוכן מאתר בו בחיפוש את הסעיפים שנוגעים לכל מקרה.";
+    ? "התקנון קצר, ולכן המערכת קוראת את כולו בכל בניית תוכנית."
+    : "התקנון ארוך, ולכן בכל בניית תוכנית המערכת מחפשת בו רק את הסעיפים שנוגעים למקרה.";
 }
 
 /** One position on the recommendation dial: the general recommendation at 12 o'clock, then each tone. */

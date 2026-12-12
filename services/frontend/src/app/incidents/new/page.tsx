@@ -38,7 +38,8 @@ export default async function NewIncident({ searchParams }: { searchParams: Prom
           </div>
         </header>
         <IncidentForm students={students} kinds={[...kinds]} initialKind={initialKind} initialStudentId={initialStudentId}
-          cancelHref={initialStudentId === null ? "/" : `/students/${initialStudentId}`} />
+          cancelHref={initialStudentId === null ? "/" : `/students/${initialStudentId}`}
+          canReview={me.permissions.includes("assessment.review")} />
       </main>
     </>
   );

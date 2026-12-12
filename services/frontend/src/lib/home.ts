@@ -10,6 +10,10 @@ export function attentionStudents(students: Student[]): Student[] {
     .sort((a, b) => (b.level ?? 0) - (a.level ?? 0) || time(b.level_since) - time(a.level_since) || a.name.localeCompare(b.name, "he"));
 }
 
+/** Assessments that wait for a decision. Failed ones (the system could not finish) are not counted as waiting:
+ *  there is nothing to review in them until they are run again. */
+export const waitingOnly = (items: QueueItem[]) => items.filter((a) => a.status !== "failed");
+
 /** Review queue order: escalations first, then the system's level high to low, then oldest first. Failed ones last. */
 export function sortQueue(items: QueueItem[]): QueueItem[] {
   return [...items].sort((a, b) =>
