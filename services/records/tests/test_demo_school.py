@@ -44,7 +44,7 @@ def test_school_days_skip_weekends_and_holidays():
         assert holiday not in days
 
 
-def test_school_of_150_with_75_files(loaded):
+def test_school_of_150_with_76_files(loaded):
     with db.SessionLocal() as s:
         per_class = Counter(s.scalars(select(models.Student.class_name)).all())
         names = s.scalars(select(models.Student.name)).all()
@@ -52,7 +52,7 @@ def test_school_of_150_with_75_files(loaded):
     assert sum(per_class.values()) == 150
     assert set(per_class) == {"ז1", "ז2", "ח1", "ח2", "ט1", "ט2"} and set(per_class.values()) == {25}
     assert len(set(names)) == 150
-    assert with_files == set(loaded["students"]) and len(with_files) == 75
+    assert with_files == set(loaded["students"]) and len(with_files) == 76
 
 
 def test_entries_dates_roles_and_flags(loaded):
@@ -138,3 +138,37 @@ def test_every_first_name_in_a_text_is_a_student_of_that_entry(loaded):
         for w in words.findall(text):
             hits = {w[i:] for i in range(4) if w[i:] in firsts and set(w[:i]) <= set("ומלבהשכ")}
             assert hits <= cast[incident_id], (text, hits)
+
+
+def test_a_scenario_added_later_goes_to_a_student_without_a_file(monkeypatch):
+    """A school loaded before quiet-pattern was in the yaml (its meta has no scenario list) gets only that
+    story on the next load, for a ninth grader who had no file, and only its assessment is left to run."""
+    every = demo_school.load()
+    monkeypatch.setattr(demo_school, "load", lambda: every[:demo_school.FIRST_LOAD])
+    monkeypatch.setattr(demo_school, "FILES", 75)
+    with db.SessionLocal() as s:
+        first = demo_school.run(s, now=NOW)
+        meta = s.get(models.AppMeta, demo_school.META_KEY)
+        meta.value = {k: v for k, v in first.items() if k != "scenarios"}      # as the first schools stored it
+        s.commit()
+        before = s.scalar(select(func.count()).select_from(models.Incident))
+    monkeypatch.undo()
+    with db.SessionLocal() as s:
+        after = demo_school.run(s, now=NOW)
+        assert demo_school.run(s, now=NOW) == after
+        new = set(after["students"]) - set(first["students"])
+        assert len(new) == 1 and len(after["students"]) == 76
+        kid = s.get(models.Student, new.pop())
+        assert kid.class_name[0] == "ט" and kid.gender == "male"
+        assert s.scalar(select(func.count()).select_from(models.Student)) == 150
+        rows = s.execute(select(models.Incident, models.IncidentVersion)
+                         .join(models.IncidentVersion, models.IncidentVersion.incident_id == models.Incident.id)
+                         .join(models.Participant, models.Participant.incident_id == models.Incident.id)
+                         .where(models.Participant.student_id == kid.id)).all()
+        assert len(rows) == 7 and all(i.kind == "session" and not v.red_flag for i, v in rows)
+        assert max(v.occurred_at.astimezone(TZ).date() for _, v in rows) == demo_school.school_days()[-1]
+        assert s.scalar(select(func.count()).select_from(models.Incident)) == before + 7
+        added = set(after["latest"]) - set(first["latest"])
+        assert len(added) == 1 and set(first["latest"]) <= set(after["latest"])
+        assert s.get(models.Assessment, added.pop()).status == "failed"
+        assert after["scenarios"] == [sc["id"] for sc in every]
