@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+import alert_area
 import alerting
 import models
 from errors import ApiError
@@ -22,19 +23,14 @@ class ResultIn(BaseModel):
     model: str
 
 
-def receivers(session: Session, permission: str) -> list[int]:
-    return list(session.scalars(
-        select(models.Staff.id)
-        .join(models.RolePermission, models.RolePermission.role_id == models.Staff.role_id)
-        .where(models.RolePermission.permission == permission, models.Staff.active.is_(True))))
-
-
-def escalation_alerts(session: Session, a: models.Assessment, why_text: str) -> int:
-    staff = receivers(session, "alerts.receive")
+def escalation_alerts(session: Session, a: models.Assessment, why_text: str, level: int | None = None) -> int:
+    """To the members of the alerts area. `level` is the level the escalation is raised at (the reviewer's, when a
+    reviewer escalates); 4 shows as urgent."""
+    staff = alert_area.members(session)
     for sid in staff:
         alerting.add(session, staff_id=sid, student_id=a.student_id, incident_id=a.incident_id,
                      incident_version=a.incident_version, assessment_id=a.id, kind="escalation",
-                     reason=f"AI · ממתין לבדיקה: {why_text}")
+                     level=level if level is not None else a.level, reason=f"AI · ממתין לבדיקה: {why_text}")
     return len(staff)
 
 

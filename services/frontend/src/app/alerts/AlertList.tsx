@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ALERT_KIND, alertBadgeClass, alertReason, alertStudentLinks } from "@/lib/alerts";
+import { ALERT_KIND, alertBadgeClass, alertReason, alertStudentLinks, isUrgent } from "@/lib/alerts";
 import { fmtDate } from "@/lib/labels";
 import { sortAlerts } from "@/lib/home";
 import type { Alert } from "@/lib/records";
@@ -15,9 +15,10 @@ function AlertCard({ a, closed, canReview, age, onClosed }: {
   const links = alertStudentLinks(a);
   const flag = a.kind === "red_flag";
   return (
-    <article className={flag ? "card alert-card is-urgent" : "card alert-card"} aria-labelledby={`alert-${a.id}`}>
+    <article className={isUrgent(a) ? "card alert-card is-urgent" : "card alert-card"} aria-labelledby={`alert-${a.id}`}>
       <p className="row-line" id={`alert-${a.id}`}>
-        <span className={alertBadgeClass(a.kind)}>{ALERT_KIND[a.kind] ?? a.kind}</span>
+        <span className={isUrgent(a) ? "badge flag" : alertBadgeClass(a.kind)}>{ALERT_KIND[a.kind] ?? a.kind}</span>
+        {a.kind === "escalation" && a.level === 4 && <span className="badge flag">חייב התערבות</span>}
         <span className="row-meta">{fmtDate(a.created_at)}{age && <> · <span className="alert-age">{age}</span></>}</span>
       </p>
       <p className="alert-reason">{alertReason(a.reason)}</p>

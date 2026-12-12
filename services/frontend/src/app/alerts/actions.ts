@@ -17,5 +17,6 @@ export async function closeAlert(_: CloseState, form: FormData): Promise<CloseSt
     return { error: errorText(e instanceof RecordsError ? e.status : 500) };
   }
   revalidatePath("/alerts");
+  revalidatePath("/review");
   return { done: true };
 }

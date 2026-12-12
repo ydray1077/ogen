@@ -30,6 +30,7 @@ class AlertOut(BaseModel):
     note: str | None
     created_at: datetime
     read_at: datetime | None
+    level: int | None = None      # escalations: the level they were raised at
     # The students the alert is about, so the card can open their files: the alert's student, or for an alert on
     # a record (red flags) everyone in that version of the record.
     students: list[AlertStudent] = []
@@ -40,8 +41,8 @@ class CloseIn(BaseModel):
 
 
 def _receiver(a: Actor = Depends(actor)) -> Actor:
-    if not {"alerts.receive", "alerts.red_flag"} & a.permissions:
-        raise ApiError(403, "FORBIDDEN", "Missing permission", {"permission": "alerts.receive"})
+    if not {"alerts.member", "alerts.red_flag"} & a.permissions:
+        raise ApiError(403, "FORBIDDEN", "Missing permission", {"permission": "alerts.member"})
     return a
 
 

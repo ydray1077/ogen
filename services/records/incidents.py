@@ -7,6 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 import alerting
+import alert_area
 import models
 import red_flags
 import rules
@@ -110,11 +111,7 @@ def _check_roles(body: IncidentIn) -> IncidentIn:
 
 
 def _red_flag_recipients(session: Session) -> list[int]:
-    return list(session.scalars(
-        select(models.Staff.id)
-        .join(models.RolePermission, models.RolePermission.role_id == models.Staff.role_id)
-        .where(models.RolePermission.permission == "alerts.red_flag", models.Staff.active.is_(True))
-    ))
+    return alert_area.red_flag_recipients(session)
 
 
 def _write_version(session: Session, actor: Actor, incident: models.Incident, version: int,

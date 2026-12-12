@@ -1,4 +1,5 @@
 // Ordering and choices for the home page. Pure, so they are tested without a server.
+import { isUrgent } from "./alerts.ts";
 import type { Alert, QueueItem, Student } from "./records.ts";
 
 const time = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : -Infinity);
@@ -23,9 +24,9 @@ export function sortQueue(items: QueueItem[]): QueueItem[] {
     || time(a.created_at) - time(b.created_at));
 }
 
-/** Red flags first, then newest first. */
+/** Urgent first (red flags and level 4 escalations), then the rest; newest first in each. */
 export function sortAlerts(alerts: Alert[]): Alert[] {
-  return [...alerts].sort((a, b) => Number(b.kind === "red_flag") - Number(a.kind === "red_flag") || time(b.created_at) - time(a.created_at));
+  return [...alerts].sort((a, b) => Number(isUrgent(b)) - Number(isUrgent(a)) || time(b.created_at) - time(a.created_at));
 }
 
 export type Primary = { href: string; label: string };

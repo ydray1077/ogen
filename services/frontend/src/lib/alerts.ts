@@ -61,13 +61,22 @@ export const ALERT_KIND_HELP: Record<string, string> = {
   rule: "התקיים תנאי שהגדרתם בכללי ההתראה שלכם.",
 };
 
-/** The kinds this user can receive, in the page's order: red flags with "alerts.red_flag", escalations and personal
- *  rules with "alerts.receive" (as the records service sends them). */
+/** The kinds this user can receive, in the page's order: members of the alerts area get all three; outside it,
+ *  "alerts.red_flag" gets red flags only (shown in the review queue). */
 export function alertKindsFor(perms: string[]): string[] {
-  return [
-    ...(perms.includes("alerts.red_flag") ? ["red_flag"] : []),
-    ...(perms.includes("alerts.receive") ? ["escalation", "rule"] : []),
-  ];
+  if (perms.includes("alerts.member")) return ["red_flag", "escalation", "rule"];
+  return perms.includes("alerts.red_flag") ? ["red_flag"] : [];
+}
+
+/** Red flags, and escalations raised at level 4, come first and show red. */
+export const isUrgent = (a: { kind: string; level?: number | null }) =>
+  a.kind === "red_flag" || (a.kind === "escalation" && a.level === 4);
+
+/** The open red flags a staff member outside the alerts area sees at the top of the review queue (members see
+ *  them on the alerts page instead). */
+export function redFlagsInQueue<T extends { kind: string; status: string }>(perms: string[], alerts: T[]): T[] {
+  if (perms.includes("alerts.member")) return [];
+  return alerts.filter((a) => a.kind === "red_flag" && a.status === "open");
 }
 
 /** The badge style of an alert kind. */

@@ -1,16 +1,18 @@
 """Idempotent demo data. All people here are fictitious."""
 import bcrypt
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
+import alert_area
 import models
 import permissions
 
 ROLES: dict[str, set[str]] = {
     "מנהלת": permissions.ALL - {"roles.manage"},
-    "סגנית מנהלת": permissions.ALL - {"roles.manage", "assessment.review", "session.create"},
-    "יועצת": permissions.ALL - {"roles.manage"},
-    "רכזת": {"incident.create", "student.view", "alerts.receive", "plan.create", "steps.record"},
+    "סגנית מנהלת": permissions.ALL - {"roles.manage", "assessment.review", "session.create", "alerts.manage",
+                                      "alerts.red_flag"},
+    "יועצת": permissions.ALL - {"roles.manage", "alerts.manage"},
+    "רכזת": {"incident.create", "student.view", "plan.create", "steps.record"},
     "מנהל מערכת": {"roles.manage", "school.manage", "student.view"},
 }
 
@@ -61,12 +63,38 @@ def run(session: Session) -> None:
         for i in range(24):
             first = FIRST[i % 12]
             session.add(models.Student(name=f"{first} {LAST[i % 5]}", class_name=CLASSES[i % 4], gender=GENDER[first]))
+    _alerts_area(session)
     # Demo data created before the gender field: fill it from the first name.
     for st in session.scalars(select(models.Student).where(models.Student.gender == "other")):
         g = GENDER.get(st.name.split()[0])
         if g and g != "other":
             st.gender = g
     session.commit()
+
+
+MOVED = "הועבר לאזור ההתראות של ההנהלה"
+
+
+def _alerts_area(session: Session) -> None:
+    """Once: the alerts area becomes the principal's. Red flags leave roles with no review queue to show them in,
+    the principal adds the vice to the area, and open escalations and rule alerts of everyone outside it close."""
+    if session.get(models.AppMeta, "alerts_area"):
+        return
+    session.flush()
+    RP, S = models.RolePermission, models.Staff
+    reviewers = select(RP.role_id).where(RP.permission == "assessment.review")
+    session.execute(delete(RP).where(RP.permission == "alerts.red_flag", RP.role_id.not_in(reviewers)))
+    by_email = {s.email: s for s in session.scalars(select(S).where(S.email.in_(["principal@ogen.demo",
+                                                                               "vice@ogen.demo"])))}
+    vice, principal = by_email.get("vice@ogen.demo"), by_email.get("principal@ogen.demo")
+    if vice and principal and not session.get(models.AlertMember, vice.id):
+        session.add(models.AlertMember(staff_id=vice.id, added_by=principal.id))
+    session.flush()
+    inside = alert_area.members(session)
+    A = models.Alert
+    session.execute(update(A).where(A.kind.in_(["escalation", "rule"]), A.status == "open", A.staff_id.not_in(inside))
+                    .values(status="overridden", note=MOVED))
+    session.add(models.AppMeta(key="alerts_area", value={"done": True}))
 
 
 if __name__ == "__main__":

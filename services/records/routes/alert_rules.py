@@ -51,13 +51,13 @@ def _out(r: models.AlertRule) -> dict:
 
 
 @router.get("/alert-rules")
-def my_rules(a: Actor = Depends(require("alerts.receive")), session: Session = Depends(get_session)):
+def my_rules(a: Actor = Depends(require("alerts.member")), session: Session = Depends(get_session)):
     return [_out(r) for r in session.scalars(select(models.AlertRule).where(models.AlertRule.staff_id == a.staff_id)
                                              .order_by(models.AlertRule.id))]
 
 
 @router.post("/alert-rules", status_code=201)
-def add_rule(body: RuleIn, a: Actor = Depends(require("alerts.receive")), session: Session = Depends(get_session)):
+def add_rule(body: RuleIn, a: Actor = Depends(require("alerts.member")), session: Session = Depends(get_session)):
     r = models.AlertRule(staff_id=a.staff_id, kind=body.kind, params=body.params.model_dump())
     session.add(r)
     session.commit()
@@ -65,7 +65,7 @@ def add_rule(body: RuleIn, a: Actor = Depends(require("alerts.receive")), sessio
 
 
 @router.delete("/alert-rules/{rule_id}", status_code=204)
-def delete_rule(rule_id: int, a: Actor = Depends(require("alerts.receive")), session: Session = Depends(get_session)):
+def delete_rule(rule_id: int, a: Actor = Depends(require("alerts.member")), session: Session = Depends(get_session)):
     r = session.get(models.AlertRule, rule_id)
     if not r or r.staff_id != a.staff_id:
         raise ApiError(404, "RULE_NOT_FOUND", "Unknown rule")

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALERT_KIND, ALERT_KIND_HELP, alertKindsFor, alertReason, alertStudentHref, alertStudentLinks } from "./alerts.ts";
+import { ALERT_KIND, ALERT_KIND_HELP, alertKindsFor, alertReason, alertStudentHref, alertStudentLinks, isUrgent, redFlagsInQueue } from "./alerts.ts";
 
 test("red flag reasons: one phrase, several phrases, an incident type, both, the edited suffix", () => {
   assert.equal(alertReason("Red flag: למות"), "בתיעוד הופיע הביטוי ״למות״");
@@ -36,9 +36,7 @@ test("student link only when the alert carries a student id", () => {
 
 test("the kinds explained are the ones the user can receive", () => {
   assert.deepEqual(alertKindsFor(["alerts.red_flag"]), ["red_flag"]);
-  assert.deepEqual(alertKindsFor(["alerts.receive"]), ["escalation", "rule"]);
-  assert.deepEqual(alertKindsFor(["alerts.receive", "alerts.red_flag"]), ["red_flag", "escalation", "rule"]);
-  assert.deepEqual(alertKindsFor([]), []);
+  assert.deepEqual(alertKindsFor(["alerts.member", "alerts.red_flag"]), ["red_flag", "escalation", "rule"]);
   for (const k of ["red_flag", "escalation", "rule"]) assert.ok(ALERT_KIND[k] && ALERT_KIND_HELP[k]);
 });
 
@@ -48,4 +46,24 @@ test("student links: every student of the record, else the alert's student, else
     { href: "/students/4", label: "לתיק של דנה לוי (ח1)" }, { href: "/students/9", label: "לתיק של רון כץ (ח1)" }]);
   assert.deepEqual(alertStudentLinks({ student_id: 12 }), [{ href: "/students/12", label: "לתיק התלמיד" }]);
   assert.deepEqual(alertStudentLinks({ student_id: null, students: [] }), []);
+});
+
+test("urgent: red flags and level 4 escalations only", () => {
+  assert.equal(isUrgent({ kind: "red_flag" }), true);
+  assert.equal(isUrgent({ kind: "escalation", level: 4 }), true);
+  assert.equal(isUrgent({ kind: "escalation", level: 3 }), false);
+  assert.equal(isUrgent({ kind: "rule", level: 4 }), false);
+});
+
+test("red flags in the queue: only outside the alerts area, only open ones", () => {
+  const al = [{ id: 1, kind: "red_flag", status: "open" }, { id: 2, kind: "escalation", status: "open" },
+    { id: 3, kind: "red_flag", status: "closed" }];
+  assert.deepEqual(redFlagsInQueue(["alerts.red_flag"], al).map((a) => a.id), [1]);
+  assert.deepEqual(redFlagsInQueue(["alerts.red_flag", "alerts.member"], al), []);
+});
+
+test("kinds: members get all three, a red flag holder outside the area only red flags", () => {
+  assert.deepEqual(alertKindsFor(["alerts.member"]), ["red_flag", "escalation", "rule"]);
+  assert.deepEqual(alertKindsFor(["alerts.red_flag"]), ["red_flag"]);
+  assert.deepEqual(alertKindsFor([]), []);
 });

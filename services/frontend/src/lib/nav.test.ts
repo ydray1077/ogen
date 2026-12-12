@@ -3,21 +3,25 @@ import assert from "node:assert/strict";
 import { isActive, navItems, recordActive, recordLabel } from "./nav.ts";
 
 const ALL = ["incident.create", "session.create", "incident.edit", "student.view", "steps.record", "assessment.review",
-  "plan.create", "alerts.receive", "alerts.red_flag", "roles.manage", "school.manage"];
+  "plan.create", "alerts.manage", "alerts.member", "alerts.red_flag", "roles.manage", "school.manage"];
 const without = (...p: string[]) => ALL.filter((x) => !p.includes(x));
 const labels = (perms: string[]) => navItems(perms).map((i) => i.label);
 
 test("each demo role sees exactly the items of the spec", () => {
   assert.deepEqual(labels(without("roles.manage")), ["בית", "תלמידים", "תור בדיקה", "התראות", "תקנון בית הספר"]);
-  assert.deepEqual(labels(without("roles.manage", "assessment.review", "session.create")), ["בית", "תלמידים", "התראות", "תקנון בית הספר"]);
-  assert.deepEqual(labels(["incident.create", "student.view", "alerts.receive", "plan.create", "steps.record"]),
+  // the vice: in the alerts area (added by the principal)
+  assert.deepEqual(labels(without("roles.manage", "assessment.review", "session.create", "alerts.manage", "alerts.red_flag")),
     ["בית", "תלמידים", "התראות", "תקנון בית הספר"]);
+  // the counselor: outside the area; her red flags are in the review queue
+  assert.deepEqual(labels(without("roles.manage", "alerts.manage", "alerts.member")), ["בית", "תלמידים", "תור בדיקה", "תקנון בית הספר"]);
+  assert.deepEqual(labels(["incident.create", "student.view", "plan.create", "steps.record"]),
+    ["בית", "תלמידים", "תקנון בית הספר"]);
   assert.deepEqual(labels(["roles.manage", "school.manage", "student.view"]), ["בית", "תלמידים", "תקנון בית הספר", "תפקידים והרשאות"]);
 });
 
-test("alerts show with either alert permission, and only then", () => {
-  assert.ok(labels(["alerts.red_flag"]).includes("התראות"));
-  assert.ok(labels(["alerts.receive"]).includes("התראות"));
+test("alerts show to members of the alerts area only", () => {
+  assert.ok(!labels(["alerts.red_flag"]).includes("התראות"));
+  assert.ok(labels(["alerts.member"]).includes("התראות"));
   assert.ok(!labels(["student.view"]).includes("התראות"));
 });
 

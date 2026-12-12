@@ -4,7 +4,7 @@ import Nav from "@/components/Nav";
 import RiskBadge from "@/components/RiskBadge";
 import { currentUser } from "@/lib/auth";
 import { attempt, openAlerts, reviewQueue, type Loaded } from "@/lib/data";
-import { ALERT_KIND, alertReason, alertStudentLinks } from "@/lib/alerts";
+import { ALERT_KIND, alertReason, alertStudentLinks, isUrgent } from "@/lib/alerts";
 import { attentionStudents, homePrimary, showsReviewNote, sortAlerts, sortQueue, waitingOnly } from "@/lib/home";
 import { countText, fmtDate, fmtDay, levelLabel, noReviewRightsText, whyLine } from "@/lib/labels";
 import { failedText } from "@/lib/review";
@@ -94,9 +94,9 @@ function ReviewCard({ queue }: { queue: Loaded<QueueItem[]> }) {
   );
 }
 
-function AlertBadge({ kind }: { kind: string }) {
-  const cls = kind === "red_flag" ? "badge flag" : kind === "escalation" ? "badge warn" : "badge";
-  return <span className={cls}>{ALERT_KIND[kind] ?? kind}</span>;
+function AlertBadge({ a }: { a: Alert }) {
+  const cls = isUrgent(a) ? "badge flag" : a.kind === "escalation" ? "badge warn" : "badge";
+  return <span className={cls}>{ALERT_KIND[a.kind] ?? a.kind}</span>;
 }
 
 function AlertsCard({ alerts, canRules }: { alerts: Loaded<Alert[]>; canRules: boolean }) {
@@ -112,7 +112,7 @@ function AlertsCard({ alerts, canRules }: { alerts: Loaded<Alert[]>; canRules: b
             const links = alertStudentLinks(a);
             return (
               <li key={a.id} className="row stacked">
-                <p className="row-line"><AlertBadge kind={a.kind} /><span className="row-meta">{fmtDate(a.created_at)}</span></p>
+                <p className="row-line"><AlertBadge a={a} /><span className="row-meta">{fmtDate(a.created_at)}</span></p>
                 <p>{alertReason(a.reason)}</p>
                 {links.length > 0
                   ? <p className="link-row">{links.map((l) => <Link key={l.href} href={l.href} className="forward">{l.label}</Link>)}</p>
@@ -215,7 +215,7 @@ export default async function Home() {
           <div className="stack">
             {queue && <ReviewCard queue={queue} />}
             {showsReviewNote(me.permissions) && <ReviewNote role={me.role} />}
-            {alerts && <AlertsCard alerts={alerts} canRules={has("alerts.receive")} />}
+            {alerts && <AlertsCard alerts={alerts} canRules={has("alerts.member")} />}
             {has("student.view") && (
               <section className="card" aria-labelledby="regs-title">
                 <h2 id="regs-title">על מה נשענות תוכניות הפעולה</h2>

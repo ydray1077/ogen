@@ -15,8 +15,8 @@ def test_my_open_alerts(client):
 
 
 def test_coordinator_without_alert_permissions_403(client):
-    # רכזת holds alerts.receive, so 200 with nothing; remove nothing here
-    assert client.get("/alerts", headers=as_staff(COORDINATOR)).json() == []
+    # רכזת is outside the alerts area and gets no red flags
+    assert client.get("/alerts", headers=as_staff(COORDINATOR)).status_code == 403
 
 
 def test_mark_read(client):

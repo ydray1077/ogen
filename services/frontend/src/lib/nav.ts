@@ -3,7 +3,8 @@
 export type NavMatch = { exact?: string; prefixes?: string[] };
 export type NavItem = { key: "home" | "students" | "review" | "alerts" | "school" | "roles"; href: string; label: string; match: NavMatch };
 
-export const canSeeAlerts = (perms: string[]) => perms.includes("alerts.receive") || perms.includes("alerts.red_flag");
+/** The alerts area: its owner and the members she added ("alerts.member" is set by the records service). */
+export const canSeeAlerts = (perms: string[]) => perms.includes("alerts.member");
 
 /** The main items, in order (right to left). The record button and the user area are separate. */
 export function navItems(perms: string[]): NavItem[] {

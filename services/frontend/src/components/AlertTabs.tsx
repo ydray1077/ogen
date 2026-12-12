@@ -1,8 +1,10 @@
 import Link from "next/link";
 
-/** The shared head of the two alerts pages: the title "התראות" and the tabs (links to the two routes).
- *  The rules tab only for staff who may define rules ("alerts.receive"). `open` is null when the count is unknown. */
-export default function AlertTabs({ active, open, canRules }: { active: "open" | "rules"; open: number | null; canRules: boolean }) {
+/** The shared head of the alerts pages: the title "התראות" and the tabs (links to the routes). The rules tab for
+ *  members of the alerts area, the members tab for its owner ("alerts.manage"). `open` is null when unknown. */
+export default function AlertTabs({ active, open, canRules, canManage = false }: {
+  active: "open" | "rules" | "members"; open: number | null; canRules: boolean; canManage?: boolean;
+}) {
   return (
     <header className="page-header alerts-head">
       <div className="page-header-text">
@@ -15,6 +17,11 @@ export default function AlertTabs({ active, open, canRules }: { active: "open" |
         {canRules && (
           <Link href="/settings/alerts" className="tab" aria-current={active === "rules" ? "page" : undefined}>
             כללי ההתראה שלי
+          </Link>
+        )}
+        {canManage && (
+          <Link href="/alerts/members" className="tab" aria-current={active === "members" ? "page" : undefined}>
+            מי רואה את ההתראות
           </Link>
         )}
       </nav>

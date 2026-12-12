@@ -83,7 +83,7 @@ export const GENDERS: Record<string, string> = { male: "בן", female: "בת", o
 export const PERMISSIONS: Record<string, string> = {
   "incident.create": "תיעוד אירוע חריג", "session.create": "תיעוד שיחה", "incident.edit": "עריכת תיעוד של אחרים",
   "steps.record": "תיעוד צעדים שננקטו", "student.view": "צפייה בתיקי תלמידים", "plan.create": "בניית תוכנית פעולה",
-  "assessment.review": "בדיקת הערכות", "alerts.receive": "קבלת התראות והגדרת כללים", "alerts.red_flag": "קבלת דגלים אדומים",
+  "assessment.review": "בדיקת הערכות", "alerts.manage": "ניהול אזור ההתראות", "alerts.red_flag": "קבלת דגלים אדומים",
   "roles.manage": "ניהול תפקידים והרשאות", "school.manage": "ניהול תקנון בית הספר",
 };
 
@@ -96,8 +96,8 @@ export const PERMISSION_HELP: Record<string, string> = {
   "student.view": "רשימת התלמידים, תיקים, תוכניות פעולה ותקנון בית הספר. כל פתיחת תיק נרשמת.",
   "plan.create": "בניית תוכנית פעולה ותוכנית מעודכנת בתיק התלמיד.",
   "assessment.review": "אישור או שינוי של הערכות הסיכון בתור הבדיקה, וסגירת התראות דגל אדום. בלי בדיקה, רמת הסיכון בתיק לא מתעדכנת.",
-  "alerts.receive": "קבלת התראות הסלמה, והגדרת כללי התראה אישיים.",
-  "alerts.red_flag": "התראה מיידית כשמופיע בתיעוד ביטוי מסוכן או אירוע מסוג \"חשש לפגיעה עצמית\".",
+  "alerts.manage": "רואה את כל ההתראות ומחליט מי עוד מצוות בית הספר רואה אותן.",
+  "alerts.red_flag": "מקבל דגלים אדומים מיד, בראש תור הבדיקה.",
   "roles.manage": "עריכת הדף הזה: תפקידים, הרשאות ושיוך אנשי צוות.",
   "school.manage": "העלאה, החלפה והסרה של תקנון בית הספר.",
 };
@@ -106,7 +106,7 @@ export const PERMISSION_HELP: Record<string, string> = {
 export const PERMISSION_GROUPS: { title: string; keys: string[] }[] = [
   { title: "תיעוד", keys: ["incident.create", "session.create", "incident.edit", "steps.record"] },
   { title: "תלמידים, הערכות ותוכניות", keys: ["student.view", "plan.create", "assessment.review"] },
-  { title: "התראות", keys: ["alerts.receive", "alerts.red_flag"] },
+  { title: "התראות", keys: ["alerts.manage", "alerts.red_flag"] },
   { title: "ניהול", keys: ["roles.manage", "school.manage"] },
 ];
 

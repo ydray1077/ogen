@@ -6,8 +6,8 @@ ALL: frozenset[str] = frozenset({
     "assessment.review",
     "steps.record",
     "plan.create",
-    "alerts.receive",
-    "alerts.red_flag",
+    "alerts.manage",    # owns the alerts area and decides who else sees it
+    "alerts.red_flag",  # gets red flags at once (outside the area: at the top of the review queue)
     "roles.manage",
     "school.manage",   # upload, replace and remove the school regulations
 })

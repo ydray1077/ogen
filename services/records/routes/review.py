@@ -68,7 +68,7 @@ def review(assessment_id: int, body: ReviewIn, request: Request, actor: Actor = 
         session.execute(update(al).where(al.assessment_id == a.id, al.kind == "escalation", al.status == "open")
                         .values(status="overridden", note=f"בוטל ע״י {actor.name}"))
     if body.final_escalate and not a.escalate:
-        assessments.escalation_alerts(session, a, f"הוסלם ע״י {actor.name}: {reason}")
+        assessments.escalation_alerts(session, a, f"הוסלם ע״י {actor.name}: {reason}", level=body.final_level)
     rules.on_level(session, a.student_id, old_level, body.final_level)
     session.commit()
     notify.after_commit(session, notify.from_request(request))
