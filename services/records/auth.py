@@ -4,6 +4,7 @@ from fastapi import Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+import alert_area
 import models
 from config import settings
 from db import get_session
@@ -37,8 +38,10 @@ def load_staff(session: Session, staff_id: int) -> tuple[models.Staff, models.Ro
     ).first()
     if not row:
         return None
-    perms = session.scalars(select(models.RolePermission.permission)
-                            .where(models.RolePermission.role_id == row.Role.id)).all()
+    perms = set(session.scalars(select(models.RolePermission.permission)
+                                .where(models.RolePermission.role_id == row.Role.id)))
+    if alert_area.is_member(session, staff_id):
+        perms.add(alert_area.MEMBER)
     return row.Staff, row.Role, frozenset(perms)
 
 

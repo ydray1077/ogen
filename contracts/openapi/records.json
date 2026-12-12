@@ -1,6 +1,19 @@
 {
   "components": {
     "schemas": {
+      "AddIn": {
+        "properties": {
+          "staff_id": {
+            "title": "Staff Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "staff_id"
+        ],
+        "title": "AddIn",
+        "type": "object"
+      },
       "AlertOut": {
         "properties": {
           "created_at": {
@@ -26,6 +39,17 @@
           "kind": {
             "title": "Kind",
             "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
           },
           "note": {
             "anyOf": [
@@ -659,6 +683,72 @@
           "permissions"
         ],
         "title": "MeOut",
+        "type": "object"
+      },
+      "Member": {
+        "properties": {
+          "added_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added By"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "title": "Member",
+        "type": "object"
+      },
+      "MembersOut": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "owners": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "title": "Owners",
+            "type": "array"
+          },
+          "staff": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "title": "Staff",
+            "type": "array"
+          }
+        },
+        "required": [
+          "owners",
+          "members",
+          "staff"
+        ],
+        "title": "MembersOut",
         "type": "object"
       },
       "PermsIn": {
@@ -1638,6 +1728,99 @@
           }
         },
         "summary": "My Alerts"
+      }
+    },
+    "/alerts/members": {
+      "get": {
+        "operationId": "get_members_alerts_members_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Members"
+      },
+      "post": {
+        "operationId": "add_member_alerts_members_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Member"
+      }
+    },
+    "/alerts/members/{staff_id}": {
+      "delete": {
+        "operationId": "remove_member_alerts_members__staff_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_id",
+            "required": true,
+            "schema": {
+              "title": "Staff Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Member"
       }
     },
     "/alerts/{alert_id}/close": {

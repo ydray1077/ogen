@@ -128,11 +128,20 @@ class Alert(Base):
     incident_version: Mapped[int | None]
     kind: Mapped[str] = mapped_column(String(20))
     assessment_id: Mapped[int | None] = mapped_column(ForeignKey("assessments.id"))
+    level: Mapped[int | None]     # escalations: the level they were raised at (4 shows as urgent)
     reason: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default="open")
     note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = now_column()
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AlertMember(Base):
+    """Staff members the owner of the alerts area added to it (the owner holds "alerts.manage")."""
+    __tablename__ = "alert_members"
+    staff_id: Mapped[int] = mapped_column(ForeignKey("staff.id"), primary_key=True)
+    added_by: Mapped[int | None] = mapped_column(ForeignKey("staff.id"))
+    created_at: Mapped[datetime] = now_column()
 
 
 class AccessLog(Base):

@@ -4,14 +4,17 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+import alert_area
 import alerting
 import models
 
 
 def _rules(session: Session, kind: str) -> list[models.AlertRule]:
+    """Rules of the alerts area's members only: a member who was removed keeps their rules, but they rest."""
     return list(session.scalars(
         select(models.AlertRule).join(models.Staff, models.Staff.id == models.AlertRule.staff_id)
-        .where(models.AlertRule.kind == kind, models.Staff.active.is_(True))))
+        .where(models.AlertRule.kind == kind, models.Staff.active.is_(True),
+               models.AlertRule.staff_id.in_(alert_area.members(session)))))
 
 
 def _incident_dates(session: Session, student_id: int, type_: str) -> list:

@@ -66,8 +66,8 @@ def test_escalation_alerts_receivers_only(client):
     [a] = new_incident(client)
     client.put(f"/assessments/{a.id}/result", json=result(level=4, escalate=True), headers=AGENT)
     alerts = rows(models.Alert, models.Alert.kind == "escalation")
-    # alerts.receive: מנהלת, סגנית, יועצת, רכזת ; not מנהל מערכת
-    assert {x.staff_id for x in alerts} == {staff_id(e) for e in (PRINCIPAL, VICE, COUNSELOR, COORDINATOR)}
+    # the alerts area: the principal (owner) and the vice (added by the seed)
+    assert {x.staff_id for x in alerts} == {staff_id(e) for e in (PRINCIPAL, VICE)}
     assert all(x.assessment_id == a.id and x.student_id == 1 for x in alerts)
     assert alerts[0].reason.startswith("AI · ממתין לבדיקה")
 

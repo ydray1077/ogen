@@ -76,7 +76,7 @@ def test_escalation_turned_on_creates_alerts(client):
     aid = assessed(client, level=3, escalate=False)
     assert count(models.Alert, models.Alert.kind == "escalation") == 0
     review(client, aid, final_level=4, final_escalate=True, reason="חומרה גבוהה")
-    assert count(models.Alert, models.Alert.kind == "escalation") == 4
+    assert count(models.Alert, models.Alert.kind == "escalation") == 2  # the principal and the vice
 
 
 def test_fail_stuck_and_retry(client):
