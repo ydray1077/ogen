@@ -12,6 +12,17 @@ function offsetAt(utcMs: number): number {
   return asUtc - utcMs;
 }
 
+/** The wall-clock date ("YYYY-MM-DD") and time ("HH:MM") in Israel at `at`, whatever the device's time zone:
+ *  the default "when" of a new record (the server reads the form's date and time as Israel time). */
+export function jerusalemNow(at: Date = new Date()): { date: string; time: string } {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: ZONE, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }).formatToParts(at).map((x) => [x.type, x.value]),
+  );
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+
 /**
  * A date ("YYYY-MM-DD") and time ("HH:MM") typed by a user in Israel, as a UTC ISO string.
  * Independent of the server's own time zone. Returns null for invalid input.

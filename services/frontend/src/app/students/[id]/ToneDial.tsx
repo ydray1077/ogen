@@ -39,7 +39,7 @@ export default function ToneDial({ plan }: { plan: Plan & { recommendation: Reco
   const angle = drag ?? current.angle;
 
   if (!open) {
-    return <div><button type="button" onClick={() => setOpen(true)}>קבל המלצה</button></div>;
+    return <div><button type="button" onClick={() => setOpen(true)}>הצגת ההמלצה</button></div>;
   }
 
   const angleAt = (e: React.PointerEvent) => {

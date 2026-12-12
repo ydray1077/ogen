@@ -33,6 +33,6 @@ export function rolesFromForm(form: FormData, ids: number[]): Record<number, str
 
 export function roleErrorText(code: string): string | undefined {
   if (code === "ROLE_MISSING") return "יש לבחור תפקיד לכל תלמיד";
-  if (code === "ROLE_STUDENT_NOT_LISTED") return "נבחר תפקיד לתלמיד שאינו ברשימת המעורבים";
+  if (code === "ROLE_STUDENT_NOT_LISTED") return "נבחר תפקיד לתלמיד שלא נבחר באירוע. בדקו את רשימת התלמידים.";
   return undefined;
 }

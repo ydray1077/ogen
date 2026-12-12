@@ -70,6 +70,8 @@ export type Alert = {
 };
 export type IncidentOut = {
   id: number; version: number; red_flag: boolean; students: { id: number; name: string }[];
+  /** "incident" also for a session saved as an incident because of a dangerous phrase (then from_session). */
+  kind?: "incident" | "session"; from_session?: boolean;
 };
 
 export type PlanLine = {

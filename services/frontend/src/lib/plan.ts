@@ -30,6 +30,39 @@ export function quoteParts(quote: string, highlights: number[][] | null | undefi
   return parts;
 }
 
+/** Display-only cleanup of text extracted from PDFs: a run of spaces or tabs becomes one space, spaces next to a
+ *  line break go, and more than one blank line becomes one. */
+export function tidyText(text: string): string {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t\f\v ]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n");
+}
+
+/** tidyText on each part AFTER quoteParts split the raw quote, so the highlight offsets (which count the raw text)
+ *  stay correct. The same rules hold across part boundaries, and the quote's leading and trailing blanks go. */
+export function tidyParts(parts: QuotePart[]): QuotePart[] {
+  const out: QuotePart[] = [];
+  let tail = "";
+  for (const p of parts) {
+    let text = tidyText(p.text);
+    if (out.length === 0) text = text.replace(/^\s+/, "");
+    if (/[ \n]$/.test(tail)) text = text.replace(/^ +/, "");
+    const endBreaks = /\n*$/.exec(tail)![0].length;
+    if (endBreaks > 0) text = text.replace(/^\n+/, (m) => "\n".repeat(Math.max(0, Math.min(m.length, 2 - endBreaks))));
+    if (!text) continue;
+    out.push({ text, mark: p.mark });
+    tail = (tail + text).slice(-3);
+  }
+  const last = out[out.length - 1];
+  if (last) {
+    last.text = last.text.replace(/\s+$/, "");
+    if (!last.text) out.pop();
+  }
+  return out.length ? out : [{ text: "", mark: false }];
+}
+
 /** "2022-07-31" → "31.7.2022" (the circular is in force from this date). */
 export function inForce(iso: string | null | undefined): string {
   const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})$/);

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { fmtDate, INCIDENT_TYPES } from "@/lib/labels";
-import { inForce, planSteps, quoteParts, schoolSteps } from "@/lib/plan";
+import { inForce, planSteps, quoteParts, schoolSteps, tidyParts } from "@/lib/plan";
 import type { ConflictSide, Plan, PlanLine } from "@/lib/records";
 import { buildPlan, type BuildState } from "./actions";
 import SourceButton from "./SourceButton";
@@ -22,7 +22,7 @@ function Quote({ side }: { side: ConflictSide }) {
   return (
     <blockquote className="quote">
       <p className="pre">
-        {quoteParts(side.quote, side.highlights).map((p, i) => (p.mark ? <mark key={i} className="basis">{p.text}</mark> : <span key={i}>{p.text}</span>))}
+        {tidyParts(quoteParts(side.quote, side.highlights)).map((p, i) => (p.mark ? <mark key={i} className="basis">{p.text}</mark> : <span key={i}>{p.text}</span>))}
       </p>
     </blockquote>
   );

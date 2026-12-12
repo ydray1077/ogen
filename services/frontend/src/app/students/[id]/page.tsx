@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import Nav from "@/components/Nav";
 import RiskBadge from "@/components/RiskBadge";
 import { currentUser } from "@/lib/auth";
-import { ASSESSMENT_STATUS, DIMENSIONS, fmtDate, fmtDay, GENDERS, INCIDENT_TYPES, levelLabel } from "@/lib/labels";
+import { ASSESSMENT_STATUS, DIMENSIONS, fmtDate, fmtDay, GENDERS, INCIDENT_TYPES, levelLabel, whyText } from "@/lib/labels";
 import { call, RecordsError, type AssessmentSummary, type FileIncident, type Plan, type StudentFile } from "@/lib/records";
 import { roleLabel } from "@/lib/roles";
 import PlanSection from "./PlanSection";
@@ -13,48 +13,83 @@ import StepsCell from "./StepsCell";
 
 export const metadata: Metadata = { title: "תיק תלמיד" };
 
-/** "למה סומן": the latest assessment, with its reasons as the main content. */
-function WhySection({ a, canReview }: { a: AssessmentSummary | undefined; canReview: boolean }) {
+const REVIEWED = ["confirmed", "changed"];
+const NO_REVIEW_RIGHTS = "את ההערכה בודקים אנשי צוות שקיבלו הרשאת 'בדיקת הערכות'. לתפקיד שלך לא הוגדרה ההרשאה הזו, ולכן אין כאן כפתור בדיקה. במקרה דחוף פנו לאחד מהם ישירות. לקבלת ההרשאה פנו למנהל/ת המערכת של בית הספר.";
+
+/** One assessment: its status line, the reasons (the main content) and the reviewer's reason for a change. */
+function AssessmentDetails({ a }: { a: AssessmentSummary }) {
+  return (
+    <>
+      <p className="status-line">
+        <strong>{ASSESSMENT_STATUS[a.status] ?? a.status}</strong>
+        {a.level !== null && <span>הצעת המערכת: {levelLabel(a.level)}</span>}
+        {a.final_level !== null && <span>רמה סופית: <strong>{levelLabel(a.final_level)}</strong></span>}
+        {a.escalate && <span className="badge warn">הוסלם להנהלה</span>}
+        <span className="row-meta">{fmtDate(a.created_at)}</span>
+      </p>
+      {a.why && a.why.length > 0 && (
+        <ul className="why-list">
+          {a.why.map((w, i) => <li key={i}><strong>{DIMENSIONS[w.dimension] ?? w.dimension}:</strong> {whyText(w.text)}</li>)}
+        </ul>
+      )}
+      {a.review_reason && <p className="muted">סיבת השינוי בבדיקה: {a.review_reason}</p>}
+    </>
+  );
+}
+
+/** The newest assessment while it is not final (running, awaiting review, failed): what happens next. */
+function NextSteps({ a, canReview }: { a: AssessmentSummary; canReview: boolean }) {
+  if (a.status === "pending_review") {
+    return (
+      <div className="banner info">
+        <p>עד הבדיקה, רמת הסיכון בראש התיק נשארת כפי שנקבעה בבדיקה הקודמת.</p>
+        {canReview ? <p><Link href="/review" className="forward">לבדיקה בתור</Link></p> : <p>{NO_REVIEW_RIGHTS}</p>}
+      </div>
+    );
+  }
+  if (a.status === "pending") {
+    return <p className="banner info" role="status">המערכת מעריכה את התיעוד האחרון. רעננו את הדף בעוד דקה או שתיים.</p>;
+  }
+  if (a.status === "failed") {
+    return (
+      <div className="banner warn">
+        <p>המערכת לא הצליחה להשלים את ההערכה. אפשר להפעיל אותה מחדש מתור הבדיקה (הרשאת &quot;בדיקת הערכות&quot;).</p>
+        {canReview && <p><Link href="/review" className="forward">לתור הבדיקה</Link></p>}
+      </div>
+    );
+  }
+  return null;
+}
+
+/** "למה סומן". When the newest assessment is still open (awaiting review, running or failed), the level in the
+ *  header is the one set at the last review: first its reasons, then, apart, the new assessment. */
+function WhySection({ assessments, level, canReview }: { assessments: AssessmentSummary[]; level: number | null; canReview: boolean }) {
+  const newest = assessments[0];
+  const open = newest && ["pending_review", "pending", "failed"].includes(newest.status);
+  const current = open ? assessments.find((a) => REVIEWED.includes(a.status)) : undefined;
   return (
     <section className="card anchor-target" id="why" aria-labelledby="why-title">
       <div className="card-header">
         <h2 id="why-title">למה סומן</h2>
-        <p className="card-sub">מה הוביל להערכת הסיכון האחרונה.</p>
+        <p className="card-sub">{open ? "מה הוביל לרמת הסיכון הנוכחית, ומה בהערכה החדשה." : "מה הוביל להערכת הסיכון האחרונה."}</p>
       </div>
-      {!a ? (
+      {!newest ? (
         <p className="muted">אין עדיין הערכת סיכון לתלמיד. המערכת מעריכה אוטומטית אחרי כל תיעוד של אירוע או שיחה.</p>
+      ) : !open ? (
+        <AssessmentDetails a={newest} />
       ) : (
         <>
-          <p className="status-line">
-            <strong>{ASSESSMENT_STATUS[a.status] ?? a.status}</strong>
-            {a.level !== null && <span>הצעת המערכת: {levelLabel(a.level)}</span>}
-            {a.final_level !== null && <span>רמה סופית: <strong>{levelLabel(a.final_level)}</strong></span>}
-            {a.escalate && <span className="badge warn">הוסלם להנהלה</span>}
-            <span className="row-meta">{fmtDate(a.created_at)}</span>
-          </p>
-          {a.why && a.why.length > 0 && (
-            <ul className="why-list">
-              {a.why.map((w, i) => <li key={i}><strong>{DIMENSIONS[w.dimension] ?? w.dimension}:</strong> {w.text}</li>)}
-            </ul>
-          )}
-          {a.review_reason && <p className="muted">סיבת השינוי בבדיקה: {a.review_reason}</p>}
-          {a.status === "pending_review" && (
-            <div className="banner info">
-              <p>עד הבדיקה, רמת הסיכון בראש התיק נשארת כפי שנקבעה בבדיקה הקודמת.</p>
-              {canReview
-                ? <p><Link href="/review" className="forward">לבדיקה בתור</Link></p>
-                : <p>את ההערכה בודקים אנשי צוות עם הרשאת &quot;בדיקת הערכות&quot;. לתפקיד שלך לא הוגדרה ההרשאה הזו, ולכן אין כאן כפתור בדיקה.</p>}
-            </div>
-          )}
-          {a.status === "pending" && (
-            <p className="banner info" role="status">המערכת מעריכה את התיעוד האחרון. רעננו את הדף בעוד דקה או שתיים.</p>
-          )}
-          {a.status === "failed" && (
-            <div className="banner warn">
-              <p>המערכת לא הצליחה להשלים את ההערכה. אפשר להפעיל אותה מחדש מתור הבדיקה (הרשאת &quot;בדיקת הערכות&quot;).</p>
-              {canReview && <p><Link href="/review" className="forward">לתור הבדיקה</Link></p>}
-            </div>
-          )}
+          <div className="why-current">
+            <h3>הרמה הנוכחית: {levelLabel(level)}</h3>
+            {current ? <AssessmentDetails a={current} />
+              : <p className="muted">אין בתיק הערכה קודמת שאושרה בבדיקה, ולכן אין פירוט לרמה הנוכחית.</p>}
+          </div>
+          <div className="why-new">
+            <h3>{newest.status === "pending_review" ? "הערכה חדשה ממתינה לבדיקה"
+              : newest.status === "pending" ? "הערכה חדשה בתהליך" : "הערכה חדשה לא הושלמה"}</h3>
+            <AssessmentDetails a={newest} />
+            <NextSteps a={newest} canReview={canReview} />
+          </div>
         </>
       )}
     </section>
@@ -118,7 +153,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           <a href="#log">יומן ({incidents.length})</a>
         </nav>
 
-        <WhySection a={file.assessments[0]} canReview={has("assessment.review")} />
+        <WhySection assessments={file.assessments} level={student.level} canReview={has("assessment.review")} />
 
         <PlanSection studentId={student.id} plan={plan} canBuild={has("plan.create")} />
 

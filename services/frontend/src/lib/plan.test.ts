@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dialOptions, inForce, modeLabel, nearestOption, planSteps, quoteParts, schoolSteps, uploadProblem } from "./plan.ts";
+import { dialOptions, inForce, modeLabel, nearestOption, planSteps, quoteParts, schoolSteps, tidyParts, tidyText, uploadProblem } from "./plan.ts";
 
 test("steps are the must and must-not lines, in the order the agent ranked them", () => {
   const lines = [
@@ -81,4 +81,25 @@ test("dial: a drag snaps to the nearest position that has a recommendation", () 
   assert.equal(nearestOption(opts, 350), "general");
   assert.equal(nearestOption(opts, 300), "therapeutic");
   assert.equal(nearestOption(opts, 175), "authoritative");  // responsible is empty: the nearest available wins
+});
+
+test("tidyText collapses PDF gaps: spaces, tabs and blank lines", () => {
+  assert.equal(tidyText("א  \t ב\n\n\n\n\nג"), "א ב\n\nג");
+  assert.equal(tidyText("א \n  ב\r\n\r\n\r\nג"), "א\nב\n\nג");
+  assert.equal(tidyText("א\n\nב"), "א\n\nב");
+});
+
+test("tidyParts cleans each part after the split, so the marks stay on the same words", () => {
+  const raw = "\n\nפתיחה   רגילה\n\n\n\n" + "המשפט   התומך" + "\n\n\n\nסוף  \n\n";
+  const parts = quoteParts(raw, [[raw.indexOf("המשפט"), raw.indexOf("התומך") + "התומך".length]]);
+  assert.deepEqual(tidyParts(parts), [
+    { text: "פתיחה רגילה\n\n", mark: false }, { text: "המשפט התומך", mark: true }, { text: "\n\nסוף", mark: false },
+  ]);
+});
+
+test("tidyParts keeps at most one blank line and one space across a part boundary", () => {
+  assert.deepEqual(tidyParts([{ text: "א\n\n", mark: false }, { text: "\n\nב ", mark: true }, { text: " ג", mark: false }]), [
+    { text: "א\n\n", mark: false }, { text: "ב ", mark: true }, { text: "ג", mark: false },
+  ]);
+  assert.deepEqual(tidyParts([{ text: "  ", mark: false }]), [{ text: "", mark: false }]);
 });

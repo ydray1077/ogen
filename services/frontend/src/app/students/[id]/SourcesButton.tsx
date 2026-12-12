@@ -1,5 +1,6 @@
 "use client";
 import { useRef } from "react";
+import { tidyText } from "@/lib/plan";
 import type { Recommendation } from "@/lib/records";
 
 /** All the sources behind the recommendation, in one dialog, on demand. */
@@ -27,10 +28,9 @@ export default function SourcesButton({ sources }: { sources: Recommendation["so
                   : s.collection === "regulations" ? `סעיף ${s.section}${s.section_title ? ` · ${s.section_title}` : ""}`
                   : `${s.circular_title} · ${s.section ? `סעיף ${s.section} · ` : ""}${s.section_title}`}</div>
               </header>
-              <blockquote className="quote"><p className="pre">{s.quote}</p></blockquote>
+              <blockquote className="quote"><p className="pre">{tidyText(s.quote).trim()}</p></blockquote>
             </section>
           ))}
-          <form method="dialog"><button type="submit">סגירה</button></form>
         </div>
       </dialog>
     </>

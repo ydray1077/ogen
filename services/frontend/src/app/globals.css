@@ -393,6 +393,7 @@ input[type="file"]::file-selector-button:hover { background: var(--green-wash); 
 .ms-trigger:where(:hover:not(:disabled)) { background: var(--surface); color: var(--text-1); border-color: var(--text-2); }
 .ms-trigger:where(:active:not(:disabled)) { transform: none; }
 .ms-caret { color: var(--text-2); }
+.ms-trigger.is-invalid, .ms-trigger.is-invalid:where(:hover) { border: 2px solid var(--danger); }
 .ms-panel {
   position: absolute; top: 100%; inset-inline: 0; z-index: var(--z-popover); margin-top: 4px; background: var(--surface);
   border-radius: var(--radius-card); padding: 6px; box-shadow: var(--shadow-float);
@@ -517,6 +518,7 @@ table.card { display: table; padding: 0; overflow: hidden; }
 .chip-remove:where(:hover:not(:disabled)) { background: var(--green-wash); color: var(--green-house); border-color: var(--accent); }
 @media (prefers-color-scheme: dark) { .chip-remove { color: #cdeee0; } .chip-remove:where(:hover:not(:disabled)) { color: #cdeee0; } }
 @media (pointer: coarse) { .chip-filter, .chip-remove { min-height: var(--target); } }
+@media (max-width: 719px) { .chip-filter { min-height: var(--target); } }
 
 /* ============ 11. Banners ============ */
 .banner {
@@ -590,14 +592,20 @@ mark.basis {
 .dialog-close { width: var(--target); height: var(--target); padding: 0; flex: none; }
 .dialog-header .muted { font-size: var(--fs-small); }
 .dialog-close-top { flex: none; min-height: var(--target); padding-inline: 12px; }
-.source-body { padding: var(--space-4) var(--space-4) 0; display: grid; gap: 12px; overflow: auto; flex: 1 1 auto; min-height: 0; align-content: start; }
+/* One close button only: the one in the header, which stays visible while the body scrolls */
+.source-body { padding: var(--space-4); display: grid; gap: 12px; overflow: auto; flex: 1 1 auto; min-height: 0; align-content: start; }
 .source-item { display: grid; gap: 6px; }
-.source-body > form[method="dialog"] { position: sticky; bottom: 0; background: var(--surface); padding-block: 12px var(--space-4); }
 .source-body section + section { border-block-start: 1px solid var(--line); padding-block-start: var(--space-4); }
+.dialog-meta-narrow { display: none; }
 @media (max-width: 639px) {
   .source-dialog { width: 100vw; max-height: 92vh; margin: auto 0 0; border-radius: var(--radius-dialog) var(--radius-dialog) 0 0; }
-  .dialog-header { padding: 12px 16px; }
-  .source-body { padding-inline: var(--space-3); }
+  /* Compact header on a phone: the title and one meta line; the other meta lines move into the body */
+  .dialog-header { padding: 8px 16px; align-items: center; }
+  .dialog-title { font-size: 1rem; line-height: 1.4; }
+  .dialog-header .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dialog-meta-wide { display: none; }
+  .dialog-meta-narrow { display: grid; gap: 2px; color: var(--text-2); font-size: var(--fs-small); }
+  .source-body { padding: var(--space-3); }
   .source-dialog mark.basis, .source-dialog .quote { font-size: 1rem; }
 }
 
@@ -755,9 +763,8 @@ mark.basis {
 .students-table tbody tr.is-link:hover { background: var(--surface-sunken); }
 .students-table td.st-name a { display: inline-flex; align-items: center; min-height: 28px; }
 @media (max-width: 639px) {
-  /* Filter chips: one row that scrolls sideways, never three wrapped rows */
-  .chips-scroll { flex-wrap: nowrap; overflow-x: auto; padding-block: 2px; margin-inline: calc(-1 * var(--page-pad)); padding-inline: var(--page-pad); scrollbar-width: thin; }
-  .chips-scroll > * { flex: none; }
+  /* Class chips wrap onto more lines: a sideways scroll hid classes with no sign that there were more */
+  .chips-scroll { flex-wrap: wrap; }
   .search-field { max-width: none; }
   .filter-chips { display: grid; gap: var(--space-2); }
   /* Each row becomes a card: name and level, then class and gender */
@@ -818,3 +825,114 @@ main > .breadcrumbs { margin-block-end: calc(-1 * var(--space-3)); }
 .conflict-details > summary { min-height: var(--target); display: flex; align-items: center; }
 .conflict-details[open] { display: grid; gap: 10px; }
 .conflict-note { font-weight: 500; }
+
+/* "למה סומן" while a new assessment waits: the current level's reasons, then the new assessment, set apart */
+.why-current, .why-new { display: grid; gap: var(--space-2); }
+.why-current > h3, .why-new > h3 { font-size: var(--fs-body); }
+.why-new {
+  padding: var(--space-3); border: 1px dashed var(--warning-line); border-radius: var(--radius-card); background: var(--surface-sunken);
+}
+
+/* ============ 23. New record form ============ */
+.record-form { gap: 0; max-width: var(--content-max); }
+.record-done { max-width: var(--content-max); }
+.form-part { display: grid; gap: var(--space-2); padding-block: var(--space-4); border-block-start: 1px solid var(--line); min-width: 0; }
+.form-part:first-of-type { border-block-start: 0; padding-block-start: 0; }
+.part-title { display: flex; align-items: center; gap: 10px; font-size: var(--fs-h3); line-height: var(--lh-h3); }
+.part-num {
+  flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--green-house); color: #fff; font-size: .875rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+@media (prefers-color-scheme: dark) { .part-num { background: var(--accent); color: var(--accent-fg); } }
+
+/* Large choice cards (what is being recorded) */
+.choice-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-tight); }
+.choice-card {
+  display: flex; align-items: flex-start; gap: 12px; padding: 16px; cursor: pointer; font-weight: 400;
+  border: 1px solid var(--border-field); border-radius: var(--radius-card); background: var(--surface);
+}
+.choice-card:hover { border-color: var(--accent); }
+.choice-card > input { margin-block-start: 3px; }
+.choice-card:has(input:checked) { background: var(--green-wash); border: 2px solid var(--accent); padding: 15px; }
+.choice-card:has(input:focus-visible) { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
+.choice-text { display: grid; gap: 4px; }
+.choice-title { font-weight: 600; font-size: 1.0625rem; color: var(--text-1); }
+.choice-help { color: var(--text-2); font-size: var(--fs-small); }
+@media (prefers-color-scheme: dark) { .choice-card:has(input:checked) { background: #23463a; } }
+
+/* Date and time side by side, also on a phone */
+.field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: var(--gap-tight); }
+
+/* Chosen students: one row each, with the role right next to the name */
+.picked-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.picked-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-field); background: var(--surface-sunken);
+}
+.picked-name { flex: 1 1 10em; min-width: 0; font-weight: 600; }
+.picked-name .muted { font-weight: 400; }
+.picked-role { flex: 0 1 220px; min-width: 160px; }
+.picked-remove { margin-inline-start: auto; }
+.picked-error { flex-basis: 100%; }
+.suggest-note { color: var(--info-fg); font-weight: 500; }
+.picker-empty { padding: 12px; color: var(--text-2); }
+
+/* Actions row: the primary button, "ביטול", and the line that says what is still missing */
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding-block-start: var(--space-4); border-block-start: 1px solid var(--line); }
+.form-actions > p { flex: 1 1 16em; }
+.record-form > .banner { margin-block-start: var(--space-2); }
+.cancel-link { display: inline-flex; align-items: center; min-height: var(--target); padding-inline: 4px; }
+.done-files { display: grid; gap: 4px; }
+.done-files > h3 { font-size: var(--fs-body); }
+.banner-title:focus { outline: none; }
+.banner-title:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
+
+@media (max-width: 719px) {
+  .choice-cards { grid-template-columns: minmax(0, 1fr); }
+  .field-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .picked-role { flex: 1 1 160px; }
+  .picked-remove { min-height: var(--target); }
+  .form-actions > button { width: 100%; }
+  .form-actions > p { flex-basis: 100%; order: 1; }
+  .form-actions > .cancel-link { order: 2; }
+}
+
+/* ============ 24. Review queue ============ */
+.review-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.review-card.is-failed { border-inline-start: 4px solid var(--warning-line); }
+.review-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px var(--space-3); }
+.review-name { font-size: var(--fs-h3); line-height: var(--lh-h3); }
+.review-name a { color: var(--text-1); text-decoration: none; }
+.review-name a:hover { color: var(--accent-hover); text-decoration: underline; }
+.review-name .muted { font-weight: 400; font-size: var(--fs-body); }
+.suggestion { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.review-why { display: grid; gap: 6px; }
+.review-why > h3 { font-size: var(--fs-body); }
+.review-dims > summary { min-height: var(--target); display: flex; align-items: center; }
+.dims-table th { background: var(--surface-sunken); color: var(--text-2); font-size: var(--fs-caption); font-weight: 600; padding: 8px 12px; text-align: start; }
+.dims-table td { padding: 10px 12px; }
+.dims-table .dim-name { font-weight: 600; }
+.field { display: grid; gap: 6px; }
+.review-failed { display: grid; gap: var(--space-2); justify-items: start; }
+
+/* The decision, apart from what the system found */
+.decision-box {
+  gap: var(--gap-tight); padding: var(--space-3); border: 2px solid var(--accent); border-radius: var(--radius-card); background: var(--surface);
+}
+.decision-box > h3 { font-size: var(--fs-body); color: var(--heading); }
+.decision-fields { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-5); }
+.decision-fields > label { flex: 0 1 280px; }
+.check-field { display: grid; gap: 2px; padding-block-start: 22px; }
+.check-field > label { font-weight: 500; }
+
+@media (max-width: 719px) {
+  .decision-fields > label { flex: 1 1 100%; }
+  .check-field { padding-block-start: 0; }
+  /* "All dimensions" table: each row stacks */
+  .dims-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .dims-table, .dims-table tbody, .dims-table tr, .dims-table td { display: block; width: 100%; }
+  .dims-table tr { padding: 10px 0; border-block-end: 1px solid var(--line); }
+  .dims-table tr:last-child { border-block-end: 0; }
+  .dims-table td { padding: 2px 0; border: 0; }
+  .dims-table .dim-score { color: var(--text-2); font-size: var(--fs-small); }
+}

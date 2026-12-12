@@ -36,6 +36,10 @@ export const fmtDay = (iso: string) =>
 /** "הערכה אחת" for one, "{n} הערכות" otherwise (zero is the caller's business). */
 export const countText = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
+/** A reason the system wrote, with its one count in the wrong number fixed: "1 אירועים חריגים" → "אירוע חריג אחד". */
+export const whyText = (text: string) =>
+  text.replace(/(^|[^\d])1 אירועים חריגים/g, "$1אירוע חריג אחד").replace(/(^|[^\d])1 אירועים/g, "$1אירוע אחד");
+
 export const DIMENSIONS: Record<string, string> = {
   frequency: "תדירות", trend: "מגמה", severity: "חומרה", role: "תפקיד באירועים",
   red_flag_signs: "סימני סכנה", protective_factors: "גורמים מגנים",

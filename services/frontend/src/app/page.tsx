@@ -6,7 +6,7 @@ import { currentUser } from "@/lib/auth";
 import { attempt, openAlerts, reviewQueue, type Loaded } from "@/lib/data";
 import { ALERT_KIND, alertReason, alertStudentHref } from "@/lib/alerts";
 import { attentionStudents, homePrimary, showsReviewNote, sortAlerts, sortQueue } from "@/lib/home";
-import { countText, DIMENSIONS, fmtDate, fmtDay, levelLabel } from "@/lib/labels";
+import { countText, DIMENSIONS, fmtDate, fmtDay, levelLabel, whyText } from "@/lib/labels";
 import { canSeeAlerts } from "@/lib/nav";
 import { call, type Alert, type QueueItem, type Student } from "@/lib/records";
 
@@ -35,7 +35,7 @@ function AttentionCard({ students }: { students: Loaded<Student[]> }) {
     <section className="card" id="attention" aria-labelledby="attention-title">
       <div className="card-header">
         <h2 id="attention-title">תלמידים שדורשים תשומת לב</h2>
-        <p className="card-sub">ברמת &quot;חייב התערבות&quot; או &quot;בסיכון&quot;. החדשים ברמה קודם.</p>
+        <p className="card-sub">ברמת &quot;חייב התערבות&quot; או &quot;בסיכון&quot;. הסדר: &quot;חייב התערבות&quot; קודם, ובכל רמה מהסימון החדש ביותר.</p>
         <p className="card-sub">הסיבה לסימון מופיעה בראש התיק של כל תלמיד.</p>
       </div>
       {!students.ok ? <LoadError /> : list.length === 0 ? <Empty text={"אין כרגע תלמידים ברמת \"בסיכון\" ומעלה."} /> : (
@@ -77,7 +77,7 @@ function ReviewCard({ queue }: { queue: Loaded<QueueItem[]> }) {
                     : <span>הצעת המערכת: {levelLabel(a.level)}</span>}
                 </p>
                 {a.status !== "failed" && a.why && a.why.length > 0 && (
-                  <p className="row-meta">{DIMENSIONS[a.why[0].dimension] ?? a.why[0].dimension}: {a.why[0].text}</p>
+                  <p className="row-meta">{DIMENSIONS[a.why[0].dimension] ?? a.why[0].dimension}: {whyText(a.why[0].text)}</p>
                 )}
               </li>
             ))}
