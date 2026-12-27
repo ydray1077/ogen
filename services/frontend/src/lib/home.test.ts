@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attentionStudents, homePrimary, showsReviewNote, sortAlerts, sortQueue } from "./home.ts";
+import { attentionStudents, panelTitle, reviewHref, showsReviewNote, sortAlerts, sortQueue } from "./home.ts";
 import type { Alert, QueueItem, Student } from "./records.ts";
 
 const st = (id: number, level: number | null, since: string | null = null): Student =>
@@ -39,15 +39,16 @@ test("alerts: red flags first, then newest", () => {
   assert.deepEqual(out.map((a) => a.id), [4, 2, 3, 1]);
 });
 
-test("home header button: only the review button, and only with a non-empty queue", () => {
-  assert.equal(homePrimary(["roles.manage", "assessment.review"], 3)?.label, "לבדיקת 3 הערכות");
-  assert.equal(homePrimary(["assessment.review", "incident.create"], 3)?.href, "/review");
-  assert.equal(homePrimary(["assessment.review"], 1)?.label, "לבדיקת הערכה אחת");
-  assert.equal(homePrimary(["assessment.review", "incident.create", "session.create"], 0), null);
-  assert.equal(homePrimary(["assessment.review", "incident.create"], null), null);
-  assert.equal(homePrimary(["roles.manage"], null), null);
-  assert.equal(homePrimary(["incident.create", "student.view"], null), null);
-  assert.equal(homePrimary([], null), null);
+test("panel title: the count stands alone only from two up; one and none are said in words", () => {
+  const t = (n: number) => panelTitle(n, "אין", "תלמיד אחד", "תלמידים");
+  assert.deepEqual(t(0), { count: null, text: "אין" });
+  assert.deepEqual(t(1), { count: null, text: "תלמיד אחד" });
+  assert.deepEqual(t(2), { count: 2, text: "תלמידים" });
+  assert.deepEqual(t(58), { count: 58, text: "תלמידים" });
+});
+
+test("a review row leads to its own assessment in the queue", () => {
+  assert.equal(reviewHref(41), "/review#assessment-41");
 });
 
 test("review note: red-flag receivers without the review permission only", () => {

@@ -93,7 +93,7 @@ function Card({ a, current, note, onStart, onSaved }: {
   const failed = a.status === "failed";
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   return (
-    <article className={failed ? "card review-card is-failed" : a.escalate ? "card review-card is-escalated" : "card review-card"}
+    <article id={`assessment-${a.id}`} className={failed ? "card review-card is-failed" : a.escalate ? "card review-card is-escalated" : "card review-card"}
       aria-labelledby={`student-${a.id}`}>
       <div className="review-head">
         <h2 className="review-name" id={`student-${a.id}`}>
