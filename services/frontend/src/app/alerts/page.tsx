@@ -24,7 +24,7 @@ export default async function Alerts() {
             <h1 id="outside-title">התראות</h1>
             <p>אזור ההתראות שייך להנהלה. המנהלת מחליטה מי מצוות בית הספר רואה אותו.</p>
             {me.permissions.includes("alerts.red_flag") && me.permissions.includes("assessment.review") && (
-              <p><Link href="/review" className="forward">הדגלים האדומים שלך מופיעים בראש תור הבדיקה</Link></p>
+              <p><Link href="/review" className="forward">הדגלים האדומים שלך מופיעים בראש הדף &quot;הערכות ואירועים&quot;</Link></p>
             )}
           </section>
         </main>

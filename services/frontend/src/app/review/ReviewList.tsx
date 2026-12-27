@@ -25,7 +25,7 @@ function Failed({ a, onStart }: { a: QueueItem; onStart: () => void }) {
   if (sent) {
     return (
       <p className="banner ok" role="status">
-        ההערכה הופעלה מחדש. המערכת מעריכה עכשיו (עד שתי דקות), וההערכה תחזור לתור הבדיקה כשתהיה מוכנה.
+        ההערכה הופעלה מחדש. המערכת מעריכה עכשיו (עד שתי דקות), וההערכה תחזור לדף הזה כשתהיה מוכנה.
       </p>
     );
   }
@@ -197,7 +197,7 @@ export default function ReviewList({ items, levels }: { items: QueueItem[]; leve
           <summary>הערכות שלא הושלמו ({failed.length})</summary>
           <p className="card-sub">
             המערכת לא הצליחה להעריך את התיעוד, בדרך כלל בגלל תקלה זמנית. הערכה שלא הושלמה לא נספרת בין ההערכות
-            הממתינות. אחרי &quot;הערכה מחדש&quot; היא חוזרת לתור כשהיא מוכנה.
+            הממתינות. אחרי &quot;הערכה מחדש&quot; היא חוזרת לרשימה כשהיא מוכנה.
           </p>
           <ol className="review-list">
             {failed.map((a) => (

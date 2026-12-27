@@ -26,7 +26,7 @@ function AlertCard({ a, closed, canReview, age, onClosed }: {
         ? <p className="link-row">{links.map((l) => <Link key={l.href} href={l.href} className="forward">{l.label}</Link>)}</p>
         : flag && <p className="card-sub">{NO_STUDENT}</p>}
       {a.kind === "escalation" && (canReview
-        ? <p><Link href="/review" className="forward">לתור הבדיקה</Link></p>
+        ? <p><Link href="/review" className="forward">לדף &quot;הערכות ואירועים&quot;</Link></p>
         : <p className="card-sub">את ההערכה בודקים אנשי צוות עם הרשאת &apos;בדיקת הערכות&apos;.</p>)}
       {flag && (closed
         ? <p className="banner ok" role="status">הדגל נסגר אצל כל מי שקיבל אותו.</p>
