@@ -29,15 +29,15 @@ export function sortAlerts(alerts: Alert[]): Alert[] {
   return [...alerts].sort((a, b) => Number(isUrgent(b)) - Number(isUrgent(a)) || time(b.created_at) - time(a.created_at));
 }
 
-export type Primary = { href: string; label: string };
-
-/** The header button on the home page: only "go review N assessments", for a reviewer with a non-empty queue.
- *  Everything else is already one click away (the app bar's record button, the management card).
- *  `queue` is null when the queue did not load. */
-export function homePrimary(perms: string[], queue: number | null): Primary | null {
-  if (!perms.includes("assessment.review") || !queue) return null;
-  return { href: "/review", label: queue === 1 ? "לבדיקת הערכה אחת" : `לבדיקת ${queue} הערכות` };
+/** The title of a home panel. The count is shown large before the text, but only from two up: "one" and "none" are
+ *  said in words, as Hebrew needs. */
+export function panelTitle(n: number, none: string, one: string, many: string): { count: number | null; text: string } {
+  if (n === 0) return { count: null, text: none };
+  return n === 1 ? { count: null, text: one } : { count: n, text: many };
 }
+
+/** An assessment's own card in the review queue. */
+export const reviewHref = (assessmentId: number) => `/review#assessment-${assessmentId}`;
 
 /** Who sees the note "why you have no review queue": people who receive red flags (and so expect to act on
  *  them) but cannot review assessments. */

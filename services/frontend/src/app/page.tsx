@@ -4,8 +4,8 @@ import Nav from "@/components/Nav";
 import RiskBadge from "@/components/RiskBadge";
 import { currentUser } from "@/lib/auth";
 import { attempt, openAlerts, reviewQueue, type Loaded } from "@/lib/data";
-import { ALERT_KIND, alertReason, alertStudentLinks, isUrgent } from "@/lib/alerts";
-import { attentionStudents, homePrimary, showsReviewNote, sortAlerts, sortQueue, waitingOnly } from "@/lib/home";
+import { ALERT_KIND, alertReason, alertStudentLinks, isUrgent, redFlagsInQueue } from "@/lib/alerts";
+import { attentionStudents, panelTitle, reviewHref, showsReviewNote, sortAlerts, sortQueue, waitingOnly } from "@/lib/home";
 import { countText, fmtDate, fmtDay, levelLabel, noReviewRightsText, whyLine } from "@/lib/labels";
 import { failedText } from "@/lib/review";
 import { canSeeAlerts } from "@/lib/nav";
@@ -30,65 +30,104 @@ function Empty({ text }: { text: string }) {
   );
 }
 
+/** A panel's title: the count, large, as part of the sentence it counts. */
+function PanelTitle({ id, title }: { id: string; title: ReturnType<typeof panelTitle> }) {
+  return (
+    <h2 id={id} className="panel-title">
+      {title.count !== null && <><span className="panel-count">{title.count}</span>{" "}</>}
+      {title.text}
+    </h2>
+  );
+}
+
+/** Where a clickable row leads. Always visible, since touch screens have no hover; the row's link has its own name. */
+function Go({ text }: { text: string }) {
+  return <span className="row-go" aria-hidden="true">{text} ←</span>;
+}
+
 function AttentionCard({ students }: { students: Loaded<Student[]> }) {
   const list = students.ok ? attentionStudents(students.data) : [];
+  const title = panelTitle(list.length, "תלמידים שדורשים תשומת לב", "תלמיד אחד דורש תשומת לב", "תלמידים דורשים תשומת לב");
   return (
-    <section className="card" id="attention" aria-labelledby="attention-title">
+    <section className={list.some((s) => s.level === 4) ? "card is-urgent" : "card"} id="attention" aria-labelledby="attention-title">
       <div className="card-header">
-        <h2 id="attention-title">תלמידים שדורשים תשומת לב</h2>
-        <p className="card-sub">ברמת &quot;חייב התערבות&quot; או &quot;בסיכון&quot;. הסדר: &quot;חייב התערבות&quot; קודם, ובכל רמה מהסימון החדש ביותר.</p>
-        <p className="card-sub">הסיבה לסימון מופיעה בראש התיק של כל תלמיד.</p>
+        <PanelTitle id="attention-title" title={title} />
+        {list.length > 0 && <p className="card-sub">לחצו על תלמיד כדי לפתוח את התיק שלו ולראות למה סומן.</p>}
       </div>
       {!students.ok ? <LoadError /> : list.length === 0 ? <Empty text={"אין כרגע תלמידים ברמת \"בסיכון\" ומעלה."} /> : (
-        <ul className="row-list">
+        <ul className="link-rows">
           {list.slice(0, ATTENTION_ROWS).map((s) => (
-            <li key={s.id} className="row attention-row">
-              <Link href={`/students/${s.id}`} className="row-title">{s.name}</Link>
-              <span className="row-meta row-class">{s.class_name}</span>
-              <RiskBadge level={s.level} />
-              {s.level_since && <span className="row-meta row-since">מאז {fmtDay(s.level_since)}</span>}
+            <li key={s.id} className="link-row-item">
+              <div className="row-line">
+                <Link href={`/students/${s.id}`} className="row-link">{s.name}</Link>
+                <span className="row-meta">{s.class_name}</span>
+                <RiskBadge level={s.level} />
+                {s.level_since && <span className="row-meta">מאז {fmtDay(s.level_since)}</span>}
+              </div>
+              <Go text="לתיק" />
             </li>
           ))}
         </ul>
       )}
       {students.ok && (
-        <p><Link href="/students" className="forward">לכל התלמידים ({students.data.length})</Link></p>
+        <p className="actions">
+          {list.length > ATTENTION_ROWS && (
+            <Link href="/students?attention=1" className="button">לכל {list.length} התלמידים שדורשים תשומת לב</Link>
+          )}
+          <Link href="/students" className="button secondary">לכל התלמידים בבית הספר ({students.data.length})</Link>
+        </p>
       )}
     </section>
   );
 }
 
-function ReviewCard({ queue }: { queue: Loaded<QueueItem[]> }) {
+/** `flags`: open red flags that wait at the top of this user's review queue (the menu counts them with it). */
+function ReviewCard({ queue, flags }: { queue: Loaded<QueueItem[]>; flags: number }) {
   // Failed assessments are not waiting for a decision: counted apart, and not in the preview.
   const items = queue.ok ? sortQueue(waitingOnly(queue.data)) : [];
   const failed = queue.ok ? queue.data.length - items.length : 0;
+  const title = panelTitle(items.length, "הערכות שממתינות לבדיקה", "הערכה אחת ממתינה לבדיקה", "הערכות ממתינות לבדיקה");
   return (
     <section className="card" id="review" aria-labelledby="review-title">
       <div className="card-header">
-        <h2 id="review-title">הערכות שממתינות לבדיקה{queue.ok && ` (${items.length})`}</h2>
+        <PanelTitle id="review-title" title={title} />
       </div>
-      {!queue.ok ? <LoadError /> : (
+      {!queue.ok ? <LoadError /> : items.length === 0 ? <Empty text="אין הערכות שממתינות לבדיקה." /> : (
         <>
-          {items.length === 0 ? <Empty text="אין הערכות שממתינות לבדיקה." /> : (
-            <ul className="row-list">
-              {items.slice(0, PREVIEW_ROWS).map((a) => (
-                <li key={a.id} className="row stacked">
+          <Link href="/review" className="button big">להתחיל לבדוק</Link>
+          {items.length > 1 && <h3>הדחופות ביותר</h3>}
+          <ul className="link-rows">
+            {items.slice(0, PREVIEW_ROWS).map((a) => (
+              <li key={a.id} className="link-row-item">
+                <div className="row-text">
                   <p className="row-line">
-                    <Link href={`/students/${a.student_id}`} className="row-title">{a.student_name}</Link>
+                    <Link href={reviewHref(a.id)} className="row-link">{a.student_name}</Link>
                     <span className="row-meta">{a.class_name}</span>
-                    <span>הצעת המערכת: {levelLabel(a.level)}</span>
-                    {a.escalate && <span className="badge warn">המלצה להסלמה</span>}
+                    <Go text="לבדיקה" />
                   </p>
-                  {a.why && a.why.length > 0 && (
-                    <p className="row-meta">{whyLine(a.why[0])}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {failed > 0 && <p className="card-sub">{failedText(failed)}. אפשר להפעיל {failed === 1 ? "אותה" : "אותן"} מחדש בתחתית תור הבדיקה.</p>}
-          {(items.length > 0 || failed > 0) && <p><Link href="/review" className="button">לתור הבדיקה</Link></p>}
+                  <p>הצעת המערכת: {levelLabel(a.level)}</p>
+                  {a.escalate && <p><span className="badge warn">המלצה להסלמה</span></p>}
+                  {a.why && a.why.length > 0 && <p className="row-meta">{whyLine(a.why[0])}</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
         </>
+      )}
+      {flags > 0 && (
+        <ul className="link-rows">
+          <li className="link-row-item is-flag">
+            <Link href="/review#flags-title" className="row-link">
+              {queue.ok && items.length > 0 && "ועוד "}{countText(flags, "דגל אדום אחד", "דגלים אדומים")}
+            </Link>
+            <Go text="לצפייה" />
+          </li>
+        </ul>
+      )}
+      {failed > 0 && (
+        <p className="card-sub">
+          {failedText(failed)}. אפשר להפעיל {failed === 1 ? "אותה" : "אותן"} מחדש בתחתית <Link href="/review">תור הבדיקה</Link>.
+        </p>
       )}
     </section>
   );
@@ -101,30 +140,37 @@ function AlertBadge({ a }: { a: Alert }) {
 
 function AlertsCard({ alerts, canRules }: { alerts: Loaded<Alert[]>; canRules: boolean }) {
   const items = alerts.ok ? sortAlerts(alerts.data) : [];
+  const flags = items.filter((a) => a.kind === "red_flag").length;
+  const title = panelTitle(items.length, "התראות פתוחות", "התראה פתוחה אחת", "התראות פתוחות");
   return (
-    <section className="card" id="alerts" aria-labelledby="alerts-title">
+    <section className={flags > 0 ? "card is-urgent" : "card"} id="alerts" aria-labelledby="alerts-title">
       <div className="card-header">
-        <h2 id="alerts-title">התראות פתוחות{alerts.ok && ` (${items.length})`}</h2>
+        <PanelTitle id="alerts-title" title={title} />
+        {flags > 0 && <p className="card-sub">מהן {countText(flags, "דגל אדום אחד", "דגלים אדומים")}</p>}
       </div>
       {!alerts.ok ? <LoadError /> : items.length === 0 ? <Empty text="אין התראות פתוחות." /> : (
-        <ul className="row-list">
+        <ul className="link-rows">
           {items.slice(0, PREVIEW_ROWS).map((a) => {
             const links = alertStudentLinks(a);
+            // About one student: the whole row leads to the file. About several: a link for each.
+            const single = links.length === 1;
             return (
-              <li key={a.id} className="row stacked">
-                <p className="row-line"><AlertBadge a={a} /><span className="row-meta">{fmtDate(a.created_at)}</span></p>
-                <p>{alertReason(a.reason)}</p>
-                {links.length > 0
-                  ? <p className="link-row">{links.map((l) => <Link key={l.href} href={l.href} className="forward">{l.label}</Link>)}</p>
-                  : a.kind === "red_flag" && <p className="row-meta">הדגל נשלח על התיעוד עצמו. התיעוד מסומן &quot;דגל אדום&quot; ביומן של כל תלמיד שמופיע בו.</p>}
+              <li key={a.id} className={single ? "link-row-item" : "link-row-item is-plain"}>
+                <div className="row-text">
+                  <p className="row-line"><AlertBadge a={a} /><span className="row-meta">{fmtDate(a.created_at)}</span></p>
+                  <p>{alertReason(a.reason)}</p>
+                  {links.length > 0
+                    ? <p className="link-row">{links.map((l) => <Link key={l.href} href={l.href} className={single ? "row-link forward" : "forward"}>{l.label}</Link>)}</p>
+                    : a.kind === "red_flag" && <p className="row-meta">הדגל נשלח על התיעוד עצמו. התיעוד מסומן &quot;דגל אדום&quot; ביומן של כל תלמיד שמופיע בו.</p>}
+                </div>
               </li>
             );
           })}
         </ul>
       )}
-      <p className="link-row">
-        <Link href="/alerts" className="forward">לכל ההתראות</Link>
-        {canRules && <Link href="/settings/alerts" className="forward">כללי ההתראה שלי</Link>}
+      <p className="actions">
+        <Link href="/alerts" className="button">לכל ההתראות</Link>
+        {canRules && <Link href="/settings/alerts" className="button secondary">כללי ההתראה שלי</Link>}
       </p>
     </section>
   );
@@ -159,63 +205,31 @@ export default async function Home() {
   const [students, queue, alerts] = await Promise.all([
     has("student.view") ? attempt(() => call<Student[]>("/students", { staffId: me.staff_id })) : null,
     has("assessment.review") ? attempt(() => reviewQueue(me.staff_id)) : null,
-    seeAlerts ? attempt(() => openAlerts(me.staff_id)) : null,
+    seeAlerts || (has("assessment.review") && has("alerts.red_flag")) ? attempt(() => openAlerts(me.staff_id)) : null,
   ]);
-  const waiting = queue?.ok ? waitingOnly(queue.data).length : null;
-  const primary = homePrimary(me.permissions, waiting);
-
-  const attention = students?.ok ? attentionStudents(students.data) : null;
-  const urgentStudents = attention?.some((s) => s.level === 4) ?? false;
-  const flags = alerts?.ok ? alerts.data.filter((a) => a.kind === "red_flag").length : 0;
+  const queueFlags = alerts?.ok ? redFlagsInQueue(me.permissions, alerts.data).length : 0;
 
   return (
     <>
       <Nav me={me} />
-      <main>
+      <main className="home">
         <header className="page-header">
           <div className="page-header-text">
             <h1>שלום, {me.name}</h1>
             <p className="page-sub">{me.role}</p>
           </div>
-          {primary && <Link href={primary.href} className="button">{primary.label}</Link>}
         </header>
-
-        {(attention || queue?.ok || alerts?.ok) && (
-          <div className="stat-grid">
-            {attention && (
-              <Link href="/students?attention=1" className={urgentStudents ? "card stat is-urgent" : "card stat"}>
-                <span className="stat-label">דורשים תשומת לב</span>
-                <span className="stat-value">{attention.length}</span>
-                <span className="stat-sub">ברמת &quot;בסיכון&quot; ומעלה</span>
-              </Link>
-            )}
-            {queue?.ok && (
-              <Link href="/review" className="card stat">
-                <span className="stat-label">ממתינות לבדיקה</span>
-                <span className="stat-value">{waiting}</span>
-                <span className="stat-sub">הערכות סיכון</span>
-              </Link>
-            )}
-            {alerts?.ok && (
-              <Link href="/alerts" className={flags > 0 ? "card stat is-urgent" : "card stat"}>
-                <span className="stat-label">התראות פתוחות</span>
-                <span className="stat-value">{alerts.data.length}</span>
-                {flags > 0 && <span className="stat-sub">מהן {countText(flags, "דגל אדום אחד", "דגלים אדומים")}</span>}
-              </Link>
-            )}
-          </div>
-        )}
 
         {has("roles.manage") && <ManageCard />}
 
-        <div className="grid-2">
+        <div className="grid-2 home-panels">
           <div className="stack">
             {students && <AttentionCard students={students} />}
           </div>
           <div className="stack">
-            {queue && <ReviewCard queue={queue} />}
+            {queue && <ReviewCard queue={queue} flags={queueFlags} />}
             {showsReviewNote(me.permissions) && <ReviewNote role={me.role} />}
-            {alerts && <AlertsCard alerts={alerts} canRules={has("alerts.member")} />}
+            {seeAlerts && alerts && <AlertsCard alerts={alerts} canRules={has("alerts.member")} />}
             {has("student.view") && (
               <section className="card" aria-labelledby="regs-title">
                 <h2 id="regs-title">על מה נשענות תוכניות הפעולה</h2>
