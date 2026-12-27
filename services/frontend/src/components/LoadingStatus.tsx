@@ -2,7 +2,7 @@
 import { usePathname } from "next/navigation";
 
 const PAGE_NAMES: [string, string][] = [
-  ["/students/", "תיק התלמיד"], ["/students", "רשימת התלמידים"], ["/review", "תור הבדיקה"],
+  ["/students/", "תיק התלמיד"], ["/students", "רשימת התלמידים"], ["/review", "דף ההערכות והאירועים"],
   ["/settings/alerts", "כללי ההתראה שלי"], ["/alerts", "ההתראות"], ["/school", "תקנון בית הספר"],
   ["/admin", "דף התפקידים וההרשאות"], ["/incidents", "טופס התיעוד"], ["/login", "דף הכניסה"],
 ];

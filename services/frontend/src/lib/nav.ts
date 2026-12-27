@@ -11,7 +11,7 @@ export function navItems(perms: string[]): NavItem[] {
   const has = (p: string) => perms.includes(p);
   const items: NavItem[] = [{ key: "home", href: "/", label: "בית", match: { exact: "/" } }];
   if (has("student.view")) items.push({ key: "students", href: "/students", label: "תלמידים", match: { prefixes: ["/students"] } });
-  if (has("assessment.review")) items.push({ key: "review", href: "/review", label: "תור בדיקה", match: { prefixes: ["/review"] } });
+  if (has("assessment.review")) items.push({ key: "review", href: "/review", label: "הערכות ואירועים", match: { prefixes: ["/review"] } });
   if (canSeeAlerts(perms)) items.push({ key: "alerts", href: "/alerts", label: "התראות", match: { prefixes: ["/alerts", "/settings/alerts"] } });
   if (has("student.view")) items.push({ key: "school", href: "/school", label: "תקנון בית הספר", match: { prefixes: ["/school"] } });
   if (has("roles.manage")) items.push({ key: "roles", href: "/admin/roles", label: "תפקידים והרשאות", match: { prefixes: ["/admin"] } });

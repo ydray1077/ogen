@@ -12,7 +12,7 @@ export default function MembersForm({ owners, members, staff }: { owners: Member
       <div className="card-header">
         <h2 id="members-title">מי רואה את ההתראות ({owners.length + members.length})</h2>
       </div>
-      <p className="card-sub">מי שבאזור מקבל הסלמות להנהלה, דגלים אדומים וכללי התראה אישיים. היועצת מקבלת דגלים אדומים גם בלי להיות כאן, בראש תור הבדיקה.</p>
+      <p className="card-sub">מי שבאזור מקבל הסלמות להנהלה, דגלים אדומים וכללי התראה אישיים. היועצת מקבלת דגלים אדומים גם בלי להיות כאן, בראש הדף &quot;הערכות ואירועים&quot;.</p>
       <div className="live-slot" role="status">{state.done && <p className="banner ok">{state.done}</p>}</div>
       {state.error && <p className="banner bad" role="alert">{state.error}</p>}
       <ul className="row-list">

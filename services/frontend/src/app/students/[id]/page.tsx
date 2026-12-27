@@ -45,7 +45,7 @@ function NextSteps({ a, canReview, role }: { a: AssessmentSummary; canReview: bo
     return (
       <div className="banner info">
         <p>עד הבדיקה, רמת הסיכון בראש התיק נשארת כפי שנקבעה בבדיקה הקודמת.</p>
-        {canReview ? <p><Link href="/review" className="forward">לבדיקה בתור</Link></p> : <p>{noReviewRightsText(role)}</p>}
+        {canReview ? <p><Link href="/review" className="forward">לבדיקת ההערכה</Link></p> : <p>{noReviewRightsText(role)}</p>}
       </div>
     );
   }
@@ -55,8 +55,8 @@ function NextSteps({ a, canReview, role }: { a: AssessmentSummary; canReview: bo
   if (a.status === "failed") {
     return (
       <div className="banner warn">
-        <p>המערכת לא הצליחה להשלים את ההערכה. אפשר להפעיל אותה מחדש מתור הבדיקה (הרשאת &quot;בדיקת הערכות&quot;).</p>
-        {canReview && <p><Link href="/review" className="forward">לתור הבדיקה</Link></p>}
+        <p>המערכת לא הצליחה להשלים את ההערכה. אפשר להפעיל אותה מחדש בדף &quot;הערכות ואירועים&quot; (הרשאת &quot;בדיקת הערכות&quot;).</p>
+        {canReview && <p><Link href="/review" className="forward">לדף &quot;הערכות ואירועים&quot;</Link></p>}
       </div>
     );
   }

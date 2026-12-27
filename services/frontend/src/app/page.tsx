@@ -126,7 +126,7 @@ function ReviewCard({ queue, flags }: { queue: Loaded<QueueItem[]>; flags: numbe
       )}
       {failed > 0 && (
         <p className="card-sub">
-          {failedText(failed)}. אפשר להפעיל {failed === 1 ? "אותה" : "אותן"} מחדש בתחתית <Link href="/review">תור הבדיקה</Link>.
+          {failedText(failed)}. אפשר להפעיל {failed === 1 ? "אותה" : "אותן"} מחדש בתחתית הדף <Link href="/review">הערכות ואירועים</Link>.
         </p>
       )}
     </section>

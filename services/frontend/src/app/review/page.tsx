@@ -10,7 +10,7 @@ import { call, type QueueItem, type Student } from "@/lib/records";
 import { sortQueue, waitingOnly } from "@/lib/review";
 import ReviewList from "./ReviewList";
 
-export const metadata: Metadata = { title: "תור בדיקה" };
+export const metadata: Metadata = { title: "הערכות ואירועים" };
 
 export default async function ReviewQueue() {
   const me = await currentUser();
@@ -38,7 +38,7 @@ export default async function ReviewQueue() {
       <main>
         <header className="page-header">
           <div className="page-header-text">
-            <h1>תור בדיקה ({waiting})</h1>
+            <h1>הערכות ואירועים ({waiting})</h1>
             <p className="page-sub">הערכות סיכון שהמערכת הציעה וממתינות לאישור או לשינוי. רמת הסיכון בתיק משתנה רק אחרי הבדיקה.</p>
             {waiting > 1 && <p className="card-sub">מסודר לפי דחיפות. כרטיס שטיפלתם בו נשאר במקומו עד שתרעננו את הדף.</p>}
           </div>

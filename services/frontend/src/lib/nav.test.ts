@@ -8,12 +8,12 @@ const without = (...p: string[]) => ALL.filter((x) => !p.includes(x));
 const labels = (perms: string[]) => navItems(perms).map((i) => i.label);
 
 test("each demo role sees exactly the items of the spec", () => {
-  assert.deepEqual(labels(without("roles.manage")), ["בית", "תלמידים", "תור בדיקה", "התראות", "תקנון בית הספר"]);
+  assert.deepEqual(labels(without("roles.manage")), ["בית", "תלמידים", "הערכות ואירועים", "התראות", "תקנון בית הספר"]);
   // the vice: in the alerts area (added by the principal)
   assert.deepEqual(labels(without("roles.manage", "assessment.review", "session.create", "alerts.manage", "alerts.red_flag")),
     ["בית", "תלמידים", "התראות", "תקנון בית הספר"]);
   // the counselor: outside the area; her red flags are in the review queue
-  assert.deepEqual(labels(without("roles.manage", "alerts.manage", "alerts.member")), ["בית", "תלמידים", "תור בדיקה", "תקנון בית הספר"]);
+  assert.deepEqual(labels(without("roles.manage", "alerts.manage", "alerts.member")), ["בית", "תלמידים", "הערכות ואירועים", "תקנון בית הספר"]);
   assert.deepEqual(labels(["incident.create", "student.view", "plan.create", "steps.record"]),
     ["בית", "תלמידים", "תקנון בית הספר"]);
   assert.deepEqual(labels(["roles.manage", "school.manage", "student.view"]), ["בית", "תלמידים", "תקנון בית הספר", "תפקידים והרשאות"]);
