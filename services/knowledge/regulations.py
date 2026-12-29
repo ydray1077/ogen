@@ -55,7 +55,9 @@ class ClaudeReader:
             messages=[{"role": "user", "content": [{"image": {"format": fmt, "source": {"bytes": data}}},
                                                    {"text": READ_PROMPT}]}],
             inferenceConfig={"maxTokens": 8000})
-        return "".join(b.get("text", "") for b in resp["output"]["message"]["content"] if isinstance(b, dict))
+        text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"] if isinstance(b, dict))
+        # Haiku marks headings in bold: "**פרק 2**" would not start a chapter, and staff would see the asterisks.
+        return text.replace("**", "")
 
 
 def _fit(data: bytes, fmt: str) -> tuple[bytes, str]:

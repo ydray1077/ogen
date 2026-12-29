@@ -16,7 +16,7 @@ x-agent: &agent
     KNOWLEDGE_TOKEN: ${AGENT_KNOWLEDGE_TOKEN:?}
     SERVICE_TOKENS: frontend:${FRONTEND_AGENT_TOKEN:?}
     AWS_REGION: us-east-1
-    PLAN_MODEL: ${PLAN_MODEL:-us.anthropic.claude-sonnet-5-5}   # assessments and plans
+    PLAN_MODEL: ${PLAN_MODEL:-us.anthropic.claude-haiku-5-5}   # assessments and plans
   volumes:
     - ${AWS_DIR:-~/.aws}:/root/.aws:ro   # Bedrock. Read-only, and never part of an image.
 

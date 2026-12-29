@@ -10,7 +10,8 @@ class Settings(BaseSettings):
     records_token: str      # the agent's token at records
     knowledge_token: str    # the agent's token at knowledge
     service_tokens: str     # who may call the agent: "frontend:<secret>"
-    plan_model: str = "us.anthropic.claude-sonnet-5-5"
+    # Assessments and plans. The course's AWS account blocks Sonnet and above (policy deny-bedrock-above-sonnet).
+    plan_model: str = "us.anthropic.claude-haiku-5-5"
     suggest_model: str = "us.anthropic.claude-haiku-5-5"   # role suggestions in the incident form: fast and short
     queue_url: str | None = None
     aws_region: str = "us-east-1"
