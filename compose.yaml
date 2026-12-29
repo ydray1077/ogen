@@ -1,0 +1,128 @@
+# The whole of Ogen on one machine: bash docker/make-env.sh, then docker compose up -d --build --wait.
+# See docs/docker.md. Only the website is published, and only to this machine.
+
+x-health: &health
+  interval: 5s
+  timeout: 4s
+  retries: 12
+
+x-agent: &agent
+  image: ogen-agent:${TAG:-dev}
+  restart: unless-stopped
+  environment: &agent-env
+    RECORDS_URL: http://records:8001
+    KNOWLEDGE_URL: http://knowledge:8002
+    RECORDS_TOKEN: ${AGENT_RECORDS_TOKEN:?run docker/make-env.sh}
+    KNOWLEDGE_TOKEN: ${AGENT_KNOWLEDGE_TOKEN:?}
+    SERVICE_TOKENS: frontend:${FRONTEND_AGENT_TOKEN:?}
+    AWS_REGION: us-east-1
+    PLAN_MODEL: ${PLAN_MODEL:-us.anthropic.claude-sonnet-5-5}   # assessments and plans
+  volumes:
+    - ${AWS_DIR:-~/.aws}:/root/.aws:ro   # Bedrock. Read-only, and never part of an image.
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ogen
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run docker/make-env.sh}
+      POSTGRES_DB: records
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      # Over TCP: while init-db.sql runs, the server answers only on its local socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ogen -d knowledge"]
+      interval: 2s
+      retries: 30
+
+  queue:   # stands in for SQS, so local entries never reach the live queue
+    image: softwaremill/elasticmq-native:1.6.14
+    restart: unless-stopped
+    volumes:
+      - ./docker/elasticmq.conf:/opt/elasticmq.conf:ro
+
+  records:
+    image: ogen-records:${TAG:-dev}
+    build: ./services/records
+    restart: unless-stopped
+    # Tables, roles and staff first (safe to repeat), then the service. No students are added.
+    command: sh -c "python seed.py && exec uvicorn main:app --host 0.0.0.0 --port 8001"
+    environment:
+      DATABASE_URL: postgresql+psycopg://ogen:${POSTGRES_PASSWORD}@db:5432/records
+      SERVICE_TOKENS: frontend:${FRONTEND_RECORDS_TOKEN:?},agent:${AGENT_RECORDS_TOKEN}
+      KNOWLEDGE_URL: http://knowledge:8002
+      KNOWLEDGE_TOKEN: ${RECORDS_KNOWLEDGE_TOKEN:?}
+      QUEUE_URL: http://queue:9324/000000000000/ogen-assessments
+      AWS_ENDPOINT_URL_SQS: http://queue:9324
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: local       # the local queue accepts anything; records uses no other AWS service here
+      AWS_SECRET_ACCESS_KEY: local
+    depends_on:
+      db: { condition: service_healthy }
+      queue: { condition: service_started }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+
+  knowledge:
+    image: ogen-knowledge:${TAG:-dev}
+    build: ./services/knowledge
+    restart: unless-stopped
+    command: sh -c "python -c 'import db; db.init_schema()' && exec uvicorn main:app --host 0.0.0.0 --port 8002"
+    environment:
+      DATABASE_URL: postgresql+psycopg://ogen:${POSTGRES_PASSWORD}@db:5432/knowledge
+      SERVICE_TOKENS: agent:${AGENT_KNOWLEDGE_TOKEN},records:${RECORDS_KNOWLEDGE_TOKEN}
+      AWS_REGION: us-east-1
+    volumes:
+      - ${AWS_DIR:-~/.aws}:/root/.aws:ro
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+
+  agent:
+    <<: *agent
+    build: ./services/agent
+    depends_on:
+      records: { condition: service_healthy }
+      knowledge: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8003/health', timeout=3)"]
+
+  worker:   # the agent's image with another command: risk assessments from the queue
+    <<: *agent
+    command: python worker.py
+    environment:
+      <<: *agent-env
+      QUEUE_URL: http://queue:9324/000000000000/ogen-assessments
+      AWS_ENDPOINT_URL_SQS: http://queue:9324
+    depends_on:
+      agent: { condition: service_healthy }
+      queue: { condition: service_started }
+
+  frontend:
+    image: ogen-frontend:${TAG:-dev}
+    build: ./services/frontend
+    restart: unless-stopped
+    environment:
+      RECORDS_URL: http://records:8001
+      RECORDS_SERVICE_TOKEN: ${FRONTEND_RECORDS_TOKEN}
+      AGENT_URL: http://agent:8003
+      AGENT_SERVICE_TOKEN: ${FRONTEND_AGENT_TOKEN}
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      COOKIE_SECURE: "false"   # http on localhost
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    depends_on:
+      records: { condition: service_healthy }
+      agent: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+volumes:
+  pgdata:
