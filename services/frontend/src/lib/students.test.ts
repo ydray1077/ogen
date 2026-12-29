@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classList, filterStudents, needsAttention, shownText, sortStudents, studentsHref } from "./students.ts";
+import { classList, filterStudents, needsAttention, shownText, sortStudents, studentProblems, studentsHref } from "./students.ts";
 
 const st = (id: number, name: string, class_name: string, level: number | null) => ({ id, name, class_name, level });
 
@@ -40,4 +40,12 @@ test("chip links keep the other chip", () => {
   assert.equal(studentsHref(null, false), "/students");
   assert.equal(studentsHref(null, true), "/students?attention=1");
   assert.equal(studentsHref("ז1", true), `/students?class_name=${encodeURIComponent("ז1")}&attention=1`);
+});
+
+test("adding a student: each field says what is wrong with it", () => {
+  assert.deepEqual(studentProblems("דנה לוי", "ז1"), {});
+  assert.deepEqual(studentProblems("  ", ""), { name: "כתבו שם מלא.", className: "כתבו כיתה, למשל ז1." });
+  assert.deepEqual(studentProblems(" דנה ", "ז1"), { name: "כתבו שם פרטי ושם משפחה." });
+  assert.deepEqual(studentProblems("א " + "ב".repeat(119), "ז".repeat(21)),
+    { name: "השם ארוך מדי: עד 120 תווים.", className: "שם הכיתה ארוך מדי: עד 20 תווים." });
 });

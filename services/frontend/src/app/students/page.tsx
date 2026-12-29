@@ -15,7 +15,8 @@ export default async function Students({ searchParams }: { searchParams: Promise
     <>
       <Nav me={me} />
       <main>
-        <StudentList students={students} className={class_name || null} attention={attention === "1"} />
+        <StudentList students={students} className={class_name || null} attention={attention === "1"}
+          canAdd={me.permissions.includes("students.manage")} />
       </main>
     </>
   );

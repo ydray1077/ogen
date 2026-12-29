@@ -49,3 +49,16 @@ export function studentsHref(className: string | null | undefined, attention: bo
   const s = qs.toString();
   return s ? `/students?${s}` : "/students";
 }
+
+export type StudentProblems = { name?: string; className?: string };
+
+/** What is wrong with a new student's fields, each in words for its own field. The server checks the same limits. */
+export function studentProblems(name: string, className: string): StudentProblems {
+  const n = name.replace(/\s+/g, " ").trim(), c = className.trim(), out: StudentProblems = {};
+  if (!n) out.name = "כתבו שם מלא.";
+  else if (!n.includes(" ")) out.name = "כתבו שם פרטי ושם משפחה.";
+  else if (name.length > 120) out.name = "השם ארוך מדי: עד 120 תווים.";
+  if (!c) out.className = "כתבו כיתה, למשל ז1.";
+  else if (className.length > 20) out.className = "שם הכיתה ארוך מדי: עד 20 תווים.";
+  return out;
+}

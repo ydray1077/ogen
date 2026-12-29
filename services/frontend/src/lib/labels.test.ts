@@ -77,8 +77,8 @@ test("a role's summary names what it lacks, everything, or (when more than five 
     "בלי: תיעוד שיחה, בדיקת הערכות, ניהול תפקידים והרשאות");
   assert.equal(permissionSummary(all.filter((k) => k !== "school.manage")), "בלי: ניהול תקנון בית הספר");
   assert.equal(permissionSummary(["roles.manage", "student.view"]), "כולל: צפייה בתיקי תלמידים, ניהול תפקידים והרשאות");
-  assert.equal(permissionSummary(all.slice(0, 6)), "בלי: " + all.slice(6).map((k) => PERMISSIONS[k]).join(", "));
-  assert.equal(permissionSummary(all.slice(0, 5)), "כולל: " + all.slice(0, 5).map((k) => PERMISSIONS[k]).join(", "));
+  assert.equal(permissionSummary(all.slice(0, -5)), "בלי: " + all.slice(-5).map((k) => PERMISSIONS[k]).join(", "));
+  assert.equal(permissionSummary(all.slice(0, -6)), "כולל: " + all.slice(0, -6).map((k) => PERMISSIONS[k]).join(", "));
   assert.equal(permissionSummary([]), "אין הרשאות");
   assert.equal(permissionSummary(["unknown.permission"]), "אין הרשאות");
 });
