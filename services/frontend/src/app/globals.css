@@ -668,6 +668,7 @@ mark.basis {
 }
 .empty-icon.warn { background: var(--warning-bg); color: var(--warning-fg); }
 @media (prefers-color-scheme: dark) { .empty-icon { color: #cdeee0; } .empty-icon.warn { color: var(--warning-fg); } }
+.empty > :where(button) { justify-self: center; }
 .empty-title { font-size: var(--fs-h3); font-weight: 600; }
 .empty-text, .empty p:not(.empty-title) { color: var(--text-2); font-size: var(--fs-small); max-width: 48ch; }
 .status-page, .forbidden { max-width: var(--content-max); justify-items: start; padding: var(--space-5); }
@@ -782,6 +783,9 @@ mark.basis {
 }
 
 /* ============ 21. Students list ============ */
+.add-student { width: min(480px, calc(100vw - 32px)); }
+@media (max-width: 639px) { .add-student { width: 100vw; } }
+.add-student .dialog-header { align-items: center; }
 .title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .title-count { color: var(--text-2); font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
 .filter-bar { display: grid; gap: var(--gap-tight); }

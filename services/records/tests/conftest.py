@@ -24,7 +24,7 @@ def fresh_db():
     models.Base.metadata.drop_all(db.engine)
     models.Base.metadata.create_all(db.engine)
     with db.SessionLocal() as s:
-        seed.run(s)
+        seed.run(s, students=True)
     yield
 
 

@@ -1,18 +1,20 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import RiskBadge from "@/components/RiskBadge";
 import { GENDERS } from "@/lib/labels";
 import type { Student } from "@/lib/records";
 import { classList, filterStudents, shownText, sortStudents, studentsHref } from "@/lib/students";
+import AddStudent from "./AddStudent";
 
-type Props = { students: Student[]; className: string | null; attention: boolean };
+type Props = { students: Student[]; className: string | null; attention: boolean; canAdd: boolean };
 
 /** The students list: search by name (on the page), class chips from the data, "needs attention" chip.
  *  The chips are links (?class_name=, ?attention=1), so a filtered list can be shared or bookmarked. */
-export default function StudentList({ students, className, attention }: Props) {
+export default function StudentList({ students, className, attention, canAdd }: Props) {
   const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const classes = useMemo(() => {
     const list = classList(students);
@@ -31,9 +33,15 @@ export default function StudentList({ students, className, attention }: Props) {
           <h1>תלמידים</h1>
           <span className="title-count" role="status">{shownText(shown.length, students.length)}</span>
         </div>
+        {canAdd && students.length > 0 && (
+          <button type="button" className="large" onClick={() => dialog.current?.showModal()}>
+            <span aria-hidden="true">+</span> הוספת תלמיד
+          </button>
+        )}
       </header>
+      {canAdd && <AddStudent dialog={dialog} classes={classes} className={className} />}
 
-      <div className="filter-bar">
+      {students.length > 0 && <div className="filter-bar">
         <label className="search-field">
           <span className="sr-only">חיפוש תלמיד לפי שם</span>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="חיפוש לפי שם"
@@ -53,9 +61,18 @@ export default function StudentList({ students, className, attention }: Props) {
               aria-current={attention ? "true" : undefined}>רק מי שדורש תשומת לב</Link>
           </div>
         </div>
-      </div>
+      </div>}
 
-      {shown.length === 0 ? (
+      {students.length === 0 ? (
+        <section className="card">
+          <div className="empty">
+            <p className="empty-title">אין עדיין תלמידים ברשימה.</p>
+            {canAdd
+              ? <button type="button" className="large" onClick={() => dialog.current?.showModal()}><span aria-hidden="true">+</span> הוספת תלמיד</button>
+              : <p>את התלמידים מוסיפים בעלי ההרשאה &quot;הוספת תלמידים&quot;.</p>}
+          </div>
+        </section>
+      ) : shown.length === 0 ? (
         <section className="card">
           <div className="empty">
             <span className="empty-icon" aria-hidden="true">{attention && !className && !query.trim() ? "✓" : "?"}</span>

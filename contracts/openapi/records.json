@@ -1406,6 +1406,26 @@
         "title": "StepOut",
         "type": "object"
       },
+      "StudentIn": {
+        "properties": {
+          "class_name": {
+            "maxLength": 20,
+            "title": "Class Name",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "class_name"
+        ],
+        "title": "StudentIn",
+        "type": "object"
+      },
       "StudentOut": {
         "properties": {
           "class_name": {
@@ -2666,6 +2686,42 @@
           }
         },
         "summary": "List Students"
+      },
+      "post": {
+        "operationId": "add_student_students_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Student"
       }
     },
     "/students/{student_id}/file": {

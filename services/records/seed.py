@@ -1,4 +1,10 @@
-"""Idempotent demo data. All people here are fictitious."""
+"""Idempotent setup: roles and demo staff. All people here are fictitious.
+
+    python seed.py              # roles and staff, on every deploy; never touches students
+    python seed.py --students   # also 24 demo students, if the school has none
+"""
+import sys
+
 import bcrypt
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -13,7 +19,7 @@ ROLES: dict[str, set[str]] = {
                                       "alerts.red_flag"},
     "יועצת": permissions.ALL - {"roles.manage", "alerts.manage"},
     "רכזת": {"incident.create", "student.view", "plan.create", "steps.record"},
-    "מנהל מערכת": {"roles.manage", "school.manage", "student.view"},
+    "מנהל מערכת": {"roles.manage", "school.manage", "student.view", "students.manage"},
 }
 
 STAFF = [
@@ -32,7 +38,7 @@ CLASSES = ["ז1", "ז2", "ח1", "ח2"]
 DEMO_PASSWORD = "demo1234"
 
 
-def run(session: Session) -> None:
+def run(session: Session, students: bool = False) -> None:
     # Permissions the product already had at the last seed. Only permissions new since then are added to
     # existing demo roles, so a deploy never undoes what the admin changed in the roles editor.
     meta = session.get(models.AppMeta, "known_permissions")
@@ -59,16 +65,11 @@ def run(session: Session) -> None:
     for email, name, role in STAFF:
         if not session.scalar(select(models.Staff).where(models.Staff.email == email)):
             session.add(models.Staff(email=email, name=name, password_hash=pw, role_id=roles[role].id))
-    if not session.scalar(select(models.Student).limit(1)):
+    if students and not session.scalar(select(models.Student).limit(1)):
         for i in range(24):
             first = FIRST[i % 12]
             session.add(models.Student(name=f"{first} {LAST[i % 5]}", class_name=CLASSES[i % 4], gender=GENDER[first]))
     _alerts_area(session)
-    # Demo data created before the gender field: fill it from the first name.
-    for st in session.scalars(select(models.Student).where(models.Student.gender == "other")):
-        g = GENDER.get(st.name.split()[0])
-        if g and g != "other":
-            st.gender = g
     session.commit()
 
 
@@ -104,5 +105,5 @@ if __name__ == "__main__":
     models.Base.metadata.create_all(db.engine)
     migrations.run(db.engine)
     with db.SessionLocal() as s:
-        run(s)
+        run(s, students="--students" in sys.argv[1:])
     print("seeded")

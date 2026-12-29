@@ -18,7 +18,7 @@ Case management for a school's management team: log unusual incidents, get an ac
 | A professional reviews every assessment | Real identity provider (simple login for now) |
 | **Action plan:** must / must not / recommended; each line shows the exact paragraph and which circular and section it comes from | Chat with the circulars |
 | One recommendation, at most 4 lines, in the tone(s) the case needs | Free-form chat with the agent |
-| Red-flag rule (no AI): self-harm or abuse words alert at once | Importing students (seed data) |
+| Red-flag rule (no AI): self-harm or abuse words alert at once | Importing a list of students; editing or removing a student |
 | Personal alert rules; editable roles and permissions | More than one regulations file per school |
 | **Alerts area** owned by the principal, who chooses by name who else sees it | |
 | **Steps taken:** a log per entry and student of how staff handled it; the plan agent reads it | |
@@ -123,6 +123,7 @@ FastAPI + `uv` backends, Next.js frontend, HTTP between services, a DB per servi
 | FR7 | Personal alert rules for members of the alerts area; alerts in the app and by email, each linking to its students' files |
 | FR8 | Admin creates roles, gives them permissions from a fixed list, assigns staff |
 | FR9 | Every view of a student's file is written to the access log |
+| FR9b | Staff with `students.manage` add a student (full name, class) from the students page; the same name in the same class is refused. Gender is not asked and stays "not specified" |
 | FR10 | Staff log the steps taken per entry and student; the plan agent treats a concern whose entries all have steps as handled |
 | FR11 | The school uploads optional regulations; plans add steps "לפי תקנון בית הספר" and show each conflict with a circular, quoting both |
 | FR12 | The owner of the alerts area (`alerts.manage`) adds and removes its members by name |
@@ -131,7 +132,7 @@ FastAPI + `uv` backends, Next.js frontend, HTTP between services, a DB per servi
 |---|---|
 | NFR1 | Synthetic data only: seed and a generator script, a fixed "demo system, all data is synthetic" bar on every screen, and a line on the login page asking not to enter real details. The browser talks only to the frontend server; services listen on localhost |
 | NFR1b | The model never sees names or classes: the agent sends the file with students replaced by "תלמיד א'", "תלמיד ב'" |
-| NFR2 | Every endpoint checks a permission: `incident.create`, `session.create`, `incident.edit` (both kinds), `student.view` (file, plans), `assessment.review` (queue, retry, close red flag), `steps.record`, `plan.create`, `alerts.manage` (owns the alerts area), `alerts.red_flag`, `roles.manage`, `school.manage` (regulations). Area membership is checked by one function used by every route. Services use per-service tokens; on plans the agent forwards the staff id and the access log records both |
+| NFR2 | Every endpoint checks a permission: `incident.create`, `session.create`, `incident.edit` (both kinds), `student.view` (file, plans), `students.manage` (add students), `assessment.review` (queue, retry, close red flag), `steps.record`, `plan.create`, `alerts.manage` (owns the alerts area), `alerts.red_flag`, `roles.manage`, `school.manage` (regulations). Area membership is checked by one function used by every route. Services use per-service tokens; on plans the agent forwards the staff id and the access log records both |
 | NFR3 | Errors are JSON `{error: {code, message, details}}` |
 | NFR4 | Timeouts: 5 s between services, 60 s for Bedrock; 1 retry |
 | NFR5 | Assessment idempotent per (incident, incident version, student); writes to superseded assessments are ignored; 3 failures → DLQ |

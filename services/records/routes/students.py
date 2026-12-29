@@ -1,10 +1,10 @@
+import re
 from datetime import datetime
 
 from fastapi import APIRouter, Depends
-from typing import Literal
 
-from pydantic import BaseModel, Field
-from sqlalchemy import select, tuple_
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
 import models
@@ -23,6 +23,28 @@ class StudentOut(BaseModel):
     gender: str
     level: int | None
     level_since: datetime | None = None
+
+
+class StudentIn(BaseModel):
+    name: str = Field(max_length=120)
+    class_name: str = Field(max_length=20)
+
+    @field_validator("name")
+    @classmethod
+    def _full_name(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if len(v.split()) < 2:
+            raise ValueError("a full name has a first name and a surname")
+        return v
+
+    @field_validator("class_name")
+    @classmethod
+    def _class(cls, v: str) -> str:
+        # "ז'1" and "ז 1" are the class "ז1": typed differently, they would show as separate classes.
+        v = re.sub(r"[\s'׳’]+(?=\d)", "", " ".join(v.split()))
+        if not v:
+            raise ValueError("a class is required")
+        return v
 
 
 class FileParticipant(BaseModel):
@@ -62,6 +84,25 @@ def list_students(q: str | None = None, class_name: str | None = None,
     if class_name:
         stmt = stmt.where(models.Student.class_name == class_name)
     return [StudentOut.model_validate(s, from_attributes=True) for s in session.scalars(stmt)]
+
+
+ADD_LOCK = 7301  # advisory lock: one student is added at a time, so the duplicate check cannot be raced
+
+
+@router.post("/students", response_model=StudentOut, status_code=201)
+def add_student(body: StudentIn, a: Actor = Depends(require("students.manage")),
+                session: Session = Depends(get_session)):
+    S = models.Student
+    session.execute(select(func.pg_advisory_xact_lock(ADD_LOCK)))
+    same = session.scalar(select(S.id).where(S.name == body.name, S.class_name == body.class_name).limit(1))
+    if same:
+        raise ApiError(409, "STUDENT_EXISTS", "This student is already in this class", {"student_id": same})
+    student = S(name=body.name, class_name=body.class_name, gender="other")
+    session.add(student)
+    session.flush()
+    session.add(models.AccessLog(staff_id=a.staff_id, service=a.service, student_id=student.id, action="add_student"))
+    session.commit()
+    return StudentOut.model_validate(student, from_attributes=True)
 
 
 @router.get("/students/{student_id}/file", response_model=FileOut)

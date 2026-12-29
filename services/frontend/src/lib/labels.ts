@@ -77,12 +77,12 @@ export const ASSESSMENT_STATUS: Record<string, string> = {
   failed: "ההערכה לא הושלמה", superseded: "הוחלפה בהערכה חדשה",
 };
 
-export const GENDERS: Record<string, string> = { male: "בן", female: "בת", other: "אחר" };
+export const GENDERS: Record<string, string> = { male: "בן", female: "בת", other: "לא צוין" };
 
 /** Permission names, in the order of the roles page. */
 export const PERMISSIONS: Record<string, string> = {
   "incident.create": "תיעוד אירוע חריג", "session.create": "תיעוד שיחה", "incident.edit": "עריכת תיעוד של אחרים",
-  "steps.record": "תיעוד צעדים שננקטו", "student.view": "צפייה בתיקי תלמידים", "plan.create": "בניית תוכנית פעולה",
+  "steps.record": "תיעוד צעדים שננקטו", "student.view": "צפייה בתיקי תלמידים", "students.manage": "הוספת תלמידים", "plan.create": "בניית תוכנית פעולה",
   "assessment.review": "בדיקת הערכות", "alerts.manage": "ניהול אזור ההתראות", "alerts.red_flag": "קבלת דגלים אדומים",
   "roles.manage": "ניהול תפקידים והרשאות", "school.manage": "ניהול תקנון בית הספר",
 };
@@ -94,6 +94,7 @@ export const PERMISSION_HELP: Record<string, string> = {
   "incident.edit": "עריכת אירועים, שיחות וצעדים שננקטו שתיעדו אנשי צוות אחרים.",
   "steps.record": "הוספת צעד שננקט לאירוע או לשיחה בתיק התלמיד.",
   "student.view": "רשימת התלמידים, תיקים, תוכניות פעולה ותקנון בית הספר. כל פתיחת תיק נרשמת.",
+  "students.manage": "הוספת תלמידים חדשים מדף התלמידים.",
   "plan.create": "בניית תוכנית פעולה ותוכנית מעודכנת בתיק התלמיד.",
   "assessment.review": "אישור או שינוי של הערכות הסיכון בדף \"הערכות ואירועים\", וסגירת התראות דגל אדום. בלי בדיקה, רמת הסיכון בתיק לא מתעדכנת.",
   "alerts.manage": "רואה את כל ההתראות ומחליט מי עוד מצוות בית הספר רואה אותן.",
@@ -105,7 +106,7 @@ export const PERMISSION_HELP: Record<string, string> = {
 /** The permissions in four groups, with their headings. */
 export const PERMISSION_GROUPS: { title: string; keys: string[] }[] = [
   { title: "תיעוד", keys: ["incident.create", "session.create", "incident.edit", "steps.record"] },
-  { title: "תלמידים, הערכות ותוכניות", keys: ["student.view", "plan.create", "assessment.review"] },
+  { title: "תלמידים, הערכות ותוכניות", keys: ["student.view", "students.manage", "plan.create", "assessment.review"] },
   { title: "התראות", keys: ["alerts.manage", "alerts.red_flag"] },
   { title: "ניהול", keys: ["roles.manage", "school.manage"] },
 ];

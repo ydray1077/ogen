@@ -3,6 +3,7 @@ ALL: frozenset[str] = frozenset({
     "session.create",
     "incident.edit",
     "student.view",
+    "students.manage",  # add students
     "assessment.review",
     "steps.record",
     "plan.create",
