@@ -76,6 +76,13 @@ class KnowledgeClient:
         _raise_for(r)
         return r.json()
 
+    def sections(self, ids: list[int] | None = None) -> list[dict]:
+        """The circulars' table of contents; with ids, those sections whole (each with its chunks), in that order."""
+        r = _call("GET", f"{self.base}/sections", self.headers, "KNOWLEDGE_UNAVAILABLE",
+                  params={"ids": ",".join(map(str, ids))} if ids else {})
+        _raise_for(r)
+        return r.json()
+
     def regulations(self) -> dict | None:
         """The school regulations with all their sections, or None if the school did not upload any."""
         r = _call("GET", f"{self.base}/regulations", self.headers, "KNOWLEDGE_UNAVAILABLE", params={"sections": "true"})

@@ -42,6 +42,15 @@ def test_bad_kind_422(client):
     assert r.status_code == 422
 
 
+def test_steps_keep_their_order_and_time(client):
+    lines = [{**LINE, "text": "ראשון", "when": "now"}, {**LINE, "text": "שני", "when": "days"}, LINE]
+    client.post("/students/3/plans", json=plan(lines=lines), headers=as_agent(COUNSELOR))
+    got = client.get("/students/3/plans/latest", headers=as_staff(COUNSELOR)).json()["lines"]
+    assert [(l["text"], l["when"]) for l in got] == [("ראשון", "now"), ("שני", "days"), (LINE["text"], None)]
+    bad = client.post("/students/3/plans", json=plan(lines=[{**LINE, "when": "someday"}]), headers=as_agent(COUNSELOR))
+    assert bad.status_code == 422
+
+
 def test_unknown_student_404(client):
     r = client.post("/students/999/plans", json=plan(), headers=as_agent(COUNSELOR))
     assert r.status_code == 404

@@ -15,11 +15,12 @@
    "score": 0.8
   }
  ],
- "llm": [
-  "{\"summary\": \"מקרה מוקלט\", \"concerns\": [{\"title\": \"סוגיה\", \"type\": \"other\", \"query\": \"שאלה\"}]}",
-  "{\"lines\": [{\"kind\": \"must\", \"text\": \"לטפל לפי נוהל העישון\", \"chunk_id\": 20}]}",
-  "{\"drafts\": [], \"recommendation\": {\"text\": \"המלצה מוקלטת לבדיקה.\", \"hats\": [\"responsible\"], \"chunk_ids\": []}}"
- ],
+ "llm": {
+  "plan-analyze": "{\"summary\": \"מקרה מוקלט\", \"concerns\": [{\"title\": \"סוגיה\", \"type\": \"other\", \"query\": \"שאלה\"}]}",
+  "plan-select": "{\"event\": \"הקלטה ידנית\", \"sections\": [{\"id\": 20}]}",
+  "plan-duties": "{\"lines\": [{\"kind\": \"must\", \"text\": \"לטפל לפי נוהל העישון\", \"chunk_id\": 20}]}",
+  "plan-recommend": "{\"drafts\": [], \"recommendation\": {\"text\": \"המלצה מוקלטת לבדיקה.\", \"hats\": [\"responsible\"], \"chunk_ids\": []}}"
+ },
  "verdict": {
   "hit": false,
   "cited": false,

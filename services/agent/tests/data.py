@@ -71,3 +71,15 @@ REG_SECTIONS = [
 def regulations(mode="full", sections=None):
     return {"filename": "tak.md", "uploaded_at": "2026-12-11T10:00:00+00:00", "chars": 150, "mode": mode,
             "text": "...", "sections": REG_SECTIONS if sections is None else sections}
+
+
+def outline(chunks=None):
+    """The circulars' table of contents, as knowledge gives it: here every section is one chunk."""
+    return [{"section_id": c["chunk_id"], "chapter": "", "chars": len(c["text"]),
+             **{k: c[k] for k in ("circular_number", "circular_title", "effective_date", "section", "section_title")}}
+            for c in (CHUNKS if chunks is None else chunks)]
+
+
+def whole(ids, chunks=None):
+    by_id = {c["chunk_id"]: c for c in (CHUNKS if chunks is None else chunks)}
+    return [{**s, "chunks": [by_id[s["section_id"]]]} for i in ids for s in outline(chunks) if s["section_id"] == i]

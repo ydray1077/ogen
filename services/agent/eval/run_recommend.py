@@ -59,6 +59,8 @@ class CaseRecords(golden.FakeRecords):
                           for i, inc in enumerate(c["incidents"])],
             "assessments": [], "alerts": [],
         }
+        if c.get("background"):
+            self._file["background"] = {"text": c["background"]}
 
 
 def check(c: dict, plan: dict) -> list[str]:
@@ -66,9 +68,19 @@ def check(c: dict, plan: dict) -> list[str]:
     must = [l for l in lines if l["kind"] == "must"]
     if not any(golden.matches(l, e) for l in must for e in c["must_cite"]):
         problems.append(f"no 'must' line cites {[e['circular_number'] for e in c['must_cite']]}")
-    for e in c.get("must_not_cite", []):        # a handled past concern gets no new immediate duties
+    for e in c.get("must_not_cite", []):        # a handled past concern, or a section for another situation
         if any(golden.matches(l, e) for l in must):
-            problems.append(f"a 'must' line cites {e['circular_number']}, which was already handled")
+            problems.append(f"a 'must' line cites {e['circular_number']}/{e['section_prefix']}, which does not apply now")
+    steps = [l for l in lines if l["kind"] in ("must", "must_not")]
+    said = " ".join(l["text"] for l in steps)
+    for group in c.get("steps_mention", []):
+        if not any(w in said for w in group):
+            problems.append(f"no step on: {' / '.join(group)}")
+    for b in c.get("steps_banned", []):         # unless the step says it waits for a risk assessment
+        if any(b in l["text"] and "רק אחרי" not in l["text"] and l["kind"] == "must" for l in steps):
+            problems.append(f"a step the event does not justify: {b}")
+    if any(l.get("when") is None for l in steps):
+        problems.append("a step has no time")
     for hat in c["hats"]:
         if not any(l.get("hat") == hat for l in lines if l["kind"] == "draft"):
             problems.append(f"no {HAT_HE[hat]} draft")

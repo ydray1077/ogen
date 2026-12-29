@@ -1,6 +1,8 @@
 """Code checks on the model's plan. Quotes come from knowledge, never from the model."""
 import re
 
+from ordering import WHEN
+
 KINDS = ("must", "must_not", "recommended")
 MAX_BASIS = 3
 _QUOTES = {"'": "['׳]", '"': '["״]', "׳": "['׳]", "״": '["״]'}
@@ -59,23 +61,21 @@ def _entry(line):
     return e if isinstance(e, str) else None
 
 
-def check(lines: list, retrieved: dict[int, dict], file_types: set[str],
-          kinds: tuple[str, ...] = KINDS) -> tuple[list[dict], int]:
-    """Must / must-not lines: the chunk was retrieved, is a circular tagged for the file's types (or general),
-    and each chunk supports a kind once."""
-    allowed_tags = set(file_types) | {"general"}
+def check(lines: list, retrieved: dict[int, dict], kinds: tuple[str, ...] = KINDS) -> tuple[list[dict], int]:
+    """Must / must-not lines: the chunk belongs to a section that was chosen for this event and given to the model.
+    One chunk often lists several duties, so it may support several lines, but never the same line twice."""
     kept: list[dict] = []
-    seen: set[tuple[str, int]] = set()
+    seen: set[tuple[str, int, str]] = set()
     for line in lines:
         if not isinstance(line, dict):
             continue
         kind, cid, text = line.get("kind"), line.get("chunk_id"), _text(line)
         chunk = retrieved.get(cid) if type(cid) is int else None  # noqa: E721 — bool is not an id
-        if (kind not in kinds or not text or chunk is None or not (set(chunk["tags"]) & allowed_tags)
-                or (kind, cid) in seen):
+        if kind not in kinds or not text or chunk is None or (kind, cid, text) in seen:
             continue
-        seen.add((kind, cid))
-        kept.append({"kind": kind, "text": text, "chunk_id": cid, "entry": _entry(line), **_attach(line, chunk)})
+        seen.add((kind, cid, text))
+        kept.append({"kind": kind, "text": text, "chunk_id": cid, "entry": _entry(line),
+                     "when": line.get("when") if line.get("when") in WHEN else None, **_attach(line, chunk)})
     return kept, len(lines) - len(kept)
 
 

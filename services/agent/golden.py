@@ -26,6 +26,7 @@ def matches(chunk: dict, expect: dict) -> bool:
 
 def score(retrieved: list[dict], lines: list[dict], expect: list[dict]) -> dict:
     by_id = {c.get("chunk_id"): c for c in retrieved}
+    lines = [l for l in lines if l.get("collection", "circulars") == "circulars"]   # drafts rest on professional sources
     expected_circulars = {e["circular_number"] for e in expect}
     hit = any(matches(c, e) for c in retrieved for e in expect)
     cited = any(matches(line, e) for line in lines for e in expect)
@@ -66,7 +67,13 @@ class ReplayKnowledge:
         self.last = retrieved
 
     def search(self, query, types, k=8, collection="circulars"):
-        return self.last if collection == "circulars" else []
+        return []
+
+    def sections(self, ids=None):
+        """Every recorded chunk stands for its whole section."""
+        return [{"section_id": c["chunk_id"], "chapter": "", "chars": len(c["text"]), "chunks": [c],
+                 **{k: c[k] for k in ("circular_number", "circular_title", "section", "section_title")}}
+                for c in self.last if ids is None or c["chunk_id"] in ids]
 
     def coverage(self, types):
         return {t: 1 for t in types}
@@ -76,16 +83,19 @@ class ReplayKnowledge:
 
 
 class RecordingKnowledge:
-    """Wraps the real knowledge client and keeps what it returned."""
+    """Wraps the real knowledge client and keeps the circular passages the plan read."""
 
     def __init__(self, inner):
         self.inner, self.last = inner, []
 
     def search(self, query, types, k=8, collection="circulars"):
-        hits = self.inner.search(query, types, k, collection=collection)
-        if collection == "circulars":
-            self.last = self.last + [h for h in hits if h["chunk_id"] not in {x["chunk_id"] for x in self.last}]
-        return hits
+        return self.inner.search(query, types, k, collection=collection)
+
+    def sections(self, ids=None):
+        out = self.inner.sections(ids)
+        if ids:
+            self.last = [c for s in out for c in s["chunks"]]
+        return out
 
     def coverage(self, types):
         return self.inner.coverage(types)

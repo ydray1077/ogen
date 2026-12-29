@@ -4,6 +4,23 @@ export function planSteps<T extends { kind: string }>(lines: T[]): T[] {
   return lines.filter((l) => l.kind === "must" || l.kind === "must_not");
 }
 
+const WHEN: Record<string, string> = { now: "מיד", today: "עוד היום", days: "בימים הקרובים", later: "בשבועות הבאים" };
+
+export type StepGroup<T> = { title: string | null; start: number; steps: T[] };
+
+/** The steps under the time each is due, numbered on from group to group. The order is the agent's; an older plan,
+ *  whose steps have no time, is one group with no title. */
+export function stepGroups<T extends { when?: string | null }>(steps: T[]): StepGroup<T>[] {
+  const groups: StepGroup<T>[] = [];
+  steps.forEach((step, i) => {
+    const title = WHEN[step.when ?? ""] ?? null;
+    const last = groups[groups.length - 1];
+    if (last && last.title === title) last.steps.push(step);
+    else groups.push({ title, start: i + 1, steps: [step] });
+  });
+  return groups;
+}
+
 export type QuotePart = { text: string; mark: boolean };
 
 /** The circular paragraph cut into plain and highlighted parts (the sentences a step is based on). Spans are
