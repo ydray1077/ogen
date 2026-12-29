@@ -50,8 +50,12 @@ def _squash(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
-def check_quotes(dims: dict, text: str) -> dict:
-    flat = _squash(text)
+# What the personal background may support. How serious the acts were and the student's part come from entries only.
+BACKGROUND_DIMS = ("red_flag_signs", "protective_factors")
+
+
+def check_quotes(dims: dict, text: str, background: str = "") -> dict:
+    entries, known = _squash(text), _squash(background)
     out = {}
     for d in MODEL_DIMS:
         raw = dims.get(d) if isinstance(dims.get(d), dict) else {}
@@ -59,7 +63,8 @@ def check_quotes(dims: dict, text: str) -> dict:
             score = max(0, min(3, int(raw.get("score", 0))))
         except (TypeError, ValueError):
             score = 0
-        quotes = [q for q in raw.get("quotes") or [] if isinstance(q, str) and q.strip() and _squash(q) in flat]
+        quotes = [q for q in raw.get("quotes") or [] if isinstance(q, str) and q.strip()
+                  and (_squash(q) in entries or (d in BACKGROUND_DIMS and _squash(q) in known))]
         unsupported = not quotes
         out[d] = {"score": 0 if unsupported else score, "quotes": quotes, "unsupported": unsupported}
     return out

@@ -82,7 +82,8 @@ export const GENDERS: Record<string, string> = { male: "בן", female: "בת", o
 /** Permission names, in the order of the roles page. */
 export const PERMISSIONS: Record<string, string> = {
   "incident.create": "תיעוד אירוע חריג", "session.create": "תיעוד שיחה", "incident.edit": "עריכת תיעוד של אחרים",
-  "steps.record": "תיעוד צעדים שננקטו", "student.view": "צפייה בתיקי תלמידים", "students.manage": "הוספת תלמידים", "plan.create": "בניית תוכנית פעולה",
+  "steps.record": "תיעוד צעדים שננקטו", "student.view": "צפייה בתיקי תלמידים", "students.manage": "הוספת תלמידים",
+  "student.background": "עריכת רקע אישי", "plan.create": "בניית תוכנית פעולה",
   "assessment.review": "בדיקת הערכות", "alerts.manage": "ניהול אזור ההתראות", "alerts.red_flag": "קבלת דגלים אדומים",
   "roles.manage": "ניהול תפקידים והרשאות", "school.manage": "ניהול תקנון בית הספר",
 };
@@ -95,6 +96,7 @@ export const PERMISSION_HELP: Record<string, string> = {
   "steps.record": "הוספת צעד שננקט לאירוע או לשיחה בתיק התלמיד.",
   "student.view": "רשימת התלמידים, תיקים, תוכניות פעולה ותקנון בית הספר. כל פתיחת תיק נרשמת.",
   "students.manage": "הוספת תלמידים חדשים מדף התלמידים.",
+  "student.background": "כתיבה ועדכון של הרקע האישי בתיק התלמיד. כל מי שצופה בתיק קורא אותו.",
   "plan.create": "בניית תוכנית פעולה ותוכנית מעודכנת בתיק התלמיד.",
   "assessment.review": "אישור או שינוי של הערכות הסיכון בדף \"הערכות ואירועים\", וסגירת התראות דגל אדום. בלי בדיקה, רמת הסיכון בתיק לא מתעדכנת.",
   "alerts.manage": "רואה את כל ההתראות ומחליט מי עוד מצוות בית הספר רואה אותן.",
@@ -106,7 +108,7 @@ export const PERMISSION_HELP: Record<string, string> = {
 /** The permissions in four groups, with their headings. */
 export const PERMISSION_GROUPS: { title: string; keys: string[] }[] = [
   { title: "תיעוד", keys: ["incident.create", "session.create", "incident.edit", "steps.record"] },
-  { title: "תלמידים, הערכות ותוכניות", keys: ["student.view", "students.manage", "plan.create", "assessment.review"] },
+  { title: "תלמידים, הערכות ותוכניות", keys: ["student.view", "students.manage", "student.background", "plan.create", "assessment.review"] },
   { title: "התראות", keys: ["alerts.manage", "alerts.red_flag"] },
   { title: "ניהול", keys: ["roles.manage", "school.manage"] },
 ];

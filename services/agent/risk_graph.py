@@ -9,9 +9,9 @@ from langgraph.graph import END, StateGraph
 
 import risk_math as rm
 import skills_info
-from anonymize import anonymize
+from anonymize import anonymize_file
 from errors import ApiError
-from plan_graph import _fence, restore_names, text_of
+from plan_graph import _fence, background_block, restore_names, text_of, with_background
 
 
 
@@ -23,6 +23,7 @@ class State(TypedDict, total=False):
     patterns: dict
     code: dict
     text: str
+    background: str   # personal background, anonymized; empty when staff wrote none
     aliases: dict
     raw: dict
     model: dict
@@ -62,13 +63,15 @@ def build(llm, records, model_name: str = "", callbacks: list | None = None):
         return {"patterns": p, "code": rm.code_scores(p)}
 
     def anon(s: State) -> State:
-        text, aliases = anonymize(s["file"], records.students(), records.staff_names())
-        return {"text": text, "aliases": aliases}
+        background, text, aliases = anonymize_file(s["file"], records.students(), records.staff_names())
+        return {"background": background, "text": text, "aliases": aliases}
 
     def rate(s: State) -> State:
-        human = (f"דפוסים שחושבו בקוד (לידיעה בלבד): {json.dumps(s['patterns'], ensure_ascii=False)}\n\n"
+        human = (f"{background_block(s['background'])}"
+                 f"דפוסים שחושבו בקוד (לידיעה בלבד): {json.dumps(s['patterns'], ensure_ascii=False)}\n\n"
                  f"<file>\n{_fence(s['text'])}\n</file>")
-        messages = [SystemMessage(skills_info.read("rubric.md")), HumanMessage(human)]
+        rubric = with_background(skills_info.read("rubric.md"), s["background"], "background-risk.md")
+        messages = [SystemMessage(rubric), HumanMessage(human)]
         config = {"callbacks": callbacks or [], "run_name": "risk-assessment",
                   "metadata": {"assessment_id": s["assessment_id"], "skill_version": skills_info.version()}}
 
@@ -91,7 +94,7 @@ def build(llm, records, model_name: str = "", callbacks: list | None = None):
                 raise ApiError(502, "AI_UNAVAILABLE", "The model did not return a valid rating") from e2
 
     def check(s: State) -> State:
-        return {"model": rm.check_quotes(s["raw"].get("dimensions") or {}, s["text"])}
+        return {"model": rm.check_quotes(s["raw"].get("dimensions") or {}, s["text"], s["background"])}
 
     def scored(s: State) -> State:
         red = s["patterns"]["red_flags"] > 0

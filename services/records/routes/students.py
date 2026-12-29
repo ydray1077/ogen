@@ -1,9 +1,10 @@
 import re
-from datetime import datetime
+from datetime import datetime, timezone
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, Field, field_validator
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
@@ -68,8 +69,26 @@ class FileIncident(BaseModel):
     participants: list[FileParticipant] = []
 
 
+def _clean(v):
+    # Browsers send line breaks as CRLF: counted as typed, one character each. PostgreSQL text cannot hold NUL.
+    return v.replace("\r\n", "\n").replace("\x00", "").strip() if isinstance(v, str) else v
+
+
+class BackgroundIn(BaseModel):
+    text: Annotated[str, BeforeValidator(_clean), Field(max_length=5000)]
+    version: int = Field(ge=0)           # the version the writer was looking at; 0 when there was none
+
+
+class BackgroundOut(BaseModel):
+    text: str
+    version: int
+    updated_at: datetime
+    updated_by_name: str
+
+
 class FileOut(BaseModel):
     student: StudentOut
+    background: BackgroundOut | None = None
     incidents: list[FileIncident]
     assessments: list[dict]
     alerts: list[dict]
@@ -105,6 +124,37 @@ def add_student(body: StudentIn, a: Actor = Depends(require("students.manage")),
     return StudentOut.model_validate(student, from_attributes=True)
 
 
+def _background(session: Session, student_id: int) -> BackgroundOut | None:
+    b = session.get(models.StudentBackground, student_id)
+    if not b:
+        return None
+    return BackgroundOut(text=b.text, version=b.version, updated_at=b.updated_at,
+                         updated_by_name=session.get(models.Staff, b.updated_by).name)
+
+
+@router.put("/students/{student_id}/background", response_model=BackgroundOut)
+def save_background(student_id: int, body: BackgroundIn, a: Actor = Depends(require("student.background")),
+                    session: Session = Depends(get_session)):
+    """Saving starts no assessment and raises no alert: the next assessment or plan reads the text."""
+    if a.staff_id is None:
+        raise ApiError(403, "FORBIDDEN", "The background is written by staff")
+    if "student.view" not in a.permissions:
+        raise ApiError(403, "FORBIDDEN", "Missing permission", {"permission": "student.view"})
+    # The student row is the lock, so two first texts cannot both be saved.
+    if not session.get(models.Student, student_id, with_for_update=True):
+        raise ApiError(404, "STUDENT_NOT_FOUND", "Unknown student", {"student_ids": [student_id]})
+    saved = _background(session, student_id)
+    if body.version != (saved.version if saved else 0):
+        raise ApiError(409, "BACKGROUND_CHANGED", "Someone else saved the background meanwhile",
+                       saved.model_dump(mode="json") if saved else {})
+    session.merge(models.StudentBackground(student_id=student_id, text=body.text, version=body.version + 1,
+                                           updated_by=a.staff_id, updated_at=datetime.now(timezone.utc)))
+    session.add(models.AccessLog(staff_id=a.staff_id, service=a.service, student_id=student_id,
+                                 action="edit_background"))
+    session.commit()
+    return _background(session, student_id)
+
+
 @router.get("/students/{student_id}/file", response_model=FileOut)
 def student_file(student_id: int, a: Actor = Depends(require("student.view")),
                  session: Session = Depends(get_session)):
@@ -131,6 +181,7 @@ def student_file(student_id: int, a: Actor = Depends(require("student.view")),
     session.commit()
     return FileOut(
         student=StudentOut.model_validate(student, from_attributes=True),
+        background=_background(session, student_id),
         incidents=[FileIncident(id=v.incident_id, kind=kind, from_session=fs, version=v.version, occurred_at=v.occurred_at, types=v.types,
                                 description=v.description, red_flag=v.red_flag, my_role=role,
                                 inferred_role=guess, participants=people.get(v.incident_id, []),

@@ -18,7 +18,8 @@ ROLES: dict[str, set[str]] = {
     "סגנית מנהלת": permissions.ALL - {"roles.manage", "assessment.review", "session.create", "alerts.manage",
                                       "alerts.red_flag"},
     "יועצת": permissions.ALL - {"roles.manage", "alerts.manage"},
-    "רכזת": {"incident.create", "student.view", "plan.create", "steps.record"},
+    "רכזת": {"incident.create", "student.view", "plan.create", "steps.record",
+             "student.background"},
     "מנהל מערכת": {"roles.manage", "school.manage", "student.view", "students.manage"},
 }
 

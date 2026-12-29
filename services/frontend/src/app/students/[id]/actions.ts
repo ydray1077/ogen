@@ -1,7 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { backgroundErrorText, backgroundProblem, savedMeanwhile } from "@/lib/background";
 import { errorText } from "@/lib/labels";
-import { call, callAgent, RecordsError, type StudentFile } from "@/lib/records";
+import { call, callAgent, RecordsError, type Background, type StudentFile } from "@/lib/records";
 import { roleErrorText, rolesFromForm } from "@/lib/roles";
 import { requireStaff } from "@/lib/session";
 import { stepErrorText } from "@/lib/steps";
@@ -66,4 +67,24 @@ export async function saveRoles(prev: RolesState, form: FormData): Promise<Roles
   }
   revalidatePath(`/students/${studentId}`);
   return { ok: (prev.ok ?? 0) + 1 };
+}
+
+export type BackgroundState = { error?: string; newer?: Background; ok?: Background };
+
+/** Saves the personal background. When someone else saved first, returns their text and saves nothing. */
+export async function saveBackground(studentId: number, text: string, version: number): Promise<BackgroundState> {
+  const staffId = await requireStaff();
+  const problem = backgroundProblem(text);
+  if (problem) return { error: problem };
+  let ok: Background;
+  try {
+    ok = await call<Background>(`/students/${Number(studentId)}/background`, { method: "PUT", staffId, body: JSON.stringify({ text, version }) });
+  } catch (e) {
+    if (!(e instanceof RecordsError)) return { error: errorText(500) };
+    const newer = savedMeanwhile(e.code, e.details);
+    if (newer) revalidatePath(`/students/${Number(studentId)}`);   // so leaving the form shows the saved text
+    return newer ? { newer } : { error: backgroundErrorText(e.status) };
+  }
+  revalidatePath(`/students/${Number(studentId)}`);
+  return { ok };
 }

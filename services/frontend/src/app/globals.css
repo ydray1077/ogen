@@ -845,6 +845,12 @@ main > .breadcrumbs { margin-block-end: calc(-1 * var(--space-3)); }
 .why-list { display: grid; gap: 6px; }
 .pre { white-space: pre-wrap; }
 
+/* Personal background */
+.background-text { line-height: 1.7; overflow-wrap: anywhere; }
+.background-form { gap: var(--gap-tight); }
+.background-form textarea { min-height: 260px; }
+.background-saved { max-height: 240px; overflow-y: auto; overflow-wrap: anywhere; }
+
 /* Plan */
 .build-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .plan-block { display: grid; gap: var(--space-2); }

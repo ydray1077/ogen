@@ -4,6 +4,7 @@ ALL: frozenset[str] = frozenset({
     "incident.edit",
     "student.view",
     "students.manage",  # add students
+    "student.background",  # write the personal background in a student's file
     "assessment.review",
     "steps.record",
     "plan.create",
