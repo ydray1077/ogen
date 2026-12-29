@@ -97,3 +97,16 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # An image nobody builds breaks quietly: build them all, start the whole stack, and open the login page.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash docker/make-env.sh
+      - run: mkdir -p /tmp/no-aws && echo "AWS_DIR=/tmp/no-aws" >> .env   # no model is called here
+      - run: docker compose build
+      - run: docker compose up -d --wait --wait-timeout 90
+      - run: curl -fsS -o /dev/null http://127.0.0.1:3000/login
+      - if: failure()
+        run: docker compose ps -a && docker compose logs --no-color --tail 60
