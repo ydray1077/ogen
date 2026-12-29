@@ -8,7 +8,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, StateGraph
 
 import skills_info
-from anonymize import TYPE_LABELS, anonymize
+from anonymize import TYPE_LABELS, anonymize_file
 from errors import ApiError
 from verify import check, check_conflicts, check_recommended, check_school, drop_superseded
 
@@ -18,6 +18,7 @@ K_PER_CONCERN = 4
 K_PSYCH = 3
 K_REG = 4
 MAX_CONCERNS = 4
+PLAN_RULES = "background-plan.md"
 HATS = ("authoritative", "responsible", "therapeutic")
 
 
@@ -29,6 +30,7 @@ class State(TypedDict, total=False):
     types: list[str]
     grade: str
     text: str
+    background: str   # personal background, anonymized; empty when staff wrote none
     aliases: dict
     summary: str
     concerns: list[dict]
@@ -66,9 +68,25 @@ def restore_names(text: str, aliases: dict[str, str]) -> str:
                   r"(?![\u05D0-\u05EA])", lambda m: by_letter.get(m.group(1), m.group(0)), text)
 
 
+_TAG = re.compile(r"</?\s*(?:file|background)\s*>", re.IGNORECASE)
+
+
 def _fence(text: str) -> str:
-    """Incident text is data. Strip anything that could close or reopen the <file> fence."""
-    return text.replace("<file>", "").replace("</file>", "")
+    """Text written by staff is data. Strip anything that could close or reopen a fence, also when removing one
+    tag joins the pieces of another."""
+    while _TAG.search(text):
+        text = _TAG.sub("", text)
+    return text
+
+
+def background_block(background: str) -> str:
+    """The personal background as the model reads it, before the entries. Nothing when staff wrote none."""
+    return f"רקע אישי:\n<background>\n{_fence(background)}\n</background>\n\n" if background else ""
+
+
+def with_background(prompt: str, background: str, rules: str) -> str:
+    """A prompt, with the rules for reading the background only when there is one."""
+    return f"{prompt}\n\n{skills_info.read(rules).strip()}" if background else prompt
 
 
 def _text_of(line: dict) -> bool:
@@ -179,8 +197,8 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
 
     def shared(s: State) -> SystemMessage:
         """The part every step after analysis shares — identical text, so Bedrock serves it from its prompt cache."""
-        text = (f"{skills_info.read('plan-prompt.md')}\n\nסיכום המקרה: {s['summary']}\nשכבה: {s['grade']}\n\n"
-                f"התיק:\n<file>\n{_fence(s['text'])}\n</file>")
+        text = (f"{with_background(skills_info.read('plan-prompt.md'), s['background'], PLAN_RULES)}\n\nסיכום המקרה: {s['summary']}\nשכבה: {s['grade']}\n\n"
+                f"{background_block(s['background'])}התיק:\n<file>\n{_fence(s['text'])}\n</file>")
         return SystemMessage(content=[{"type": "text", "text": text}, {"cachePoint": {"type": "default"}}])
 
     def load(s: State) -> State:
@@ -194,16 +212,16 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         return {"file": f, "types": types, "grade": _grade(f["student"].get("class_name"))}
 
     def anon(s: State) -> State:
-        text, aliases = anonymize(s["file"], records.students(), records.staff_names(), with_steps=True)
-        return {"text": text, "aliases": aliases}
+        background, text, aliases = anonymize_file(s["file"], records.students(), records.staff_names(), with_steps=True)
+        return {"background": background, "text": text, "aliases": aliases}
 
     def analyze(s: State) -> State:
         sessions_only = not s["types"]
         kinds = (f"סוגי האירועים בתיק: {', '.join(s['types'])}" if not sessions_only else
                  "בתיק אין אירועים חריגים, רק שיחות שגרתיות עם היועצת. קרא אותן כמכלול: דפוס שחוזר בהן הוא סוגיה. "
                  f"לכל סוגיה בחר type מתוך: {', '.join(ALL_TYPES)}.")
-        human = f"{kinds}\n\nהתיק:\n<file>\n{_fence(s['text'])}\n</file>"
-        data = ask([SystemMessage(skills_info.read("plan-analyze.md")), HumanMessage(human)], "plan-analyze", _parse_obj)
+        human = f"{kinds}\n\n{background_block(s['background'])}התיק:\n<file>\n{_fence(s['text'])}\n</file>"
+        data = ask([SystemMessage(with_background(skills_info.read("plan-analyze.md"), s["background"], PLAN_RULES)), HumanMessage(human)], "plan-analyze", _parse_obj)
         allowed = (set(s["types"]) | {"other"}) if not sessions_only else set(ALL_TYPES)
         fallback = s["types"][0] if s["types"] else "other"
         concerns = []

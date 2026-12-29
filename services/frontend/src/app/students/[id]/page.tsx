@@ -7,6 +7,7 @@ import { currentUser } from "@/lib/auth";
 import { ASSESSMENT_STATUS, fmtDate, fmtDay, GENDERS, INCIDENT_TYPES, levelLabel, noReviewRightsText, whyParts } from "@/lib/labels";
 import { call, RecordsError, type AssessmentSummary, type FileIncident, type Plan, type StudentFile } from "@/lib/records";
 import { roleLabel } from "@/lib/roles";
+import BackgroundCard from "./Background";
 import PlanSection from "./PlanSection";
 import RolesEditor from "./RolesEditor";
 import StepsCell from "./StepsCell";
@@ -153,10 +154,13 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         </header>
 
         <nav className="anchor-nav" aria-label="קטעים בתיק">
+          <a href="#background">רקע אישי</a>
           <a href="#why">למה סומן</a>
           <a href="#plan">תוכנית פעולה</a>
           <a href="#log">יומן ({incidents.length})</a>
         </nav>
+
+        <BackgroundCard studentId={student.id} background={file.background ?? null} canEdit={has("student.background")} />
 
         <WhySection assessments={file.assessments} level={student.level} canReview={has("assessment.review")} role={me.role} />
 

@@ -54,7 +54,9 @@ export type AssessmentSummary = {
   id: number; incident_id: number; status: string; level: number | null; escalate: boolean | null; why: Why[] | null;
   created_at: string; final_level: number | null; review_reason: string | null;
 };
+export type Background = { text: string; version: number; updated_at: string; updated_by_name: string };
 export type StudentFile = {
+  background?: Background | null;
   student: Student & { level_since?: string | null }; incidents: FileIncident[]; assessments: AssessmentSummary[];
 };
 export type Dimension = { score: number; quotes?: string[]; unsupported?: boolean; source?: string };

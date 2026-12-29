@@ -44,10 +44,21 @@ def _roles_line(i: dict) -> str:
     return f"\n  מעורבים: {people}"
 
 
+_SPLIT = "\n\x00\n"   # between the background and the entries; a NUL never appears in stored text
+
+
 def anonymize(file: dict, students: list[dict], staff_names: list[str],
               with_steps: bool = False) -> tuple[str, dict[str, str]]:
-    """Returns (text for the model, alias → real student name). with_steps adds each entry's treatment
-    steps under it (the plan reads them; the risk assessment does not)."""
+    """The entries only: (text for the model, alias → real student name)."""
+    _, text, aliases = anonymize_file({**file, "background": None}, students, staff_names, with_steps)
+    return text, aliases
+
+
+def anonymize_file(file: dict, students: list[dict], staff_names: list[str],
+                   with_steps: bool = False) -> tuple[str, str, dict[str, str]]:
+    """Returns (personal background, entries, alias → real student name). Both texts go through one pass, so a
+    student has the same alias in both. with_steps adds each entry's treatment steps under it (the plan reads
+    them; the risk assessment does not)."""
     me = file["student"]["name"].strip()
     student_names = [me] + [n for n in dict.fromkeys(s["name"].strip() for s in students) if n and n != me]
     staff = [n for n in dict.fromkeys(x.strip() for x in staff_names) if n and n not in student_names]
@@ -60,6 +71,8 @@ def anonymize(file: dict, students: list[dict], staff_names: list[str],
 
     text = "\n".join(f"{i['occurred_at'][:10]} | {label(i)} | {i['description']}" + _roles_line(i)
                      + (_steps_line(i) if with_steps else "") for i in incidents)
+    background = ((file.get("background") or {}).get("text") or "").replace("\x00", "").strip()
+    text = background + _SPLIT + text
 
     # Who owns each token (full name, first name, surname).
     owners: dict[str, set[tuple[str, str]]] = defaultdict(set)   # token -> {(kind, full name)}
@@ -105,4 +118,5 @@ def anonymize(file: dict, students: list[dict], staff_names: list[str],
         c_re = re.escape(c)
         text = re.sub(rf"(?<![{_EDGE}])([בלמ]?כיתה)\s+{c_re}(?![{_EDGE}])", r"\1", text)
         text = re.sub(rf"(?<![{_EDGE}]){c_re}(?![{_EDGE}])", "כיתה", text)
-    return text, {a: n for n, a in alias.items()}
+    background, _, entries = text.partition(_SPLIT)
+    return background, entries, {a: n for n, a in alias.items()}

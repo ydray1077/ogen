@@ -78,6 +78,8 @@ sequenceDiagram
 
 The plan screen leads with the recommendation, hidden behind **"קבל המלצה"**. It opens a dial: כללית at 12, סמכותית at 3, אחראית at 6, טיפולית at 9. Each position shows a text the plan already stored, so the dial makes no model call; a tone with no draft is greyed out. Below it, the circular steps are one numbered list ranked by importance, "must" and "must not" mixed, each with its source; then the school steps and, if any, the conflict box.
 
+**Personal background** (`student.background`): one shared text per student, "רקע אישי", up to 5,000 characters, near the top of the file. Whoever opens the file reads it. A version number refuses a save over someone else's newer text and shows it. Saving starts no assessment and no alert; the next assessment and the next plan read it before the entries, with names replaced. In the assessment it may support `red_flag_signs` and `protective_factors`; code drops quotes from it under `severity` and `role`. In the plan it shapes the summary and the recommendation, and duties still answer logged entries. With no background, the prompts are byte-identical to a file without the feature.
+
 **Steps taken** (`steps.record`): on the student file, each entry has a "צעדים שננקטו" log for that student: text, date taken, author. The author or anyone with `incident.edit` edits a step; there is no delete and no edit history. Steps do not change risk levels. The plan agent reads them: a past concern whose entries all have steps is "handled", so it gets no new immediate "must" lines, but it stays in the history and the reasoning.
 
 **School regulations** (`school.manage`, on "פרופיל בית הספר"): one optional file, PDF, MD, DOCX or image, up to 10 MB; a new upload replaces it, delete returns to circulars only. knowledge extracts the text (scanned pages and images are read by Claude), splits it by the school's own chapters and stores it as a third collection. The mode is chosen at upload: up to 12,000 characters the whole text goes to the agent (`full`); longer, it is searched per concern (`search`). Circulars always prevail. With no regulations, the prompts are byte-identical to a plan without the feature.
@@ -124,6 +126,7 @@ FastAPI + `uv` backends, Next.js frontend, HTTP between services, a DB per servi
 | FR8 | Admin creates roles, gives them permissions from a fixed list, assigns staff |
 | FR9 | Every view of a student's file is written to the access log |
 | FR9b | Staff with `students.manage` add a student (full name, class) from the students page; the same name in the same class is refused. Gender is not asked and stays "not specified" |
+| FR9c | Staff with `student.background` write and update one personal background per student; the next assessment and plan read it first |
 | FR10 | Staff log the steps taken per entry and student; the plan agent treats a concern whose entries all have steps as handled |
 | FR11 | The school uploads optional regulations; plans add steps "לפי תקנון בית הספר" and show each conflict with a circular, quoting both |
 | FR12 | The owner of the alerts area (`alerts.manage`) adds and removes its members by name |
@@ -132,7 +135,7 @@ FastAPI + `uv` backends, Next.js frontend, HTTP between services, a DB per servi
 |---|---|
 | NFR1 | Synthetic data only: seed and a generator script, a fixed "demo system, all data is synthetic" bar on every screen, and a line on the login page asking not to enter real details. The browser talks only to the frontend server; services listen on localhost |
 | NFR1b | The model never sees names or classes: the agent sends the file with students replaced by "תלמיד א'", "תלמיד ב'" |
-| NFR2 | Every endpoint checks a permission: `incident.create`, `session.create`, `incident.edit` (both kinds), `student.view` (file, plans), `students.manage` (add students), `assessment.review` (queue, retry, close red flag), `steps.record`, `plan.create`, `alerts.manage` (owns the alerts area), `alerts.red_flag`, `roles.manage`, `school.manage` (regulations). Area membership is checked by one function used by every route. Services use per-service tokens; on plans the agent forwards the staff id and the access log records both |
+| NFR2 | Every endpoint checks a permission: `incident.create`, `session.create`, `incident.edit` (both kinds), `student.view` (file, plans), `students.manage` (add students), `student.background` (write the personal background), `assessment.review` (queue, retry, close red flag), `steps.record`, `plan.create`, `alerts.manage` (owns the alerts area), `alerts.red_flag`, `roles.manage`, `school.manage` (regulations). Area membership is checked by one function used by every route. Services use per-service tokens; on plans the agent forwards the staff id and the access log records both |
 | NFR3 | Errors are JSON `{error: {code, message, details}}` |
 | NFR4 | Timeouts: 5 s between services, 60 s for Bedrock; 1 retry |
 | NFR5 | Assessment idempotent per (incident, incident version, student); writes to superseded assessments are ignored; 3 failures → DLQ |
@@ -235,6 +238,7 @@ erDiagram
 |---|---|
 | role, role_permission, staff | role: id, name · role_permission: role_id, permission · staff: id, name, email, password_hash, role_id, active |
 | student | id, name, class, level (1–4), level_since |
+| student_background | student_id, text, version, updated_by, updated_at |
 | incident | id, kind (`incident`, `session`), version, occurred_at, types (one or more for incidents, none for sessions), description, created_by, red_flag |
 | participant | incident_id, incident_version, student_id, role (staff-chosen; null on sessions and older rows), inferred_role (legacy model guess, read only for older rows) |
 | assessment | id, incident_id, incident_version, student_id, patterns (json), dimensions (json + quotes), why (json), level, escalate, skill_version, model, status (`pending`, `pending_review`, `confirmed`, `changed`, `superseded`, `failed`) |
