@@ -213,7 +213,7 @@ Lines name chunk ids; they never copy text. The shared context is a Bedrock prom
 
 **Circulars.** Plain text with clear headings, split at circular / chapter / section boundaries, keeping circular number and title, section number and title, in-force date (from the header), and the paragraph text as is. One Claude Haiku call per chunk at load time adds incident-type tags (editable). A chunk with no tag is `general`.
 
-**Models** (Bedrock, us-east-1): Claude Sonnet 5.5 for assessment, plans and reading regulation images; Claude Haiku 5.5 for role suggestions and circular tags; Cohere Embed Multilingual v3 for Hebrew search.
+**Models** (Bedrock, us-east-1): Claude Haiku 5.5 for assessment, plans, reading regulation images, role suggestions and circular tags (the course account blocks Sonnet and above); Cohere Embed Multilingual v3 for Hebrew search.
 
 ## 7. Data model
 

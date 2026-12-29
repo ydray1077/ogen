@@ -42,12 +42,11 @@ docker compose exec -T db pg_restore -U ogen -d knowledge --data-only --single-t
 
 | For | Model |
 |---|---|
-| Assessments and plans | `PLAN_MODEL` in `.env`; by default Claude Sonnet 5.5, as on the live server |
+| Assessments and plans | Claude Haiku 5.5, as on the live server (`PLAN_MODEL` in `.env` changes it) |
 | Role suggestions | Claude Haiku 5.5 |
 | Searching the circulars (action plans) | Cohere `embed-multilingual-v3` |
 
-If your user may not use Sonnet, add `PLAN_MODEL=us.anthropic.claude-haiku-5-5` to `.env` and run `docker compose up -d`.
-Results then differ from the live server. Without the Cohere model, action plans do not work.
+The course's AWS account blocks Sonnet and above. Without the Cohere model, action plans do not work.
 
 The queue is a local stand-in for SQS, so local entries never reach the live queue. There is no SNS: no emails are sent.
 
