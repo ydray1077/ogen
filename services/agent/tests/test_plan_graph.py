@@ -7,7 +7,7 @@ import respx
 
 import plan_graph
 from clients import KnowledgeClient, RecordsClient
-from data import CHUNKS, PSYCH, STAFF, STUDENTS, file_for
+from data import CHUNKS, PSYCH, STAFF, STUDENTS, file_for, outline, whole
 from errors import ApiError
 
 R, K = "http://records.test", "http://knowledge.test"
@@ -21,7 +21,9 @@ def _text(m) -> str:
 class FakeLLM:
     """Replies in order. The Hebrew edit runs alongside recommend, so its calls get their own queue (`edits`) and
     are recorded apart; with no edit reply left the call fails and the plan keeps its text."""
-    def __init__(self, *replies, edits=(), school=()):
+    def __init__(self, *replies, edits=(), school=(), select=None, order=()):
+        self.select, self.select_prompts = list(select or [SELECT]), []   # choosing sections runs alongside analyze
+        self.order, self.order_prompts = list(order), []      # with no reply the step fails and the order is kept
         self.replies, self.prompts, self.messages = list(replies), [], []
         self.school, self.school_prompts = list(school), []   # the regulations step runs alongside recommend
         self.edits, self.edit_prompts, self.edit_messages = list(edits), [], []
@@ -30,6 +32,12 @@ class FakeLLM:
     def invoke(self, messages, config=None):
         prompt = "\n".join(_text(m) for m in messages)
         with self.lock:
+            if "תוכן העניינים של חוזרי" in prompt:
+                self.select_prompts.append(prompt)
+                return type("Msg", (), {"content": self.select.pop(0)})()
+            if "מה קודם למה" in prompt:
+                self.order_prompts.append(prompt)
+                return type("Msg", (), {"content": self.order.pop(0)})()
             if "שלב התקנון" in prompt:
                 self.school_prompts.append(prompt)
                 return type("Msg", (), {"content": self.school.pop(0)})()
@@ -42,6 +50,8 @@ class FakeLLM:
             return type("Msg", (), {"content": self.replies.pop(0)})()
 
 
+SELECT = json.dumps({"event": "תלמיד א' קילל את תלמיד ב' ואמר שהוא רוצה למות", "sections": [
+    {"id": 101, "why": "אמירה אובדנית"}, {"id": 102, "why": "אלימות בין תלמידים"}]}, ensure_ascii=False)
 ANALYZE = json.dumps({"summary": "תלמיד א' קילל את תלמיד ב' ואמר שהוא רוצה למות", "concerns": [
     {"title": "אמירה אובדנית", "type": "self_harm_concern", "query": "יידוע והשגחה באמירה אובדנית"},
     {"title": "אלימות", "type": "violence", "query": "טיפול באירוע אלימות בין תלמידים"}]}, ensure_ascii=False)
@@ -72,12 +82,18 @@ def _search(req):
     body = json.loads(req.content)
     if body.get("collection") == "psychology":
         return httpx.Response(200, json=PSYCH)
-    return httpx.Response(200, json=[c for c in CHUNKS if set(c["tags"]) & set(body["types"] + ["general"])])
+    raise AssertionError("the plan chooses circular sections from the table of contents, it does not search for them")
+
+
+def _sections(req, chunks):
+    ids = req.url.params.get("ids")
+    return httpx.Response(200, json=whole([int(i) for i in ids.split(",")], chunks) if ids else outline(chunks))
 
 
 def mock_ok(router, file=None, chunks=None, coverage=None):
     router.get(f"{K}/regulations").mock(return_value=httpx.Response(
         404, json={"error": {"code": "NO_REGULATIONS", "message": "none", "details": {}}}))
+    router.get(f"{K}/sections").mock(side_effect=lambda req: _sections(req, chunks))
     router.get(f"{K}/coverage").mock(side_effect=lambda req: httpx.Response(200, json=coverage or {
         t: 5 for t in req.url.params["types"].split(",")}))
     router.get(f"{R}/students/3/file").mock(return_value=httpx.Response(200, json=file or file_for(3)))
@@ -94,14 +110,86 @@ def searches(router):
 
 
 @respx.mock
-def test_each_concern_is_searched_on_its_own(respx_mock):
+def test_professional_sources_are_searched_per_concern(respx_mock):
     mock_ok(respx_mock)
     run(FakeLLM(*REPLIES))
-    circ = [s for s in searches(respx_mock) if s.get("collection", "circulars") == "circulars"]
-    assert [s["types"] for s in circ] == [["self_harm_concern"], ["violence"]]
-    assert circ[0]["query"] == "יידוע והשגחה באמירה אובדנית"
-    psych = [s for s in searches(respx_mock) if s.get("collection") == "psychology"]
-    assert len(psych) == 2
+    assert [(s["collection"], s["query"]) for s in searches(respx_mock)] == [
+        ("psychology", "יידוע והשגחה באמירה אובדנית"), ("psychology", "טיפול באירוע אלימות בין תלמידים")]
+
+
+@respx.mock
+def test_the_model_chooses_sections_from_the_table_of_contents(respx_mock):
+    mock_ok(respx_mock)
+    llm = FakeLLM(*REPLIES)
+    run(llm)
+    [prompt] = llm.select_prompts
+    assert "חוזר 418: אובדנות ילדים ובני נוער - מניעה והתערבות, בתוקף מ-31.7.2022" in prompt
+    assert "[102] 3.2 טיפול באירועי אלימות" in prompt
+    assert CHUNKS[1]["text"] not in prompt                         # titles only, no text yet
+    duties = llm.prompts[1]
+    assert "### חוזר מנכ\"ל 492 (אקלים חינוכי מיטבי), בתוקף מ-28.5.2023 | סעיף 3.2 טיפול באירועי אלימות" in duties
+    assert CHUNKS[1]["text"] in duties and CHUNKS[3]["text"] not in duties       # the chosen ones whole, no others
+    assert "האירוע: תלמיד א' קילל" in duties
+
+
+@respx.mock
+def test_a_made_up_section_is_asked_again(respx_mock):
+    mock_ok(respx_mock)
+    llm = FakeLLM(*REPLIES, select=[json.dumps({"event": "x", "sections": [{"id": 5}]}), SELECT])
+    run(llm)
+    assert len(llm.select_prompts) == 2 and CHUNKS[0]["text"] in llm.prompts[1]
+
+
+@respx.mock
+def test_no_section_applies_so_no_duties_are_written(respx_mock):
+    """The recommendation still comes, from the professional sources; the plan never fills the gap with a section
+    that does not apply."""
+    save = mock_ok(respx_mock)
+    llm = FakeLLM(ANALYZE, RECOMMEND, select=[json.dumps({"event": "x", "sections": []})])
+    run(llm)
+    body = json.loads(save.calls.last.request.content)
+    assert {l["kind"] for l in body["lines"]} == {"draft"} and body["recommendation"]["text"]
+
+
+ORDER = json.dumps({"order": [{"id": "m1", "when": "now"}, {"id": "m0", "when": "today"}], "drop": [{"id": "m2", "why": "x"}]})
+THREE = json.dumps({"lines": [
+    {"kind": "must", "text": "לברר עם תלמיד ג' מה קרה", "chunk_id": 102, "entry": "2026-12-01"},
+    {"kind": "must_not", "text": "אסור להשאיר את תלמיד א' לבד", "chunk_id": 101, "entry": "2026-12-06",
+     "basis": ["יש ליידע את מנהל בית הספר"]},
+    {"kind": "must", "text": "לכנס ועדה לאירוע חמור", "chunk_id": 102, "entry": "2026-12-06"},
+]}, ensure_ascii=False)
+
+
+@respx.mock
+def test_steps_are_saved_in_the_order_they_should_be_done(respx_mock):
+    save = mock_ok(respx_mock)
+    llm = FakeLLM(ANALYZE, THREE, RECOMMEND, order=[ORDER])
+    run(llm)
+    [prompt] = llm.order_prompts
+    assert "m1 (must_not): אסור להשאיר את תלמיד א' לבד\n  מקור: חוזר 418, סעיף 4.1 יידוע. יש ליידע את מנהל בית הספר" in prompt
+    body = json.loads(save.calls.last.request.content)
+    steps = [l for l in body["lines"] if l["kind"] != "draft"]
+    assert [(l["text"], l["when"]) for l in steps] == [("אסור להשאיר את אורי ביטון לבד", "now"),
+                                                       ("לברר עם נועם פרץ מה קרה", "today")]
+    assert body["removed_lines"] == 2                              # the dropped step, and the unknown hat
+    assert "לכנס ועדה" not in llm.prompts[2]                       # the recommendation does not build on it either
+
+
+@respx.mock
+def test_a_failed_ordering_keeps_the_steps_as_written(respx_mock):
+    save = mock_ok(respx_mock)
+    run(FakeLLM(ANALYZE, THREE, RECOMMEND, order=["not json", "still not"]))
+    steps = [l for l in json.loads(save.calls.last.request.content)["lines"] if l["kind"] != "draft"]
+    assert [l["chunk_id"] for l in steps] == [102, 101, 102] and {l["when"] for l in steps} == {None}
+
+
+@respx.mock
+def test_recommendation_sees_only_the_passages_the_steps_rest_on(respx_mock):
+    mock_ok(respx_mock)
+    only_101 = json.dumps({"lines": [json.loads(DUTIES)["lines"][0]]}, ensure_ascii=False)
+    llm = FakeLLM(ANALYZE, only_101, RECOMMEND)
+    run(llm)
+    assert "[101]" in llm.prompts[2] and "[102]" not in llm.prompts[2]
 
 
 @respx.mock
@@ -111,7 +199,7 @@ def test_plan_has_duties_drafts_and_one_recommendation(respx_mock):
     body = json.loads(save.calls.last.request.content)
     kinds = [(l["kind"], l.get("hat")) for l in body["lines"]]
     assert kinds == [("must", None), ("must", None), ("draft", "therapeutic"), ("draft", "authoritative")]
-    assert body["removed_lines"] == 2                       # off-type must_not, unknown hat
+    assert body["removed_lines"] == 2                       # a section that was not chosen, unknown hat
     draft = body["lines"][2]
     assert draft["collection"] == "psychology" and draft["quote"] == PSYCH[0]["text"]
     rec = body["recommendation"]
@@ -167,17 +255,16 @@ def test_model_never_sees_names(respx_mock):
 def test_no_concerns_falls_back_to_file_types(respx_mock):
     mock_ok(respx_mock)
     run(FakeLLM(json.dumps({"summary": "x", "concerns": []}), DUTIES, RECOMMEND))
-    circ = [s for s in searches(respx_mock) if s.get("collection", "circulars") == "circulars"]
-    assert sorted(s["types"][0] for s in circ) == ["self_harm_concern", "verbal_abuse", "violence"]
+    assert len(searches(respx_mock)) == 3         # one concern per incident type
 
 
 @respx.mock
 def test_concern_type_outside_file_is_corrected(respx_mock):
-    mock_ok(respx_mock)
+    save = mock_ok(respx_mock, file=file_for(3, incidents=[SESSION]))
     bad = json.dumps({"summary": "x", "concerns": [{"title": "t", "type": "weather", "query": "q"}]})
     run(FakeLLM(bad, DUTIES, RECOMMEND))
-    circ = [s for s in searches(respx_mock) if s.get("collection", "circulars") == "circulars"]
-    assert circ[0]["types"][0] in ("violence", "verbal_abuse", "self_harm_concern")
+    assert json.loads(save.calls.last.request.content)["not_found_types"] == []
+    assert [c.request.url.params["types"] for c in respx_mock.calls if c.request.url.path == "/coverage"] == ["other"]
 
 
 SESSION = {"id": 21, "version": 1, "kind": "session", "occurred_at": "2026-12-01T09:00:00+00:00", "types": [],
@@ -195,8 +282,7 @@ def test_sessions_only_file_gets_a_plan_with_the_types_the_analysis_names(respx_
     llm = FakeLLM(analyze, DUTIES, RECOMMEND)
     out = run(llm)
     assert "רק שיחות שגרתיות" in llm.prompts[0] and "self_harm_concern" in llm.prompts[0]
-    circ = [s for s in searches(respx_mock) if s.get("collection", "circulars") == "circulars"]
-    assert [s["types"] for s in circ] == [["self_harm_concern"]]
+    assert [c.request.url.params["types"] for c in respx_mock.calls if c.request.url.path == "/coverage"] == ["self_harm_concern"]
     assert out["id"] == 1
 
 
@@ -204,8 +290,7 @@ def test_sessions_only_file_gets_a_plan_with_the_types_the_analysis_names(respx_
 def test_sessions_only_with_no_concerns_falls_back_to_other(respx_mock):
     mock_ok(respx_mock, file=file_for(3, incidents=[SESSION]))
     run(FakeLLM(json.dumps({"summary": "x", "concerns": []}), DUTIES, RECOMMEND))
-    circ = [s for s in searches(respx_mock) if s.get("collection", "circulars") == "circulars"]
-    assert [s["types"] for s in circ] == [["other"]]
+    assert [c.request.url.params["types"] for c in respx_mock.calls if c.request.url.path == "/coverage"] == ["other"]
 
 
 @respx.mock
@@ -232,6 +317,11 @@ def test_reads_text_after_reasoning_block(respx_mock):
         def invoke(self, messages, config=None):
             if "עריכה לשונית" in "\n".join(_text(m) for m in messages):
                 raise RuntimeError("no edit in this test")
+            if "תוכן העניינים של חוזרי" in _text(messages[0]):
+                return type("Msg", (), {"content": [{"type": "reasoning_content", "reasoning_content": {"text": "t"}},
+                                                    {"type": "text", "text": SELECT}]})()
+            if "מה קודם למה" in _text(messages[-1]):
+                raise RuntimeError("no order in this test")
             self.prompts.append("x")
             return type("Msg", (), {"content": [{"type": "reasoning_content", "reasoning_content": {"text": "t"}},
                                                 {"type": "text", "text": self.replies.pop(0)}]})()
@@ -256,7 +346,7 @@ def test_knowledge_down_503(respx_mock):
     respx_mock.get(f"{R}/students/3/file").mock(return_value=httpx.Response(200, json=file_for(3)))
     respx_mock.get(f"{R}/students").mock(return_value=httpx.Response(200, json=STUDENTS))
     respx_mock.get(f"{R}/staff/names").mock(return_value=httpx.Response(200, json=STAFF))
-    respx_mock.post(f"{K}/search").mock(side_effect=httpx.ConnectError("down"))
+    respx_mock.route(url__startswith=K).mock(side_effect=httpx.ConnectError("down"))
     with pytest.raises(ApiError) as e:
         run(FakeLLM(*REPLIES))
     assert e.value.status == 503 and e.value.code == "KNOWLEDGE_UNAVAILABLE"
@@ -269,7 +359,7 @@ def test_not_found_types_from_corpus_coverage(respx_mock):
     save = mock_ok(respx_mock, file=f, chunks=[], coverage={"other": 0})
     empty_rec = json.dumps({"drafts": [], "recommendation": {"text": "מעקב שגרתי של היועצת.", "hats": ["responsible"],
                                                               "chunk_ids": []}}, ensure_ascii=False)
-    run(FakeLLM(json.dumps({"summary": "x", "concerns": []}), json.dumps({"lines": []}), empty_rec), file=f)
+    run(FakeLLM(json.dumps({"summary": "x", "concerns": []}), empty_rec, select=[json.dumps({"event": "x", "sections": []})]), file=f)
     body = json.loads(save.calls.last.request.content)
     assert body["lines"] == [] and body["not_found_types"] == ["other"]
 
@@ -354,7 +444,6 @@ def test_duties_ranked_together_and_saved_in_that_order(respx_mock):
     save = mock_ok(respx_mock)
     llm = FakeLLM(ANALYZE, mixed, RECOMMEND)
     run(llm)
-    assert "must ו-must_not יחד" in llm.prompts[1]          # the prompt asks for one ranked list
     lines = json.loads(save.calls.last.request.content)["lines"]
     assert [l["kind"] for l in lines if l["kind"] != "draft"] == ["must_not", "must", "must"]
 

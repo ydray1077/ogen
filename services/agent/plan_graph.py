@@ -1,5 +1,5 @@
-"""Action plan: load → anonymize → analyze → search → duties → recommend → edit (Hebrew; duties edited alongside recommend) → verify → save."""
-import itertools
+"""Action plan: load → anonymize → analyze, and alongside it choose the circular sections that apply → read them whole
+→ duties → order → recommend → edit (Hebrew; duties edited alongside recommend) → verify → save."""
 import json
 import re
 from typing import Any, TypedDict
@@ -7,6 +7,8 @@ from typing import Any, TypedDict
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, StateGraph
 
+import ordering
+import sections
 import skills_info
 from anonymize import TYPE_LABELS, anonymize_file
 from errors import ApiError
@@ -14,7 +16,6 @@ from verify import check, check_conflicts, check_recommended, check_school, drop
 
 ALL_TYPES = tuple(TYPE_LABELS)   # violence, harassment, threat, verbal_abuse, self_harm_concern, other
 
-K_PER_CONCERN = 4
 K_PSYCH = 3
 K_REG = 4
 MAX_CONCERNS = 4
@@ -34,10 +35,14 @@ class State(TypedDict, total=False):
     aliases: dict
     summary: str
     concerns: list[dict]
-    circ: dict
+    event: str        # one sentence: who, what, to whom, how serious, where
+    chosen: list[int] # the circular sections that apply to the event
+    sections: list[dict]  # those sections, whole
+    circ: dict        # their chunks by id
     psych: dict
     regs: dict        # school regulations given to the model (empty when the school uploaded none)
     duties: list[dict]
+    dropped: int      # duties the ordering step found not to apply
     conflicts: list
     school: list          # lines from the school regulations (their own step; empty without regulations)
     school_found: list    # conflicts the model reported, before the code checks them
@@ -144,13 +149,6 @@ def _edit_ok(old: str, new, rec: bool = False) -> bool:
     return not rec or (new.count("\n") < MAX_REC_LINES and len(new.strip()) <= MAX_REC_CHARS)
 
 
-def _in_force(iso: str | None) -> str:
-    if not iso:
-        return ""
-    y, m, d = iso.split("-")
-    return f", בתוקף מ-{int(d)}.{int(m)}.{y}"
-
-
 def _sources(chunks: list[dict]) -> str:
     """Sections for the model, newest circular first (stable within a date), each with its in-force date: when two
     circulars overlap or contradict, the newer one is the one to follow."""
@@ -158,7 +156,7 @@ def _sources(chunks: list[dict]) -> str:
     out = []
     for c in chunks:
         collection = c.get("collection", "circulars")
-        where = (f"חוזר מנכ\"ל {c['circular_number']}{_in_force(c.get('effective_date'))}, סעיף {c['section']}"
+        where = (f"חוזר מנכ\"ל {c['circular_number']}{sections.in_force(c.get('effective_date'))}, {c['circular_title']}, סעיף {c['section']} {c['section_title']}"
                  if collection == "circulars"
                  else f"תקנון בית הספר, סעיף {c['section']}" if collection == "regulations"
                  else f"{c.get('publisher', '')} — {c['circular_title']}, {c['section']}")
@@ -197,7 +195,7 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
 
     def shared(s: State) -> SystemMessage:
         """The part every step after analysis shares — identical text, so Bedrock serves it from its prompt cache."""
-        text = (f"{with_background(skills_info.read('plan-prompt.md'), s['background'], PLAN_RULES)}\n\nסיכום המקרה: {s['summary']}\nשכבה: {s['grade']}\n\n"
+        text = (f"{with_background(skills_info.read('plan-prompt.md'), s['background'], PLAN_RULES)}\n\nסיכום המקרה: {s['summary']}\nהאירוע: {s['event']}\nשכבה: {s['grade']}\n\n"
                 f"{background_block(s['background'])}התיק:\n<file>\n{_fence(s['text'])}\n</file>")
         return SystemMessage(content=[{"type": "text", "text": text}, {"cachePoint": {"type": "default"}}])
 
@@ -240,11 +238,25 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
             out["types"] = sorted({c["type"] for c in concerns})
         return out
 
+    def select(s: State) -> State:
+        """Which circular sections apply: the model reads the table of contents next to the event, so a section for
+        other students or a graver event is left out before anything is read. Runs alongside analyze."""
+        outline = knowledge.sections()
+        system = SystemMessage(content=[  # the same for every student, so Bedrock serves it from its prompt cache
+            {"type": "text", "text": f"{skills_info.read('plan-prompt.md')}\n\nתוכן העניינים של חוזרי המנכ\"ל:\n{sections.contents(outline)}"},
+            {"cachePoint": {"type": "default"}}])
+        human = (f"{with_background(skills_info.read('plan-select.md'), s['background'], PLAN_RULES)}\n\nשכבה: {s['grade']}\n\n"
+                 f"{background_block(s['background'])}התיק:\n<file>\n{_fence(s['text'])}\n</file>")
+
+        def parse(raw: str) -> State:
+            data = _parse_obj(raw)
+            return {"event": str(data.get("event") or ""), "chosen": sections.choose(data["sections"], outline)}
+        return ask([system, HumanMessage(human)], "plan-select", parse)
+
     def retrieve(s: State) -> State:
-        circ, psych = {}, {}
+        whole = knowledge.sections(s["chosen"]) if s["chosen"] else []
+        psych: dict = {}
         for c in s["concerns"]:
-            for hit in knowledge.search(c["query"], [c["type"]], K_PER_CONCERN):
-                circ.setdefault(hit["chunk_id"], {**hit, "concern": c["title"]})
             for hit in knowledge.search(c["query"], [], K_PSYCH, collection="psychology"):
                 psych.setdefault(hit["chunk_id"], hit)
         regs: dict = {}
@@ -255,15 +267,35 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
             for c in s["concerns"]:
                 for hit in knowledge.search(c["query"], [], K_REG, collection="regulations"):
                     regs.setdefault(hit["chunk_id"], hit)
-        return {"circ": circ, "psych": psych, "regs": regs}
+        return {"sections": whole, "circ": {c["chunk_id"]: c for sec in whole for c in sec["chunks"]},
+                "psych": psych, "regs": regs}
 
     def duties(s: State) -> State:
-        by_concern = "\n\n".join(
-            f"סוגיה: {c['title']}{' (טופלה: נרשמו צעדים)' if c.get('handled') else ''}\n" + _sources([h for h in s["circ"].values() if h["concern"] == c["title"]])
-            for c in s["concerns"])
-        human = f"{skills_info.read('plan-duties.md')}\n\nהסעיפים לכל סוגיה:\n{by_concern}"
+        if not s["circ"]:      # no circular section applies: there is nothing a duty could rest on
+            return {"duties": [], "conflicts": []}
+        concerns = "\n".join(f"סוגיה: {c['title']}{' (טופלה: נרשמו צעדים)' if c.get('handled') else ''}" for c in s["concerns"])
+        human = f"{skills_info.read('plan-duties.md')}\n\nהסוגיות:\n{concerns}\n\nהסעיפים:\n{sections.whole(s['sections'])}"
         data = ask([shared(s), HumanMessage(human)], "plan-duties", _parse_duties)
         return {"duties": data["lines"], "conflicts": data.get("conflicts") or []}
+
+    def order(s: State) -> State:
+        """What comes first. Also a second look at each duty against the passage it rests on: one that is meant for
+        another situation is dropped. If the step fails, the duties stay as they were written."""
+        lines = [d for d in s["duties"] if isinstance(d, dict) and _text_of(d)]
+        if not lines:
+            return {"duties": lines, "dropped": 0}
+
+        def step(i: int, d: dict) -> str:
+            c = s["circ"].get(d["chunk_id"]) if type(d.get("chunk_id")) is int else None  # noqa: E721
+            basis = " ".join(b for b in d.get("basis") or [] if isinstance(b, str)) if isinstance(d.get("basis"), list) else ""
+            source = f"חוזר {c['circular_number']}, סעיף {c['section']} {c['section_title']}. {basis}" if c else "לא ידוע"
+            return f"m{i} ({d.get('kind')}): {d['text']}\n  מקור: {source}"
+        human = f"{skills_info.read('plan-order.md')}\n\nהצעדים:\n" + "\n".join(step(i, d) for i, d in enumerate(lines))
+        try:
+            ordered, dropped = ask([shared(s), HumanMessage(human)], "plan-order", lambda raw: ordering.arrange(lines, _parse_obj(raw)))
+        except ApiError:
+            return {"duties": lines, "dropped": 0}
+        return {"duties": ordered, "dropped": dropped}
 
     def school(s: State) -> State:
         """The school regulations, in a step of their own after the circular duties: they can only add to the
@@ -281,10 +313,13 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         return {"school": _polished(lines, "s", polish(texts)), "school_found": data.get("school_conflicts") or []}
 
     def recommend(s: State) -> State:
+        # Only the passages the duties rest on: the rest of a whole section may be meant for another situation.
+        ids = {d.get("chunk_id") for d in s["duties"] if isinstance(d, dict) and type(d.get("chunk_id")) is int}  # noqa: E721
+        cited = [c for i, c in s["circ"].items() if i in ids]
         agreed = "\n".join(f"- {d.get('kind')}: {d.get('text')}" for d in s["duties"] if isinstance(d, dict))
         human = (f"{skills_info.read('plan-recommend.md')}\n\nצעדי חובה ואיסור שכבר נקבעו:\n{agreed or '(אין)'}\n\n"
                  f"קטעים ממקורות מקצועיים:\n{_sources(list(s['psych'].values()))}\n\n"
-                 f"קטעים מחוזרי המנכ\"ל (אפשר להישען גם עליהם):\n{_sources(list(s['circ'].values()))}")
+                 f"קטעים מחוזרי המנכ\"ל (אפשר להישען גם עליהם):\n{_sources(cited)}")
         if s.get("regs"):
             human += ("\n\nסעיפי תקנון בית הספר (משלימים בלבד: חוזר המנכ\"ל גובר עליהם; אל תמליץ על מה שסותר חוזר):\n"
                       f"{_sources(sorted(s['regs'].values(), key=lambda c: c['chunk_id']))}")
@@ -325,8 +360,8 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
     def verify_node(s: State) -> State:
         regs = s.get("regs") or {}
         duties, superseded = drop_superseded(s["duties"], s.get("conflicts"), s["circ"])
-        kept, removed = check(duties, s["circ"], set(s["types"]), kinds=("must", "must_not"))
-        removed += superseded
+        kept, removed = check(duties, s["circ"], kinds=("must", "must_not"))
+        removed += superseded + s.get("dropped", 0)
         conflicts = check_conflicts(s.get("school_found"), regs, s["circ"])
         for c in conflicts:
             c["note"] = restore_names(c["note"], s["aliases"])[:400]
@@ -368,21 +403,17 @@ def build(llm, records, knowledge, model_name: str = "", callbacks: list | None 
         return {"plan": records.save_plan(s["student_id"], plan)}
 
     g = StateGraph(State)
-    steps = [("load", load), ("anonymize", anon), ("analyze", analyze), ("retrieve", retrieve), ("duties", duties),
-             ("recommend", recommend), ("edit_recs", edit_recs), ("verify", verify_node), ("save", save)]
-    for name, fn in steps:
+    for name, fn in [("load", load), ("anonymize", anon), ("analyze", analyze), ("select", select), ("retrieve", retrieve),
+                     ("duties", duties), ("order", order), ("recommend", recommend), ("edit_recs", edit_recs),
+                     ("edit_duties", edit_duties), ("school", school), ("verify", verify_node), ("save", save)]:
         g.add_node(name, fn)
-    g.add_node("edit_duties", edit_duties)
-    g.add_node("school", school)
     g.set_entry_point("load")
-    for (a, _), (b, _) in itertools.pairwise(steps[:6]):
+    for a, b in [("load", "anonymize"), ("anonymize", "analyze"), ("anonymize", "select"),     # analyze and select together
+                 (["analyze", "select"], "retrieve"), ("retrieve", "duties"), ("duties", "order"),
+                 ("order", "recommend"), ("order", "edit_duties"), ("order", "school"),        # these three together
+                 ("recommend", "edit_recs"), (["edit_duties", "edit_recs", "school"], "verify"),
+                 ("verify", "save"), ("save", END)]:
         g.add_edge(a, b)
-    g.add_edge("recommend", "edit_recs")
-    g.add_edge("duties", "edit_duties")                    # in parallel with recommend
-    g.add_edge("duties", "school")                         # also in parallel: the regulations step
-    g.add_edge(["edit_duties", "edit_recs", "school"], "verify")   # verify waits for all three
-    g.add_edge("verify", "save")
-    g.add_edge("save", END)
     return g.compile()
 
 

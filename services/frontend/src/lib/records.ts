@@ -85,6 +85,8 @@ export type PlanLine = {
   circular_title: string; section: string; section_title: string; quote: string;
   entry?: { date: string; kind: "incident" | "session"; types: string[] } | null;
   hat?: "authoritative" | "responsible" | "therapeutic" | null;
+  /** When the step is due. Plans built before steps were timed have none. */
+  when?: "now" | "today" | "days" | "later" | null;
   collection?: "circulars" | "psychology" | "regulations"; publisher?: string;
   effective_date?: string | null; highlights?: number[][];
 };

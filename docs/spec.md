@@ -74,9 +74,9 @@ sequenceDiagram
 - leaves fired alerts in place, marked "incident edited",
 - keeps the student's level until the new assessment is reviewed.
 
-**Action plan** ("Build plan" on a student, `plan.create`): the agent reads the file with its steps taken, splits it into concerns, searches knowledge per concern, writes the duties, then the recommendation and the school-regulation steps, checks the citations in code, and saves a new plan version. A file of routine sessions only also gets a plan: the agent reads the sessions as a whole and names each concern's type. An empty file gets `409 NOTHING_TO_PLAN`.
+**Action plan** ("Build plan" on a student, `plan.create`): the agent reads the file with its steps taken, splits it into concerns, chooses from the circulars' table of contents the sections that apply to this event, reads them whole, writes the duties, puts them in the order to do them, then writes the recommendation and the school-regulation steps, checks the citations in code, and saves a new plan version. A file of routine sessions only also gets a plan: the agent reads the sessions as a whole and names each concern's type. An empty file gets `409 NOTHING_TO_PLAN`.
 
-The plan screen leads with the recommendation, hidden behind **"קבל המלצה"**. It opens a dial: כללית at 12, סמכותית at 3, אחראית at 6, טיפולית at 9. Each position shows a text the plan already stored, so the dial makes no model call; a tone with no draft is greyed out. Below it, the circular steps are one numbered list ranked by importance, "must" and "must not" mixed, each with its source; then the school steps and, if any, the conflict box.
+The plan screen leads with the recommendation, hidden behind **"קבל המלצה"**. It opens a dial: כללית at 12, סמכותית at 3, אחראית at 6, טיפולית at 9. Each position shows a text the plan already stored, so the dial makes no model call; a tone with no draft is greyed out. Below it, the circular steps are one numbered list in the order to do them, "must" and "must not" mixed, under "מיד", "עוד היום", "בימים הקרובים" and "בשבועות הבאים", each with its source (plans from before this have no times and show one list); then the school steps and, if any, the conflict box.
 
 **Personal background** (`student.background`): one shared text per student, "רקע אישי", up to 5,000 characters, near the top of the file. Whoever opens the file reads it. A version number refuses a save over someone else's newer text and shows it. Saving starts no assessment and no alert; the next assessment and the next plan read it before the entries, with names replaced. In the assessment it may support `red_flag_signs` and `protective_factors`; code drops quotes from it under `severity` and `role`. In the plan it shapes the summary and the recommendation, and duties still answer logged entries. With no background, the prompts are byte-identical to a file without the feature.
 
@@ -121,7 +121,7 @@ FastAPI + `uv` backends, Next.js frontend, HTTP between services, a DB per servi
 | FR3 | Red-flag alert at once to the alerts area's members and to everyone with `alerts.red_flag` |
 | FR4 | Agent assesses each involved student: role, dimensions with quotes, level, escalate, and a "why flagged" block: the 2–3 biggest reasons, each with its numbers or quote |
 | FR5 | Reviewers confirm or change assessments; changes need a reason; the agent's version is kept |
-| FR6 | Action plan: must / must not, ranked together by importance, and recommended. Each line carries the verbatim paragraph, circular number and title, section and in-force date, with its basis sentences marked; "recommended" is one block of at most 4 lines, with its sources, behind "קבל המלצה" with a tone dial |
+| FR6 | Action plan: must / must not, ranked together in the order to do them, and recommended. Each line carries the verbatim paragraph, circular number and title, section and in-force date, with its basis sentences marked; "recommended" is one block of at most 4 lines, with its sources, behind "קבל המלצה" with a tone dial |
 | FR7 | Personal alert rules for members of the alerts area; alerts in the app and by email, each linking to its students' files |
 | FR8 | Admin creates roles, gives them permissions from a fixed list, assigns staff |
 | FR9 | Every view of a student's file is written to the access log |
@@ -151,7 +151,9 @@ FastAPI + `uv` backends, Next.js frontend, HTTP between services, a DB per servi
 | A quote is not in the file | Quote dropped; a dimension left without quotes scores 0, marked "unsupported" |
 | Red flag fired, agent says low | Both stay visible to the reviewer |
 | knowledge down during a plan | `503 KNOWLEDGE_UNAVAILABLE`; no plan without sources |
-| A plan line cites a section that wasn't retrieved, or whose tags match none of the file's incident types (nor `general`) | Line dropped; the plan shows "N lines removed: no matching source" |
+| A plan line cites a passage outside the chosen sections, or the ordering step finds it is meant for another situation | Line dropped; the plan shows how many were |
+| No circular section applies to the event | No duties; the plan says so and still gives a recommendation |
+| The ordering step fails | The duties stay as written, without times |
 | No section for an incident type | Plan says "No circular found for: T" |
 | Two circulars overlap or conflict | The line from the older circular (by in-force date) is dropped |
 | A regulation conflicts with a circular | The step follows the circular; the conflict box quotes both. A school line citing a section listed in a conflict is dropped |
@@ -188,23 +190,26 @@ Weights, thresholds and the rubric text are tuned by us in `agent/skills/`.
 
 ```mermaid
 flowchart LR
-  load --> anonymize --> analyze --> retrieve --> duties
-  duties --> recommend --> edit_recs --> verify
-  duties --> edit_duties --> verify
-  duties --> school --> verify
+  load --> anonymize --> analyze --> retrieve
+  anonymize --> select --> retrieve --> duties --> order
+  order --> recommend --> edit_recs --> verify
+  order --> edit_duties --> verify
+  order --> school --> verify
   verify --> save
 ```
 
 1. **Load** the file with its steps taken; **anonymize** it (step texts too, since they name staff).
 2. **Analyze:** the model splits the event and the file history into up to 4 concerns, each with a type, a search question and `handled` (every entry behind it has steps). A file of sessions only: the model reads them as a whole and picks each concern's type.
-3. **Retrieve** per concern: circular sections of that type only, plus the psychology collection (professional sources, each with its licence), plus the school regulations (all sections in `full` mode, found per concern in `search` mode).
-4. **Duties:** "must" (immediate steps: who, what, when) and "must not", from those sections, as one list ranked by importance. No new immediate "must" for a handled concern that is not part of the latest entry. Each line names its basis sentences, and names overlapping circulars so code keeps the newer one.
-5. Then three branches in parallel, all waiting for the duties:
+3. **Select**, alongside analyze: the model reads the event, the background and the table of contents of all the circulars (circular, chapter and section titles, ~300 lines), says who was involved and how serious it was, and names up to 6 sections that apply. A chapter for other students (special education, kindergarten, separated parents) is chosen only if the file or background says so; no form field marks it. Code checks the ids and adds the chapter's "כללי" section. Search by similarity did this before, and failed: four passages per concern, cut from their chapter, put special-education and divorced-parents steps in a plan about a push.
+   **Retrieve:** those sections whole, each under its circular, chapter and title (up to 120,000 characters), plus, per concern, the psychology collection (professional sources, each with its licence) and the school regulations (all sections in `full` mode, found per concern in `search` mode).
+4. **Duties:** "must" (immediate steps: who, what, when) and "must not", from the one part of those sections that fits the event's severity. No new immediate "must" for a handled concern that is not part of the latest entry. Each line names its basis sentences, and names overlapping circulars so code keeps the newer one.
+   **Order:** the model ranks the duties (safety first, then what the circular wants the same day, then what depends on an earlier step, then support and follow-up), gives each a time (`now`, `today`, `days`, `later`), and drops one whose passage is meant for another situation. Code keeps any step the model forgot and makes the list follow the times.
+5. Then three branches in parallel, all waiting for the ordered duties:
    - **Recommend:** a short draft per tone (authoritative, responsible, therapeutic), then, as a therapist, one general recommendation of at most 4 lines in the tone or tones the case needs, with its sources. The dial shows these stored texts.
    - **School:** only when regulations exist. Given the agreed duties, it adds lines "לפי תקנון בית הספר" and reports conflicts with circulars. It runs after the duties so the regulations never crowd them out (a real test showed exactly that when they shared one step).
    - **Language edit** of the duties and of the recommendation, with the installed `hebrew-content-writer` skill, on anonymized text and with guards.
 Lines name chunk ids; they never copy text. The shared context is a Bedrock prompt-cache prefix.
-6. **Verify**, in code: each line's chunk was retrieved, and its tags match the file's types or `general`; school lines and conflicts cite only sections given to the model. Code then attaches the **verbatim paragraph**, circular number and title, section, in-force date and the highlighted basis sentences, so the quote shown to management can never be invented by the model.
+6. **Verify**, in code: each line's chunk belongs to a chosen section; school lines and conflicts cite only sections given to the model. Code then attaches the **verbatim paragraph**, circular number and title, section, in-force date and the highlighted basis sentences, so the quote shown to management can never be invented by the model.
 7. **Save** a new plan version, names restored.
 
 **Role suggestions.** While staff type an incident, Haiku suggests each student's role from the anonymized description; it fills only roles not yet chosen.
@@ -244,7 +249,7 @@ erDiagram
 | assessment | id, incident_id, incident_version, student_id, patterns (json), dimensions (json + quotes), why (json), level, escalate, skill_version, model, status (`pending`, `pending_review`, `confirmed`, `changed`, `superseded`, `failed`) |
 | review | assessment_id, reviewer_id, final_level, final_escalate, reason |
 | treatment_step | id, incident_id, student_id, text, taken_on, created_by, created_at, updated_by, updated_at |
-| plan | id, student_id, version, lines (json: kind `must`/`must_not`/`school`, text, chunk_id, circular_number, circular_title, section, quote, in-force date, highlights), recommendation (json: general text, drafts per tone, sources), removed_lines, not_found_types, school_conflicts (json), skill_version, model |
+| plan | id, student_id, version, lines (json: kind `must`/`must_not`/`school`, text, chunk_id, circular_number, circular_title, section, quote, in-force date, highlights, `when`), recommendation (json: general text, drafts per tone, sources), removed_lines, not_found_types, school_conflicts (json), skill_version, model |
 | alert_rule | id, staff_id, kind (`count`, `type`, `level`), params |
 | alert | id, staff_id, student_id, incident_id, incident_version, kind (`red_flag`, `escalation`, `rule`), assessment_id, level (escalations), reason, status (`open`, `overridden`, `closed`), note, created_at, read_at |
 | alert_member | staff_id, added_by, created_at |
@@ -281,7 +286,7 @@ Only port 80 (nginx → frontend) and 22 are open. IAM instance profile, no keys
 | AWS | SQS, SNS | moto |
 | AI | Bedrock mocked with recorded answers; each graph node | pytest |
 | AI quality: risk | The generator's pattern students (worsening, quiet with one red flag, one-off) with an expected level, on the real model on demand; results in Langfuse | script |
-| AI quality: citations | Golden set of ~10 synthetic cases with the right circular sections, fixed by us: the right section is in the top 8, the plan cites at least one right section and none unrelated. On demand on the real model (results in Langfuse); in CI with recorded answers | pytest + script |
+| AI quality: citations | Golden set of ~10 synthetic cases with the right circular sections, fixed by us: the right section is among those read, the plan cites at least one right section and none unrelated. On demand on the real model (results in Langfuse); in CI with recorded answers | pytest + script |
 | UI | Log → assess → review → alert → plan; the demo files (quiet pattern and four more whole-file patterns) on the server | Manual demo script |
 
 CI runs everything but AI quality on every PR; CD deploys to EC2 on merge to `main`.

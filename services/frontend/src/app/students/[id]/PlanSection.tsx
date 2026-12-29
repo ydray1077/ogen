@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { fmtDate, INCIDENT_TYPES } from "@/lib/labels";
-import { inForce, planSteps, quoteParts, schoolSteps, tidyParts } from "@/lib/plan";
+import { inForce, planSteps, quoteParts, schoolSteps, stepGroups, tidyParts } from "@/lib/plan";
 import type { ConflictSide, Plan, PlanLine } from "@/lib/records";
 import { buildPlan, type BuildState } from "./actions";
 import SourceButton from "./SourceButton";
@@ -28,9 +28,9 @@ function Quote({ side }: { side: ConflictSide }) {
   );
 }
 
-function StepList({ lines, regs = false }: { lines: PlanLine[]; regs?: boolean }) {
+function StepList({ lines, regs = false, start = 1 }: { lines: PlanLine[]; regs?: boolean; start?: number }) {
   return (
-    <ol className="plan-list">
+    <ol className="plan-list" start={start}>
       {lines.map((l, i) => (
         <li key={i} className="plan-line">
           <p className="plan-text">
@@ -94,7 +94,12 @@ export default function PlanSection({ studentId, plan, canBuild }: { studentId: 
           </div>
           <details className="plan-steps" open>
             <summary>צעדים לפי חוזרי מנכ״ל ({steps.length})</summary>
-            {steps.length === 0 ? <p className="muted">לא נמצאו בחוזרי המנכ״ל צעדים שמתאימים למקרה.</p> : <StepList lines={steps} />}
+            {steps.length === 0 ? <p className="muted">לא נמצאו בחוזרי המנכ״ל צעדים שמתאימים למקרה.</p> : stepGroups(steps).map((g) => (
+              <div key={g.start} className="plan-when">
+                {g.title && <h4>{g.title}</h4>}
+                <StepList lines={g.steps} start={g.start} />
+              </div>
+            ))}
           </details>
           {school.length > 0 && (
             <details className="plan-steps" open>
@@ -131,7 +136,7 @@ export default function PlanSection({ studentId, plan, canBuild }: { studentId: 
           )}
           {plan.removed_lines > 0 && (
             <p className="muted small">
-              המערכת השמיטה {plan.removed_lines === 1 ? "הצעה אחת" : `${plan.removed_lines} הצעות`} שלא נמצא להן מקור. בתוכנית מוצגים רק צעדים עם מקור.
+              המערכת השמיטה {plan.removed_lines === 1 ? "הצעה אחת" : `${plan.removed_lines} הצעות`} שלא נמצא להן מקור או שלא התאימו לאירוע.
             </p>
           )}
           {plan.not_found_types.length > 0 && (

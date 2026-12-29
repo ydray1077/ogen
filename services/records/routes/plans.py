@@ -31,6 +31,8 @@ class PlanLine(BaseModel):
     quote: str = Field(min_length=1)
     entry: Entry | None = None
     hat: Literal["authoritative", "responsible", "therapeutic"] | None = None
+    # must / must_not: when the step is due. The lines come in the order to do them; older plans have no time.
+    when: Literal["now", "today", "days", "later"] | None = None
     collection: Literal["circulars", "psychology", "regulations"] = "circulars"
     publisher: str = ""
     effective_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")

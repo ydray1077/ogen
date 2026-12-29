@@ -27,11 +27,12 @@
    "score": 0.8
   }
  ],
- "llm": [
-  "{\"summary\": \"מקרה מוקלט\", \"concerns\": [{\"title\": \"סוגיה\", \"type\": \"violence\", \"query\": \"שאלה\"}]}",
-  "{\"lines\": []}",
-  "{\"drafts\": [{\"text\": \"לבנות תוכנית עם היועצת\", \"chunk_id\": 11, \"hat\": \"responsible\"}], \"recommendation\": {\"text\": \"המלצה מוקלטת לבדיקה.\", \"hats\": [\"responsible\"], \"chunk_ids\": [11]}}"
- ],
+ "llm": {
+  "plan-analyze": "{\"summary\": \"מקרה מוקלט\", \"concerns\": [{\"title\": \"סוגיה\", \"type\": \"violence\", \"query\": \"שאלה\"}]}",
+  "plan-select": "{\"event\": \"הקלטה ידנית\", \"sections\": [{\"id\": 10}, {\"id\": 11}]}",
+  "plan-duties": "{\"lines\": []}",
+  "plan-recommend": "{\"drafts\": [{\"text\": \"לבנות תוכנית עם היועצת\", \"chunk_id\": 11, \"hat\": \"responsible\"}], \"recommendation\": {\"text\": \"המלצה מוקלטת לבדיקה.\", \"hats\": [\"responsible\"], \"chunk_ids\": [11]}}"
+ },
  "verdict": {
   "hit": true,
   "cited": false,

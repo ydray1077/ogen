@@ -992,6 +992,23 @@
             "minLength": 1,
             "title": "Text",
             "type": "string"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "enum": [
+                  "now",
+                  "today",
+                  "days",
+                  "later"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When"
           }
         },
         "required": [

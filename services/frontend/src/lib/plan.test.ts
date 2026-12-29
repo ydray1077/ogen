@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chooseFirstText, dialOptions, inForce, isolateName, modeLabel, nearestOption, oldPlansNote, planSteps, quoteParts, schoolSteps, tidyParts, tidyText, unmarkedSourcesNote, uploadProblem } from "./plan.ts";
+import { chooseFirstText, dialOptions, inForce, isolateName, modeLabel, nearestOption, oldPlansNote, planSteps, quoteParts, schoolSteps, stepGroups, tidyParts, tidyText, unmarkedSourcesNote, uploadProblem } from "./plan.ts";
 
 test("steps are the must and must-not lines, in the order the agent ranked them", () => {
   const lines = [
@@ -8,6 +8,17 @@ test("steps are the must and must-not lines, in the order the agent ranked them"
     { kind: "recommended", text: "ר" }, { kind: "must", text: "ג" },
   ];
   assert.deepEqual(planSteps(lines).map((l) => l.text), ["א", "ב", "ג"]);
+});
+
+test("steps are grouped by when they are due, and numbered on across the groups", () => {
+  const steps = [{ t: "א", when: "now" }, { t: "ב", when: "today" }, { t: "ג", when: "today" }, { t: "ד", when: "later" }];
+  assert.deepEqual(stepGroups(steps).map((g) => [g.title, g.start, g.steps.map((s) => s.t).join("")]),
+    [["מיד", 1, "א"], ["עוד היום", 2, "בג"], ["בשבועות הבאים", 4, "ד"]]);
+});
+
+test("a plan from before steps were timed is one list with no titles", () => {
+  assert.deepEqual(stepGroups([{ t: "א" }, { t: "ב", when: null }]).map((g) => [g.title, g.start, g.steps.length]), [[null, 1, 2]]);
+  assert.deepEqual(stepGroups([]), []);
 });
 
 test("quote splits into plain and highlighted parts", () => {

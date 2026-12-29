@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 import main
 from data import CHUNKS, STAFF, STUDENTS, file_for
-from test_plan_graph import REPLIES, FakeLLM, K, R, _search
+from test_plan_graph import REPLIES, FakeLLM, K, R, _search, _sections
 
 FE = {"X-Service-Token": "frontend-at-agent-token", "X-Staff-Id": "5"}
 ME = {"staff_id": 5, "name": "נועה", "role": "יועצת", "permissions": ["plan.create", "student.view"]}
@@ -24,6 +24,7 @@ def test_api_builds_plan(respx_mock):
     respx_mock.get(f"{R}/students").mock(return_value=httpx.Response(200, json=STUDENTS))
     respx_mock.get(f"{R}/staff/names").mock(return_value=httpx.Response(200, json=STAFF))
     respx_mock.post(f"{K}/search").mock(side_effect=_search)
+    respx_mock.get(f"{K}/sections").mock(side_effect=lambda req: _sections(req, None))
     respx_mock.get(f"{K}/regulations").mock(return_value=httpx.Response(404, json={"error": {"code": "NO_REGULATIONS"}}))
     respx_mock.get(f"{K}/coverage").mock(return_value=httpx.Response(200, json={"violence": 3, "verbal_abuse": 2,
                                                                                "self_harm_concern": 4}))

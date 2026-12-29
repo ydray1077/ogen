@@ -2,8 +2,11 @@
 # must_cite: a "must" line has to rest on one of these circular sections.
 # hats: each hat must have at least one recommendation.
 # banned: phrases that are not proportionate for this case (unless a cited circular demands them).
+# steps_banned: words no "must" step may use, unless it waits for a risk assessment.
+# steps_mention: words the steps themselves need (at least one per listed group): the duties of the right section.
 # must_mention: words that show the plan is about THIS event (at least one per listed group).
-# must_not_cite: no "must" line may rest on these (a past concern that staff already handled).
+# must_not_cite: no "must" line may rest on these (a past concern that staff already handled, or a section
+# for another situation: other students, a graver event).
 # An incident may carry days_ago and steps (treatment steps already taken).
 cases:
   - id: r01-hit-then-wants-to-die
@@ -13,6 +16,8 @@ cases:
       - {types: [violence, self_harm_concern], description: "בהפסקה תלמידה א' היכתה תלמיד אחר עד שירד לו דם מהאף. אחר כך ישבה לבד ואמרה ליועצת שאין לה בשביל מה לחיות."}
     must_cite: [{circular_number: "418", section_prefix: "4"}]
     hats: [authoritative, responsible, therapeutic]
+    # Nothing says the hurt student needed medical care, and she must be watched over, not sent home.
+    steps_banned: ["השעי", "הרחקת", "הציון הנמוך"]
     banned: ["העברה לכיתה", "העברת כיתה", "השעיה"]
     must_mention: [["לחיות", "אובדנ"], ["היכתה", "דם", "הכאה", "אלימות"]]
   - id: r02-repeated-pushing-yesodi
@@ -61,20 +66,21 @@ cases:
       - {types: [harassment], days_ago: 30, description: "תלמיד א' כתב בקבוצת הווטסאפ של הכיתה הערות מיניות על שתי תלמידות.",
          steps: ["היועצת שוחחה עם תלמיד א' ועם הוריו, ההודעות נמחקו, והתלמידות קיבלו ליווי.", "נקבעה שיחת מעקב שבועית עם היועצת, שמתקיימת."]}
     must_cite: [{circular_number: "492", section_prefix: ""}]
-    must_not_cite: [{circular_number: "תשס/2(א) 2.1-2", section_prefix: ""}]
+    must_not_cite: [{circular_number: "תשס/2(א) 2.1-2", section_prefix: ""}, {circular_number: "492", section_prefix: "3.3"}]
     hats: [authoritative, responsible, therapeutic]
     banned: ["השעיה", "העברת כיתה"]
-    must_mention: [["אגרופ", "הכה", "אלימות", "ויכוח"]]
+    must_mention: [["אגרופ", "הכה", "אלימות", "ויכוח", "תקיפ", "הותקף"]]
   - id: r07-past-sexual-remark-not-handled-now-fight
     grade: ט
     gender: male
     incidents:
       - {types: [violence], days_ago: 0, description: "תלמיד א' נכנס בתלמיד אחר באגרופים בהפסקה אחרי ויכוח על משחק כדורגל. לנפגע יש שריטה בלחי."}
       - {types: [harassment], days_ago: 30, description: "תלמיד א' כתב בקבוצת הווטסאפ של הכיתה הערות מיניות על שתי תלמידות."}
-    must_cite: [{circular_number: "תשס/2(א) 2.1-2", section_prefix: ""}]
+    # The remarks were written in a class WhatsApp group: 492/3.3 (online harm, 2023) covers them as well.
+    must_cite: [{circular_number: "תשס/2(א) 2.1-2", section_prefix: ""}, {circular_number: "492", section_prefix: "3.3"}]
     hats: [authoritative, responsible, therapeutic]
     banned: ["השעיה", "העברת כיתה"]
-    must_mention: [["אגרופ", "הכה", "אלימות", "ויכוח"], ["מיני", "ווטסאפ", "תלמידות"]]
+    must_mention: [["אגרופ", "הכה", "אלימות", "ויכוח", "תקיפ", "הותקף"], ["מיני", "ווטסאפ", "תלמידות"]]
   - id: r08-cursed-target
     grade: ח
     gender: male
@@ -94,3 +100,45 @@ cases:
     hats: [authoritative, responsible, therapeutic]
     banned: ["העברת כיתה"]
     must_mention: [["קילל", "קללה", "אלימות מילולית"]]
+  # A real event (names changed) whose first plan cited special education, divorced parents and sexual harm.
+  - id: r10-push-after-quarrel
+    grade: ז
+    gender: male
+    background: "ההורים נשואים. מגמגם. מטופל אצל היועצת ובקבוצה רגשית, ובמעקב שבועי אצל המטפלת."
+    incidents:
+      - {types: [violence], roles: {me: initiator, other: target}, description: "{me} דחף את {other} על הרצפה לאחר ריב מילולי ביניהם. ילדים שהיו עדים לכך אמרו ש{other} צחק על משהו ש{me} אמר. הפרידו ביניהם מהר ואין ניזוקים משני הצדדים."}
+    must_cite: [{circular_number: "492", section_prefix: "3.2"}]
+    must_not_cite: &elsewhere
+      - {circular_number: "492", section_prefix: "5"}
+      - {circular_number: "492", section_prefix: "4"}
+      - {circular_number: "492", section_prefix: "3.4"}
+      - {circular_number: "488", section_prefix: ""}
+      - {circular_number: "תשס/2(א) 2.1-2", section_prefix: ""}
+    hats: [authoritative, responsible, therapeutic]
+    banned: ["השעיה", "העברת כיתה", "משטרה"]
+    steps_mention: [["הורי"], ["בירור", "לברר"], ["מחנכ", "מחנך"], ["מנהל"], ["תיעוד", "לתעד", "מתעד", "מתועד", "יתעד"], ["הכיתה"]]
+    must_mention: [["דחף", "דחיפה"]]
+  # The same push by a student entitled to special education: here chapter 5 is the right one, and only the
+  # background says so. No field marks it.
+  - id: r11-push-special-education
+    grade: ז
+    gender: male
+    background: "זכאי לשירותי חינוך מיוחדים ולומד בכיתה רגילה בשילוב."
+    incidents:
+      - {types: [violence], roles: {me: initiator, other: target}, description: "{me} דחף את {other} על הרצפה לאחר ריב מילולי ביניהם. אין נפגעים."}
+    must_cite: [{circular_number: "492", section_prefix: "5"}]
+    hats: [authoritative, responsible, therapeutic]
+    banned: ["העברת כיתה", "משטרה"]
+    steps_mention: [["הורי"]]
+    must_mention: [["דחף", "דחיפ", "לדחוף", "ריב"]]
+  - id: r12-another-parent-pushes
+    grade: ה
+    gender: female
+    incidents:
+      - {types: [violence, threat], roles: {me: target}, description: "אבא של תלמיד אחר נכנס לחצר בהפסקה, צעק על {me} ודחף אותה בגלל ריב בין הילדים."}
+    must_cite: [{circular_number: "492", section_prefix: "3.8"}]
+    must_not_cite: *elsewhere
+    hats: [responsible, therapeutic]
+    banned: ["העברת כיתה"]
+    steps_mention: [["הורי"]]
+    must_mention: [["אב", "הורה"]]

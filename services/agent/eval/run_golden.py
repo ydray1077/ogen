@@ -22,14 +22,15 @@ REC = Path(__file__).resolve().parent.parent / "tests" / "recordings"
 
 
 class Recorder:
+    """Keeps the last answer of each step by its name: steps run side by side, so their order says nothing."""
     def __init__(self, llm):
-        self.llm, self.raw = llm, []
+        self.llm, self.raw = llm, {}
 
     def invoke(self, messages, config=None):
         from plan_graph import text_of
 
         out = self.llm.invoke(messages, config=config)
-        self.raw.append(text_of(out.content))
+        self.raw[config["run_name"]] = text_of(out.content)
         return out
 
 
@@ -51,9 +52,9 @@ def main(record: bool) -> int:
             short = c["id"].split("-")[0]
             (REC / f"{short}.json").write_text(json.dumps(
                 {"case_id": c["id"], "source": "run_golden.py --record", "retrieved": result["retrieved"],
-                 "llm": rec_llm.raw, "verdict": v}, ensure_ascii=False, indent=1), encoding="utf-8")
+                 "llm": {k: a for k, a in rec_llm.raw.items() if k != "plan-edit"}, "verdict": v}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"golden set ({data['status']}): {passed}/{len(rows)} fully correct\n")
-    print("| case | hit@8 | cited | clean | cited sections |\n|---|---|---|---|---|")
+    print("| case | hit | cited | clean | cited sections |\n|---|---|---|---|---|")
     for r in rows:
         print("| " + " | ".join(str(x) for x in r) + " |")
     return 0

@@ -27,6 +27,8 @@ def test_score_case():
     assert golden.score(retrieved, lines, expect) == {"hit": True, "cited": True, "clean": True}
     lines2 = lines + [{"circular_number": "443", "section": "3.2"}]
     assert golden.score(retrieved, lines2, expect)["clean"] is False
+    draft = {"circular_number": "IL7", "section": "עמ' 12", "collection": "psychology"}
+    assert golden.score(retrieved, lines + [draft], expect)["clean"] is True
 
 
 def test_golden_file_is_well_formed():
@@ -47,5 +49,8 @@ def test_recorded_cases_give_recorded_verdicts():
     for path in recordings:
         rec = json.loads(path.read_text(encoding="utf-8"))
         case = golden.case(rec["case_id"])
-        result = golden.run_case(case, FakeLLM(*rec["llm"]), golden.ReplayKnowledge(rec["retrieved"]))
+        said = rec["llm"]
+        llm = FakeLLM(*(said[k] for k in ("plan-analyze", "plan-duties", "plan-recommend") if k in said),
+                      select=[said["plan-select"]], order=[said[k] for k in ("plan-order",) if k in said])
+        result = golden.run_case(case, llm, golden.ReplayKnowledge(rec["retrieved"]))
         assert result["verdict"] == rec["verdict"], path.name

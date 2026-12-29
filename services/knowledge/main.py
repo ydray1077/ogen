@@ -14,6 +14,7 @@ import db
 import errors
 import models
 import regulations
+import sections
 from config import settings
 from errors import ApiError
 
@@ -150,6 +151,37 @@ def chunks(ids: str = Query(pattern=r"^\d+(,\d+)*$"), _: str = Depends(service),
     C, K = models.ChunkRow, models.CircularRow
     rows = session.execute(select(C, K).join(K, K.number == C.circular_number).where(C.id.in_(wanted))).all()
     return [ChunkOut(**_out(c, src)) for c, src in rows]
+
+
+class SectionOut(BaseModel):
+    """One section of a circular. `section_id` is its first chunk's id; it changes when the circular is loaded again."""
+    section_id: int
+    circular_number: str
+    circular_title: str
+    effective_date: str | None = None
+    chapter: str                             # the title of the chapter it belongs to, "" when there is none
+    section: str
+    section_title: str
+    chars: int
+    chunks: list[ChunkOut] | None = None     # only when sections are asked for by id
+
+
+@app.get("/sections", response_model=list[SectionOut], response_model_exclude_none=True)
+def get_sections(ids: str | None = Query(default=None, pattern=r"^\d+(,\d+)*$"), _: str = Depends(service),
+                 session: Session = Depends(db.get_session)):
+    """Without ids: the table of contents of all the circulars. With ids: those sections whole, in the order asked."""
+    def out(s: dict, whole: bool) -> SectionOut:
+        first, src = s["chunks"][0], s["circular"]
+        return SectionOut(section_id=s["id"], circular_number=src.number, circular_title=src.title,
+                          effective_date=src.effective_date.isoformat() if src.effective_date else None,
+                          chapter=s["chapter"], section=first.section, section_title=first.section_title,
+                          chars=sum(len(c.text) for c in s["chunks"]),
+                          chunks=[ChunkOut(**_out(c, src)) for c in s["chunks"]] if whole else None)
+    found = sections.read(session)
+    if ids is None:
+        return [out(s, False) for s in found]
+    by_id = {s["id"]: s for s in found}
+    return [out(by_id[i], True) for i in dict.fromkeys(int(x) for x in ids.split(",")) if i in by_id]
 
 
 def reader(request: Request):
