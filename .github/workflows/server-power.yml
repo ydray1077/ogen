@@ -10,8 +10,6 @@ on:
         type: choice
         options: [start, stop, status]
         default: start
-  push:
-    branches: [server-power]   # first run, before this file is on main
 
 permissions: {}
 
@@ -31,7 +29,7 @@ jobs:
     steps:
       - name: Start or stop
         env:
-          ACTION: ${{ inputs.action || 'start' }}
+          ACTION: ${{ inputs.action }}
         run: |
           state() { aws ec2 describe-instances --instance-ids "$INSTANCE" --query 'Reservations[0].Instances[0].State.Name' --output text; }
           echo "before: $(state)"
@@ -43,7 +41,7 @@ jobs:
           esac
           echo "after: $(state)"
       - name: Wait for the site
-        if: inputs.action != 'stop' && inputs.action != 'status'
+        if: inputs.action == 'start'
         run: |
           for i in $(seq 1 40); do
             code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' "$SITE/login" || true)
