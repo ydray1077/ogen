@@ -1,4 +1,5 @@
-"""Risk assessment for one student: load → patterns → anonymize → rate (one LLM call) → check → score → why → write."""
+"""Risk assessment for one student: load → patterns → anonymize → rate (one LLM call) → check → score → why → write.
+With a name finder, a small model on our own machine first reads the free text for names the records do not hold."""
 import json
 from datetime import datetime
 from typing import TypedDict
@@ -52,7 +53,7 @@ def _restore(result: dict, aliases: dict[str, str]) -> dict:
     return out
 
 
-def build(llm, records, model_name: str = "", callbacks: list | None = None):
+def build(llm, records, model_name: str = "", callbacks: list | None = None, names=None):
     scale = yaml.safe_load(skills_info.read("scale.yaml"))
 
     def load(s: State) -> State:
@@ -63,7 +64,9 @@ def build(llm, records, model_name: str = "", callbacks: list | None = None):
         return {"patterns": p, "code": rm.code_scores(p)}
 
     def anon(s: State) -> State:
-        background, text, aliases = anonymize_file(s["file"], records.students(), records.staff_names())
+        found = names.find([(s["file"].get("background") or {}).get("text") or "",
+                            *(i["description"] for i in s["file"]["incidents"])]) if names else []
+        background, text, aliases = anonymize_file(s["file"], records.students(), records.staff_names(), found=found)
         return {"background": background, "text": text, "aliases": aliases}
 
     def rate(s: State) -> State:

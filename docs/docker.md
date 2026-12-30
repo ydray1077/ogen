@@ -50,6 +50,19 @@ The course's AWS account blocks Sonnet and above. Without the Cohere model, acti
 
 The queue is a local stand-in for SQS, so local entries never reach the live queue. There is no SNS: no emails are sent.
 
+## Names the records do not hold
+
+The code replaces the names of students and staff before a file goes to Bedrock. It cannot know a nickname, a parent or
+a therapist. A small open model on this machine finds those for the risk assessment. Turn it on with two lines in `.env`:
+
+```bash
+printf 'COMPOSE_PROFILES=names\nNAMES_URL=http://names:11434\n' >> .env
+docker compose up -d --build --wait --wait-timeout 1800   # the first start downloads the model
+```
+
+It downloads 4.6 GB and keeps about 5.5 GB of memory while it runs, so the live server (t3.medium, 4 GB) cannot run it. When it is on and does not answer, no assessment is sent: the message
+is tried again. Plans and role suggestions do not use it yet. To compare models: `services/agent/eval/run_names.py`.
+
 ## Work with it
 
 ```bash

@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     # Assessments and plans. The course's AWS account blocks Sonnet and above (policy deny-bedrock-above-sonnet).
     plan_model: str = "us.anthropic.claude-haiku-5-5"
     suggest_model: str = "us.anthropic.claude-haiku-5-5"   # role suggestions in the incident form: fast and short
+    names_url: str | None = None           # Ollama on our own machine; without it, only names in the records are replaced
+    names_model: str = "gemma4:e2b"        # finds nicknames, parents and others in free text (eval/run_names.py)
     queue_url: str | None = None
     aws_region: str = "us-east-1"
     langfuse_public_key: str | None = None

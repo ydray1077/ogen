@@ -1,4 +1,4 @@
-from anonymize import anonymize
+from anonymize import anonymize, anonymize_file
 from data import STAFF, STUDENTS, file_for
 
 INC = lambda desc: {"id": 1, "version": 1, "occurred_at": "2026-12-01T09:00:00+00:00", "types": ["violence"],
@@ -147,3 +147,26 @@ def test_roles_line_unmarked():
 
 def test_no_roles_line_for_session():
     assert "מעורבים" not in _roles_text([{"student_id": 1, "name": "דני כהן", "role": None}], kind="session")
+
+
+def _found(desc, found, others=("טל אברהם",)):
+    students = [{"name": "דני כהן", "class_name": "ח1"}] + [{"name": n, "class_name": "ח1"} for n in others]
+    _, text, aliases = anonymize_file({"student": {"id": 1, **students[0]}, "incidents": [INC(desc)]}, students, [],
+                                      found=found)
+    return text.split(" | ", 2)[-1], aliases
+
+
+def test_found_names_become_people():
+    text, aliases = _found("האב יוסי מזרחי דיבר עם דני. יוסי מזרחי כעס על רוני.", ["יוסי מזרחי", "רוני"])
+    assert text == "האב אדם 1 דיבר עם תלמיד א'. אדם 1 כעס על אדם 2."
+    assert aliases == {"תלמיד א'": "דני כהן", "אדם 1": "יוסי מזרחי", "אדם 2": "רוני"}
+
+
+def test_a_parent_with_the_students_surname_is_not_the_student():
+    assert _found("האם, רחל כהן, התקשרה", ["רחל כהן"])[0] == "האם, אדם 1, התקשרה"
+
+
+def test_a_found_name_the_records_hold_keeps_its_alias_and_allows_prefixes():
+    assert _found("נתן מכה לטל", [])[0] == "נתן מכה לטל"          # two letters after a prefix: too risky to guess
+    assert _found("נתן מכה לטל", ["טל"])[0] == "נתן מכה לתלמיד ב'"
+    assert _found("נולדה לדני אחות", ["לדני"])[0] == "נולדה לתלמיד א' אחות"      # the finder kept the prefix
