@@ -1,5 +1,5 @@
 """Risk assessment for one student: load → patterns → anonymize → rate (one LLM call) → check → score → why → write.
-With a name finder, a small model on our own machine first reads the free text for names the records do not hold."""
+Before anonymizing, the name finder (names.py) reads the free text here for names the records do not hold."""
 import json
 from datetime import datetime
 from typing import TypedDict

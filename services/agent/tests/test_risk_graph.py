@@ -192,12 +192,12 @@ def test_names_found_in_the_text_never_reach_the_model_and_come_back_for_reviewe
 
 
 @respx.mock
-def test_without_an_answer_from_the_finder_nothing_is_sent(respx_mock):
+def test_if_the_finder_fails_nothing_is_sent(respx_mock):
     class Down:
         def find(self, texts):
-            raise ApiError(503, "NAMES_UNAVAILABLE", "x")
+            raise RuntimeError("x")
     llm = FakeLLM(RATING)
     put, go = _with_finder(respx_mock, Down(), llm)
-    with pytest.raises(ApiError):
+    with pytest.raises(RuntimeError):
         go()
     assert llm.prompts == [] and not put.called

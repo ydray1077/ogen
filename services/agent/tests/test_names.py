@@ -1,53 +1,56 @@
-import json
-
-import httpx
 import pytest
-import respx
 
-from config import Settings
-from errors import ApiError
-from names import NameFinder, clean
+import names
+from names import MODEL, NameFinder, names_in
 
-OLLAMA = "http://ollama.test"
+needs_model = pytest.mark.skipif(not (MODEL / "model.onnx").exists(), reason="run get_names_model.py first")
 
 
-def answer(*names):
-    return httpx.Response(200, json={"message": {"content": json.dumps({"names": list(names)}, ensure_ascii=False)}})
+@pytest.fixture(scope="module")
+def finder():
+    return NameFinder()
 
 
-def test_only_names_written_in_the_text_are_kept():
-    text = "ד\"ר שרה גולן דיברה עם האם על הטלפון. נתן מכה לטל."
-    assert clean(["ד\"ר שרה גולן", "טל", "רחל", "האם", "", "טל"], text) == ["שרה גולן", "טל"]
-    assert clean(["טל"], "נאסר עליו להביא טלפון") == []       # part of a word is not a name
+def marked(text, *parts):
+    """(start, end, label) as the model gives them."""
+    return [(text.index(p), text.index(p) + len(p), label) for p, label in parts]
 
 
-def test_a_word_of_danger_is_never_hidden():
-    """One model took "אולר" for a name; replaced, the assessment would not have seen the knife."""
-    assert clean(["אולר", "הסכין", "סמים"], "הראה לו אולר. הסכין נלקח. דיבר על סמים.") == []
+def test_a_full_name_is_one_and_the_next_person_starts_a_new_one():
+    text = "רחל כהן יוסי בן דוד"
+    got = names_in(text, marked(text, ("רחל", "B-FIRST_NAME"), ("כהן", "B-LAST_NAME"), ("יוסי", "B-FIRST_NAME"),
+                                ("בן", "B-LAST_NAME"), ("דוד", "I-LAST_NAME")))
+    assert got == ["רחל כהן", "יוסי בן דוד"]
 
 
-def test_ordinary_words_are_not_names_with_or_without_prefixes():
-    assert clean(["של", "סיפרה", "ליועצת", "הדודה", "דודי"], "האם של דודי סיפרה ליועצת שהדודה חולה") == ["דודי"]
+def test_two_people_joined_by_and_stay_two():
+    text = "דני ורוני רבו"
+    assert names_in(text, marked(text, ("דני", "B-FIRST_NAME"), ("ורוני", "I-LAST_NAME"))) == ["דני", "ורוני"]
 
 
-@respx.mock
-def test_each_text_is_read_once(respx_mock):
-    ask = respx_mock.post(f"{OLLAMA}/api/chat").mock(return_value=answer("יוסי"))
-    f = NameFinder(OLLAMA, "m")
-    assert f.find(["יוסי כאן", "", "יוסי שם"]) == ["יוסי"]
-    assert f.find(["יוסי כאן", "יוסי שם"]) == ["יוסי"]
-    assert ask.call_count == 2
+def test_part_of_a_word_marks_the_whole_word():
+    text = "קוראים לו דניאלוש."
+    assert names_in(text, marked(text, ("דניאל", "B-FIRST_NAME"))) == ["דניאלוש"]
 
 
-@pytest.mark.parametrize("reply", [httpx.ConnectError("down"), httpx.Response(500), httpx.Response(200, json={}),
-                                   httpx.Response(200, json={"message": {"content": "{\"names\": [1]}"}})])
-@respx.mock
-def test_no_answer_is_an_error_not_an_empty_list(respx_mock, reply):
-    respx_mock.post(f"{OLLAMA}/api/chat").mock(side_effect=[reply])
-    with pytest.raises(ApiError) as e:
-        NameFinder(OLLAMA, "m").find(["טקסט"])
-    assert e.value.code == "NAMES_UNAVAILABLE"
+@needs_model
+def test_finds_nicknames_parents_and_therapists(finder):
+    assert finder.find(["דנוש אמר שלא ישן.", "האם, רחל כהן, הגיעה.", "הופנה לד\"ר שרה גולן."]) == [
+        "דנוש", "רחל כהן", "שרה גולן"]
 
 
-def test_off_unless_configured():
-    assert Settings.model_fields["names_url"].default is None
+@needs_model
+def test_ordinary_notes_have_no_names(finder):
+    assert finder.find(["האור בכיתה כבה והילדים צעקו.", "הייתה תקווה שהחג ישפר את מצב הרוח.", "", "   "]) == []
+
+
+@needs_model
+def test_a_long_text_is_read_to_its_end(finder):
+    text = "שיחת מעקב רגילה בלי שום דבר חריג. " * 140 + "בסוף סיפר על טטיאנה."
+    assert len(text) > 4500 and finder.find([text]) == ["טטיאנה"]
+
+
+@needs_model
+def test_a_word_of_danger_is_never_hidden(finder, monkeypatch):
+    monkeypatch.setattr(names, "names_in", lambda text, labelled: ["אולר", "הסכין", "קווין"])
+    assert finder.find(["x"]) == ["קווין"]

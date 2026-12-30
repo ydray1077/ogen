@@ -93,24 +93,6 @@ services:
       <<: *health
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8003/health', timeout=3)"]
 
-  # Optional (docs/docker.md): a small open model finds names the records do not hold, before a file goes to Bedrock.
-  names:
-    image: ollama/ollama:0.40.26
-    profiles: [names]
-    restart: unless-stopped
-    environment:
-      NAMES_MODEL: ${NAMES_MODEL:-gemma4:e2b}
-    # The first start downloads the model into the volume; later starts find it there.
-    entrypoint: ["/bin/sh", "-c", "ollama serve & until ollama list >/dev/null 2>&1; do sleep 1; done; ollama pull $$NAMES_MODEL; wait"]
-    volumes:
-      - models:/root/.ollama
-    healthcheck:
-      test: ["CMD-SHELL", "ollama show $$NAMES_MODEL >/dev/null"]
-      interval: 10s
-      timeout: 5s
-      start_period: 30m
-      retries: 3
-
   worker:   # the agent's image with another command: risk assessments from the queue
     <<: *agent
     command: python worker.py
@@ -118,12 +100,9 @@ services:
       <<: *agent-env
       QUEUE_URL: http://queue:9324/000000000000/ogen-assessments
       AWS_ENDPOINT_URL_SQS: http://queue:9324
-      NAMES_URL: ${NAMES_URL:-}
-      NAMES_MODEL: ${NAMES_MODEL:-gemma4:e2b}
     depends_on:
       agent: { condition: service_healthy }
       queue: { condition: service_started }
-      names: { condition: service_healthy, required: false }
 
   frontend:
     image: ogen-frontend:${TAG:-dev}
@@ -147,4 +126,3 @@ services:
 
 volumes:
   pgdata:
-  models:

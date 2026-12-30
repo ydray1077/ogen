@@ -168,5 +168,6 @@ def test_a_parent_with_the_students_surname_is_not_the_student():
 
 def test_a_found_name_the_records_hold_keeps_its_alias_and_allows_prefixes():
     assert _found("נתן מכה לטל", [])[0] == "נתן מכה לטל"          # two letters after a prefix: too risky to guess
-    assert _found("נתן מכה לטל", ["טל"])[0] == "נתן מכה לתלמיד ב'"
-    assert _found("נולדה לדני אחות", ["לדני"])[0] == "נולדה לתלמיד א' אחות"      # the finder kept the prefix
+    assert _found("נתן מכה לטל", ["לטל"])[0] == "נתן מכה לתלמיד ב'"
+    assert _found("אמר לדני שטל בכה", ["לדני שטל"])[0] == "אמר לתלמיד א' שתלמיד ב' בכה"
+    assert _found("נולדה לדני אחות", ["לדני"])[0] == "נולדה לתלמיד א' אחות"

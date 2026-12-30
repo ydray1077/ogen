@@ -16,6 +16,7 @@ if ! sudo grep -q '^KNOWLEDGE_TOKEN=' /etc/ogen/records.env; then
   printf 'KNOWLEDGE_URL=http://127.0.0.1:8002\nKNOWLEDGE_TOKEN=%s\n' "$TOK" | sudo tee -a /etc/ogen/records.env >/dev/null
 fi
 for svc in records knowledge agent; do (cd services/$svc && uv sync -q --locked --no-dev); done
+(cd services/agent && uv run --no-dev python get_names_model.py)
 (cd services/records && set -a && . /etc/ogen/records.env && set +a && uv run --no-dev python seed.py)
 (cd services/knowledge && set -a && . /etc/ogen/knowledge.env && set +a && uv run --no-dev python -c "import db; db.init_schema()")
 cd services/frontend

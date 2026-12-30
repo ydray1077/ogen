@@ -72,4 +72,4 @@ if __name__ == "__main__":
     Worker(boto3.client("sqs", region_name=s.aws_region), s.queue_url, lambda: make_llm(s.plan_model, s.aws_region),
            RecordsClient(s.records_url, s.records_token), model_name=s.plan_model,
            callbacks=tracing.callbacks(),
-           names=NameFinder(s.names_url, s.names_model) if s.names_url else None).loop()
+           names=NameFinder()).loop()

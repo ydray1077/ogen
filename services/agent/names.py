@@ -1,58 +1,65 @@
-"""Names the records do not hold (nicknames, parents, therapists), found in staff's free text by a small model that
-runs on our own machine, so the text is read here before anything goes to the cloud model.
+"""Names the records do not hold (nicknames, parents, therapists), found in staff's free text before it goes to the
+cloud model. GolemPII-v2-small, an open Hebrew model that only marks personal details, runs inside this process:
+about 260 MB of memory and 15 ms a text on two cores. The text never leaves the machine to be checked.
 
-The model only points at names. Code keeps a name only if the text really contains it, and anonymize.py replaces it.
-Each text is read once: the file is read again on every new entry, and its older entries do not change."""
+The model file is not in git: get_names_model.py downloads it, scripts/build_names_model.py made it."""
 import json
 import re
-from functools import lru_cache
 from pathlib import Path
 
-import httpx
+import numpy as np
+import onnxruntime as ort
+from tokenizers import Tokenizer
 
-from anonymize import _token_pattern
-from errors import ApiError
-
-PROMPT = (Path(__file__).parent / "skills" / "find-names.md").read_text(encoding="utf-8").strip()
-SCHEMA = {"type": "object", "properties": {"names": {"type": "array", "items": {"type": "string"}}}, "required": ["names"]}
-TITLE = re.compile(r"^(?:ד\"ר|ד״ר|פרופ'|עו\"ד|עו״ד|גב'|גברת|מר|הרב|הרבנית|סבא|סבתא|אבא|אמא|דוד|דודה)\s+")
-# Words the model sometimes returns as if they were names: who someone is, and the verbs these notes are full of.
-NOT_NAMES = set("""אבא אב אביו אביה אמא אם אמו אמה אח אחיו אחיה אחים אחות אחותו אחותה סבא סבתא דוד דודה הורים הורה הוריו הוריה
-    יועצת מחנך מחנכת מנהל מנהלת מורה פסיכולוג פסיכולוגית מטפל מטפלת מאמן מדריך חבר חברה שכן ילד ילדה תלמיד תלמידה אדם
-    הוא היא הם של סיפר סיפרה אמר אמרה פנה פנתה ביקש ביקשה פוטר פוטרה הגיע הגיעה טופל טופלה פרודים גרושים""".split()) | {"איש צוות"}
+MODEL = Path(__file__).with_name("names_model")
+WORD = re.compile(r"[א-ת]+(?:['׳\"״-][א-ת]+)*['׳]?|[A-Za-z]+(?:['-][A-Za-z]+)*")
+WINDOW, OVERLAP = 512, 64      # tokens; a longer text is read in overlapping windows, so nothing is cut off unread
 # Never replaced, whatever the model says: hiding one of these would hide a danger from the assessment.
-DANGER = {"סכין", "אולר", "אקדח", "רובה", "נשק", "כדורים", "תרופות", "סם", "סמים", "אלכוהול", "חבל", "דם", "מוות"}
-ORDINARY = re.compile("|".join(_token_pattern(w, is_name=True).replace("?P<pre>", "?:") for w in NOT_NAMES | DANGER))
-
-
-def clean(found, text: str) -> list[str]:
-    """What the model returned, less anything that is not a name written in this text."""
-    out = []
-    for raw in found:
-        name = TITLE.sub("", " ".join(raw.split())).strip(" .,:;!?\"")
-        if len(name) < 2 or ORDINARY.fullmatch(name) or any(ch.isdigit() for ch in name):
-            continue
-        if re.search(_token_pattern(name, is_name=True), text):     # as a word of its own: "טל" is not in "טלפון"
-            out.append(name)
-    return list(dict.fromkeys(out))
+DANGER = re.compile(r"[והשבלכמ]{0,3}(?:סכין|אולר|אקדח|רובה|נשק|כדורים|תרופות|סם|סמים|אלכוהול|חבל|דם|מוות|ריב|מכות)")
 
 
 class NameFinder:
-    def __init__(self, base: str, model: str, timeout: float = 150.0):
-        self.url, self.model, self.timeout = f"{base.rstrip('/')}/api/chat", model, timeout
-        self._read = lru_cache(maxsize=5000)(self._ask)
+    def __init__(self, folder: Path = MODEL):
+        self.tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
+        self.tokenizer.enable_truncation(WINDOW, stride=OVERLAP)
+        labels = json.loads((folder / "config.json").read_text(encoding="utf-8"))["id2label"]
+        self.labels = [labels[str(i)] for i in range(len(labels))]
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 2
+        options.enable_cpu_mem_arena = False      # give memory back between texts: the server is small
+        self.session = ort.InferenceSession(str(folder / "model.onnx"), options, providers=["CPUExecutionProvider"])
 
     def find(self, texts: list[str]) -> list[str]:
-        """Every name in any of the texts. Raises if the model does not answer: text nobody checked is never sent on."""
-        return list(dict.fromkeys(n for t in texts if t.strip() for n in self._read(t.strip())))
+        """Every name in any of the texts, as written there (a prefix letter may still be attached: "שקווין")."""
+        return list(dict.fromkeys(n for t in texts for n in names_in(t, self._labelled(t))
+                                  if not DANGER.fullmatch(n)))
 
-    def _ask(self, text: str) -> tuple[str, ...]:
-        body = {"model": self.model, "stream": False, "think": False, "format": SCHEMA, "keep_alive": -1,
-                "options": {"temperature": 0, "num_predict": 500, "num_ctx": 8192},
-                "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": text}]}
-        try:
-            r = httpx.post(self.url, json=body, timeout=self.timeout)
-            r.raise_for_status()
-            return tuple(clean(json.loads(r.json()["message"]["content"])["names"], text))
-        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as e:
-            raise ApiError(503, "NAMES_UNAVAILABLE", "The local name finder did not answer") from e
+    def _labelled(self, text: str) -> list[tuple[int, int, str]]:
+        """(start, end, label) for each token the model marked as part of a first or last name."""
+        first = self.tokenizer.encode(text)
+        out = []
+        for part in [first, *first.overflowing]:
+            ids = np.array([part.ids])
+            scores = self.session.run(None, {"input_ids": ids, "attention_mask": np.ones_like(ids)})[0][0]
+            for (start, end), best in zip(part.offsets, scores.argmax(-1)):
+                if start < end and self.labels[best].endswith("_NAME"):
+                    out.append((start, end, self.labels[best]))
+        return out
+
+
+def names_in(text: str, labelled: list[tuple[int, int, str]]) -> list[str]:
+    """Whole words the labels touch. A surname joins the word before it ("רחל כהן"), so a parent is not taken for the
+    student whose surname they share. Anything else starts a new name: "דני ורוני" are two people."""
+    out: list[str] = []
+    end = None
+    for w in WORD.finditer(text):
+        label = next((name for a, b, name in labelled if a < w.end() and b > w.start()), None)
+        if label is None:
+            continue
+        surname = label.endswith("LAST_NAME") and not w.group().startswith("ו")      # "and", far more often than a surname
+        if out and surname and text[end:w.start()] == " ":
+            out[-1] += " " + w.group()
+        else:
+            out.append(w.group())
+        end = w.end()
+    return out
