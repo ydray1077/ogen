@@ -9,6 +9,8 @@ Rules, in one pass over the text (so a replacement is never matched again):
 - Hebrew one-letter prefixes (ו ה ש ב ל כ מ) are allowed before names of 3+ letters only, so "טל" never
   matches inside "בטל".
 - Every class name is removed, with letter/digit boundaries ("ט1" never touches "ט10").
+- Names the records do not hold, when a name finder read the text (names.py), become "אדם 1", "אדם 2"… A name it
+  found is surely a name here, so prefixes are allowed before it at any length ("לטל").
 """
 import re
 from collections import defaultdict
@@ -22,11 +24,12 @@ UNMARKED = "לא סומן"
 ALIAS_WORD = {"female": "תלמידה", "other": "תלמיד/ה"}   # anything else → "תלמיד"
 LETTERS = "אבגדהוזחטיכלמנסעפצקרשת"
 STAFF_WORD = "איש צוות"
+PERSON_WORD = "אדם"
 _EDGE = "א-ת0-9"
 
 
-def _token_pattern(token: str) -> str:
-    prefix = "[והשבלכמ]{0,3}" if len(token.replace(" ", "")) >= 3 else ""
+def _token_pattern(token: str, is_name: bool = False) -> str:
+    prefix = "[והשבלכמ]{0,3}" if is_name or len(token.replace(" ", "")) >= 3 else ""
     return rf"(?<![{_EDGE}])(?P<pre>{prefix}){re.escape(token)}(?![{_EDGE}])"
 
 
@@ -54,11 +57,11 @@ def anonymize(file: dict, students: list[dict], staff_names: list[str],
     return text, aliases
 
 
-def anonymize_file(file: dict, students: list[dict], staff_names: list[str],
-                   with_steps: bool = False) -> tuple[str, str, dict[str, str]]:
+def anonymize_file(file: dict, students: list[dict], staff_names: list[str], with_steps: bool = False,
+                   found: list[str] | tuple = ()) -> tuple[str, str, dict[str, str]]:
     """Returns (personal background, entries, alias → real student name). Both texts go through one pass, so a
     student has the same alias in both. with_steps adds each entry's treatment steps under it (the plan reads
-    them; the risk assessment does not)."""
+    them; the risk assessment does not). found: names read out of the text itself, by the name finder."""
     me = file["student"]["name"].strip()
     student_names = [me] + [n for n in dict.fromkeys(s["name"].strip() for s in students) if n and n != me]
     staff = [n for n in dict.fromkeys(x.strip() for x in staff_names) if n and n not in student_names]
@@ -83,29 +86,45 @@ def anonymize_file(file: dict, students: list[dict], staff_names: list[str],
             if len(parts) > 1:
                 for p in (parts[0], parts[-1]):
                     owners[p].add((kind, n))
+    sure: set[str] = set()                       # tokens the finder saw as names, so prefixes are safe before them
+    known = list(owners)
+    for n in found:
+        held = {t for t in known if re.fullmatch(_token_pattern(t, is_name=True), n)}
+        each = [{t for t in known if re.fullmatch(_token_pattern(t, is_name=True), w)} for w in n.split()]
+        if not held and all(each):               # "לדני שרוני": two known names side by side, not one new person
+            held = set().union(*each)
+        sure |= held or {n}                      # a name the records do hold keeps its own alias, also as "לדני"
+        if not held:
+            owners[n].add(("person", n))
+
+    def pattern(token: str) -> str:
+        return _token_pattern(token, is_name=token in sure)
 
     # Student aliases: own student first, then by first appearance of any of their unambiguous tokens.
     def first_seen(name: str) -> int:
         tokens = [t for t, o in owners.items() if o == {("student", name)} or t == name]
-        hits = [m.start() for t in tokens for m in [re.search(_token_pattern(t), text)] if m]
+        hits = [m.start() for t in tokens for m in [re.search(pattern(t), text)] if m]
         return min(hits) if hits else -1
 
     order = [me] + sorted((n for n in student_names[1:] if first_seen(n) >= 0), key=first_seen)
     # The alias carries grammatical gender so the model writes correct Hebrew about each child.
     genders = {s["name"].strip(): s.get("gender") for s in [file["student"], *students]}
     alias = {n: f"{ALIAS_WORD.get(genders.get(n), 'תלמיד')} {LETTERS[i]}'" for i, n in enumerate(order)}
+    people = {n: f"{PERSON_WORD} {i}" for i, n in enumerate((n for n, o in owners.items() if ("person", n) in o), start=1)}
 
     def replacement(token: str) -> str:
         o = owners[token]
         if len(o) == 1:
             kind, name = next(iter(o))
+            if kind == "person":
+                return people[name]
             return alias.get(name, "תלמיד") if kind == "student" else STAFF_WORD
         kinds = {k for k, _ in o}
-        return "תלמיד" if kinds == {"student"} else STAFF_WORD if kinds == {"staff"} else "אדם"
+        return "תלמיד" if kinds == {"student"} else STAFF_WORD if kinds == {"staff"} else PERSON_WORD
 
     tokens = sorted(owners, key=len, reverse=True)
     if tokens:
-        big = re.compile("|".join(f"(?:{_token_pattern(t)})".replace("?P<pre>", f"?P<pre{i}>")
+        big = re.compile("|".join(f"(?:{pattern(t)})".replace("?P<pre>", f"?P<pre{i}>")
                                   for i, t in enumerate(tokens)))
 
         def sub(m: re.Match) -> str:
@@ -119,4 +138,4 @@ def anonymize_file(file: dict, students: list[dict], staff_names: list[str],
         text = re.sub(rf"(?<![{_EDGE}])([בלמ]?כיתה)\s+{c_re}(?![{_EDGE}])", r"\1", text)
         text = re.sub(rf"(?<![{_EDGE}]){c_re}(?![{_EDGE}])", "כיתה", text)
     background, _, entries = text.partition(_SPLIT)
-    return background, entries, {a: n for n, a in alias.items()}
+    return background, entries, {a: n for n, a in (alias | people).items()}

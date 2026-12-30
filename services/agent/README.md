@@ -18,6 +18,7 @@ Domain rules live in `skills/` (`plan-prompt.md`, `plan-analyze.md`, `plan-dutie
 ```bash
 cp .env.example .env
 uv sync
+uv run python get_names_model.py   # the model that finds names in free text (names.py)
 uv run uvicorn main:app --host 127.0.0.1 --port 8003
 uv run pytest -q          # no network: records/knowledge mocked with respx, the LLM faked
 ```

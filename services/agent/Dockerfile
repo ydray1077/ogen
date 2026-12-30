@@ -8,6 +8,10 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev
 
+# The model that finds names in free text (names.py), checked against its hash.
+COPY get_names_model.py ./
+RUN python get_names_model.py
+
 COPY . .
 
 ENV PATH="/app/.venv/bin:$PATH"

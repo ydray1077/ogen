@@ -159,3 +159,45 @@ def test_risk_text_has_no_steps(respx_mock):
     llm = FakeLLM(RATING)
     run(llm)
     assert "צעדים שננקטו" not in llm.prompts[0] and "שוחחה עם ההורים" not in llm.prompts[0]
+
+
+class Finder:
+    def __init__(self, *names):
+        self.names, self.texts = list(names), []
+
+    def find(self, texts):
+        self.texts = texts
+        return self.names
+
+
+def _with_finder(router, finder, llm):
+    f = file_for(3)
+    f["incidents"][0]["description"] += " אמא שלו, סיגלית, הגיעה."
+    f["background"] = {"text": "גר עם סבא זלמן."}
+    put = mock_records(router, f)
+    graph = risk_graph.build(llm, RecordsClient(R, "agent-at-records-token"), names=finder)
+    return put, lambda: risk_graph.run(graph, assessment_id=41, student_id=3, now=NOW)
+
+
+@respx.mock
+def test_names_found_in_the_text_never_reach_the_model_and_come_back_for_reviewers(respx_mock):
+    rating = json.loads(RATING)
+    rating["dimensions"]["protective_factors"] = {"score": 1, "quotes": ["אמא שלו, אדם 1, הגיעה."]}
+    llm, finder = FakeLLM(json.dumps(rating, ensure_ascii=False)), Finder("סיגלית", "זלמן")
+    put, go = _with_finder(respx_mock, finder, llm)
+    go()
+    assert "סיגלית" not in llm.prompts[0] and "זלמן" not in llm.prompts[0]
+    assert any("סיגלית" in t for t in finder.texts) and any("זלמן" in t for t in finder.texts)
+    assert json.loads(put.calls.last.request.content)["dimensions"]["protective_factors"]["quotes"] == ["אמא שלו, סיגלית, הגיעה."]
+
+
+@respx.mock
+def test_if_the_finder_fails_nothing_is_sent(respx_mock):
+    class Down:
+        def find(self, texts):
+            raise RuntimeError("x")
+    llm = FakeLLM(RATING)
+    put, go = _with_finder(respx_mock, Down(), llm)
+    with pytest.raises(RuntimeError):
+        go()
+    assert llm.prompts == [] and not put.called
