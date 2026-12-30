@@ -11,7 +11,7 @@ on:
         options: [start, stop, status]
         default: start
   push:
-    branches: [server-power]   # first run, before this file is on main
+    branches: [start-server]   # temporary: a push to this branch starts the server
 
 permissions: {}
 
