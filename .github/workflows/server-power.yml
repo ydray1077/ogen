@@ -1,0 +1,54 @@
+name: server-power
+
+# Turn the server on or off from GitHub, also from a phone: Actions > server-power > Run workflow.
+# The AWS key in the secrets belongs to a user that can only start and stop this one instance.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [start, stop, status]
+        default: start
+  push:
+    branches: [server-power]   # first run, before this file is on main
+
+permissions: {}
+
+concurrency: server-power
+
+env:
+  AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+  AWS_REGION: us-east-1
+  INSTANCE: i-047fa1c0cad68e290
+  SITE: http://100.63.88.154
+
+jobs:
+  power:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Start or stop
+        env:
+          ACTION: ${{ inputs.action || 'start' }}
+        run: |
+          state() { aws ec2 describe-instances --instance-ids "$INSTANCE" --query 'Reservations[0].Instances[0].State.Name' --output text; }
+          echo "before: $(state)"
+          case "$ACTION" in
+            start) aws ec2 start-instances --instance-ids "$INSTANCE" > /dev/null
+                   aws ec2 wait instance-running --instance-ids "$INSTANCE" ;;
+            stop)  aws ec2 stop-instances --instance-ids "$INSTANCE" > /dev/null
+                   aws ec2 wait instance-stopped --instance-ids "$INSTANCE" ;;
+          esac
+          echo "after: $(state)"
+      - name: Wait for the site
+        if: inputs.action != 'stop' && inputs.action != 'status'
+        run: |
+          for i in $(seq 1 40); do
+            code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' "$SITE/login" || true)
+            echo "try $i: $code"
+            [ "$code" = 200 ] && { echo "The site is up: $SITE"; exit 0; }
+            sleep 6
+          done
+          echo "The server is on, but the site did not answer"; exit 1
