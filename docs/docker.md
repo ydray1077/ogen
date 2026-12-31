@@ -1,6 +1,7 @@
 # Ogen in Docker
 
 The whole app on one machine. The live server does not use this yet: it still runs `deploy/deploy.sh`.
+Moving it: [docker-server.md](docker-server.md).
 
 ```text
         this machine, http://localhost:3000
@@ -49,6 +50,19 @@ docker compose exec -T db pg_restore -U ogen -d knowledge --data-only --single-t
 The course's AWS account blocks Sonnet and above. Without the Cohere model, action plans do not work.
 
 The queue is a local stand-in for SQS, so local entries never reach the live queue. There is no SNS: no emails are sent.
+
+## Without building
+
+Every push to `main` leaves ready images in GitHub's registry. To run those instead of building:
+
+```bash
+echo "REGISTRY=ghcr.io/ydray1077/" >> .env
+echo "TAG=latest" >> .env
+docker compose pull
+docker compose up -d --wait
+```
+
+To see the model calls in Langfuse, add `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` to `.env`.
 
 ## Work with it
 
