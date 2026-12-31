@@ -1,0 +1,33 @@
+# What is different on the live server. Read on top of compose.yaml: .env there has
+# COMPOSE_FILE=compose.yaml:compose.server.yaml, so a plain "docker compose ..." uses both.
+#
+# - The real SQS queue and SNS alert emails, instead of the local queue.
+# - AWS access comes from the server's own IAM role: no keys and no ~/.aws.
+
+services:
+  queue:
+    profiles: [local-queue]   # not started here
+
+  records:
+    environment:
+      QUEUE_URL: ${QUEUE_URL:?copy it from /etc/ogen/records.env}
+      SNS_TOPIC_ARN: ${SNS_TOPIC_ARN:-}
+      AWS_ENDPOINT_URL_SQS: !reset null
+      AWS_ACCESS_KEY_ID: !reset null
+      AWS_SECRET_ACCESS_KEY: !reset null
+    depends_on: !override
+      db: { condition: service_healthy }
+
+  knowledge:
+    volumes: !reset []
+
+  agent:
+    volumes: !reset []
+
+  worker:
+    environment:
+      QUEUE_URL: ${QUEUE_URL}
+      AWS_ENDPOINT_URL_SQS: !reset null
+    volumes: !reset []
+    depends_on: !override
+      agent: { condition: service_healthy }

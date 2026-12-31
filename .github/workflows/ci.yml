@@ -106,6 +106,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash docker/make-env.sh
       - run: mkdir -p /tmp/no-aws && echo "AWS_DIR=/tmp/no-aws" >> .env   # no model is called here
+      - run: QUEUE_URL=x docker compose -f compose.yaml -f compose.server.yaml config --quiet   # the live server's settings
       - run: docker compose build
       - run: docker compose up -d --wait --wait-timeout 90
       - run: curl -fsS -o /dev/null http://127.0.0.1:3000/login

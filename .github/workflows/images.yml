@@ -1,0 +1,29 @@
+name: images
+
+# Builds the image of every service once and keeps it in GitHub's registry (ghcr.io), so any machine can pull it
+# instead of building it. Each image gets two tags: the commit it was built from, and "latest".
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency: images
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      REGISTRY: ghcr.io/ydray1077/
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash docker/make-env.sh   # compose.yaml needs the settings to exist; none of them enters an image
+      - run: docker login ghcr.io -u "${{ github.actor }}" --password-stdin <<< "${{ secrets.GITHUB_TOKEN }}"
+      - run: TAG=${{ github.sha }} docker compose build
+      - run: TAG=${{ github.sha }} docker compose push
+      - run: TAG=latest docker compose build    # the same images from the build cache, under the second name
+      - run: TAG=latest docker compose push
