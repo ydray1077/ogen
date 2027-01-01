@@ -1,7 +1,6 @@
 # Ogen in Docker
 
-The whole app on one machine. The live server does not use this yet: it still runs `deploy/deploy.sh`.
-Moving it: [docker-server.md](docker-server.md).
+The whole app on one machine. The live server runs the same containers: [deploy.md](deploy.md).
 
 ```text
         this machine, http://localhost:3000
@@ -33,7 +32,7 @@ Action plans need them. This copies the live server's knowledge database (circul
 only reads from the server. Run it once, on an empty knowledge database:
 
 ```bash
-ssh -i <key.pem> ubuntu@100.63.88.154 'pg_dump -Fc --data-only -d knowledge' > knowledge.dump
+ssh -i <key.pem> ubuntu@100.63.88.154 'cd ogen && docker compose exec -T db pg_dump -U ogen -Fc --data-only -d knowledge' > knowledge.dump
 docker compose exec -T db pg_restore -U ogen -d knowledge --data-only --single-transaction < knowledge.dump
 ```
 

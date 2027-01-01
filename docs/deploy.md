@@ -16,19 +16,37 @@ Everything runs on one EC2 instance in us-east-1. All resources are tagged `Proj
 
 ## Database
 
-PostgreSQL 16 with pgvector **on the EC2**, not RDS. RDS refused to start because the course account's default VPC has subnets in one availability zone only and RDS needs two; adding subnets to a shared VPC was not an option. This is the spec's stated fallback. Databases `records` and `knowledge` (pgvector enabled) belong to the `ubuntu` OS user and are reached over the local socket (peer auth, no password).
+PostgreSQL 16 with pgvector **on the EC2**, not RDS. RDS refused to start because the course account's default VPC has subnets in one availability zone only and RDS needs two; adding subnets to a shared VPC was not an option. This is the spec's stated fallback. It runs in the `db` container; the databases `records` and `knowledge` live in the Docker volume `ogen_pgdata`. The databases from before Docker are still in the machine's own PostgreSQL, unused.
 
 ## On the server
 
 - nginx :80 → frontend `127.0.0.1:3000` → records `127.0.0.1:8001`.
-- systemd units `ogen-records`, `ogen-frontend` (`deploy/*.service`).
-- Settings in `/etc/ogen/records.env` and `/etc/ogen/frontend.env` (mode 600). They were generated on the server by `deploy/setup-server.sh` and are not in git.
+- Every service is a container: `compose.yaml` with `compose.server.yaml` on top. nginx stays outside Docker.
+- Settings and secrets are in `/home/ubuntu/ogen/.env` (mode 600). They were generated on the server and are not in git.
+- `docker compose ps`, `docker compose logs -f worker`. Never `docker compose down -v`: `-v` deletes the databases.
 
 ## Deploying
 
-- **One-time:** `bash deploy/setup-server.sh` (already done).
-- **Each deploy:** `bash deploy/deploy.sh <sha or branch>`. It pulls, installs, seeds, builds, restarts, and checks the health endpoints.
-- **CD:** `.github/workflows/deploy.yml` runs `deploy.sh` over SSH on every push to `main`. It needs the repo secrets `EC2_HOST` and `EC2_SSH_KEY`.
+- **CD:** on every push to `main`, `.github/workflows/deploy.yml` builds the images, pushes them to `ghcr.io/ydray1077/ogen-*`, and runs `deploy.sh` over SSH. It needs the repo secrets `EC2_HOST` and `EC2_SSH_KEY`, and the server must be on.
+- **By hand, or back to an older version:** `bash deploy/deploy.sh <commit>` on the server. The commit must have images: any commit on `main` since 2026-12-31. It changes the code, not the database.
+- **If an image is missing**, the script stops before it changes anything and the running version stays up.
+
+## Backup, and a new server
+
+The images can be pulled anywhere. The data exists only on this server, so copy it out. On the server, in `/home/ubuntu/ogen`, and then
+with `scp` to another machine:
+
+```bash
+docker compose exec -T db pg_dump -U ogen -Fc records > ~/backup/records.dump
+docker compose exec -T db pg_dump -U ogen -Fc knowledge > ~/backup/knowledge.dump
+```
+
+On a new Ubuntu 24.04 instance with the IAM role above and a metadata hop limit of 2:
+
+1. `QUEUE_URL=... SNS_TOPIC_ARN=... bash setup-server.sh`, then log out and in again.
+2. With a backup: in `/home/ubuntu/ogen`, `docker compose up -d --wait db` and the two `pg_restore` lines in
+   [docker-server.md](docker-server.md), step 5. Without one, the school starts empty.
+3. `bash deploy/deploy.sh`
 
 ## Not yet
 

@@ -262,16 +262,17 @@ erDiagram
 flowchart TB
   GH[GitHub Actions<br/>CI on PR · CD on merge] -- SSH --> EC2
   subgraph AWS us-east-1
-    EC2[EC2 t3.medium · Elastic IP · nginx<br/>frontend, records, knowledge, agent, agent worker · uv + systemd<br/>PostgreSQL 16 + pgvector]
+    EC2[EC2 t3.medium · Elastic IP · nginx<br/>frontend, records, knowledge, agent, agent worker, PostgreSQL 16 + pgvector<br/>· Docker Compose]
     SQS[(SQS + DLQ)]
     SNS[(SNS → email)]
     BR[Bedrock]
   end
   EC2 --> SQS & SNS & BR
   EC2 --> LF[Langfuse Cloud]
+  GH -- images --> GHCR[(ghcr.io)] --> EC2
 ```
 
-Only port 80 (nginx → frontend) and 22 are open. IAM instance profile, no keys on the box; the role may invoke three Bedrock models and use one queue and one topic. **Postgres runs on the EC2, not RDS:** RDS needs subnets in two availability zones, and the course account's default VPC has one; this was the planned fallback. Logs stay in journald on the box (no CloudWatch yet). No HTTPS yet; acceptable only because all data is synthetic. Details and resource ids: [deploy.md](deploy.md).
+Only port 80 (nginx → frontend) and 22 are open. IAM instance profile, no keys on the box; the role may invoke three Bedrock models and use one queue and one topic. **Postgres runs on the EC2, not RDS:** RDS needs subnets in two availability zones, and the course account's default VPC has one; this was the planned fallback. Logs stay with the containers on the box (no CloudWatch yet). No HTTPS yet; acceptable only because all data is synthetic. Details and resource ids: [deploy.md](deploy.md).
 
 ## 9. Test plan
 
