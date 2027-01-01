@@ -1,13 +1,43 @@
 name: deploy
 
+# On every push to main: build the image of every service, keep it in GitHub's registry (ghcr.io), and tell the live
+# server to run it. Any other machine can pull the same images. Two tags each: the commit, and "latest".
 on:
   push:
     branches: [main]
 
 concurrency: deploy-production
 
+permissions: {}
+
 jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REGISTRY: ghcr.io/ydray1077/
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash docker/make-env.sh   # compose.yaml needs the settings to exist; none of them enters an image
+      - run: docker login ghcr.io -u "${{ github.actor }}" --password-stdin <<< "${{ secrets.GITHUB_TOKEN }}"
+      - run: TAG=${{ github.sha }} docker compose build
+      # The registry refuses the first push of a brand-new image and accepts the next one: one by one, with retries.
+      - run: |
+          for image in records knowledge agent frontend; do
+            for try in 1 2 3; do
+              TAG=${{ github.sha }} docker compose push "$image" && break
+              [ "$try" = 3 ] && exit 1
+              sleep 10
+            done
+          done
+      - run: TAG=latest docker compose build    # the same images from the build cache, under the second name
+      - run: TAG=latest docker compose push
+
   deploy:
+    needs: images
     runs-on: ubuntu-latest
     steps:
       - name: Deploy to EC2

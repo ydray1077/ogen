@@ -10,7 +10,7 @@ services:
 
   records:
     environment:
-      QUEUE_URL: ${QUEUE_URL:?copy it from /etc/ogen/records.env}
+      QUEUE_URL: ${QUEUE_URL:?the address of the SQS queue, in .env}
       SNS_TOPIC_ARN: ${SNS_TOPIC_ARN:-}
       AWS_ENDPOINT_URL_SQS: !reset null
       AWS_ACCESS_KEY_ID: !reset null
