@@ -6,16 +6,15 @@ the text, so they get no suggestion. Anything that goes wrong yields {} — the 
 import json
 import re
 from collections import defaultdict
-from pathlib import Path
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+import prompts
 from anonymize import ALIAS_WORD, LETTERS, anonymize
 from plan_graph import text_of
 
 ROLES = ("initiator", "target", "witness", "involved")
 MIN_CHARS = 10
-PROMPT = (Path(__file__).parent / "skills" / "roles-suggest.md").read_text(encoding="utf-8")
 
 
 def suggest(llm, description: str, students: list[dict], staff_names: list[str],
@@ -47,9 +46,11 @@ def _suggest(llm, description, students, staff_names, callbacks, roster) -> dict
             alias_of[name] = f"{ALIAS_WORD.get(genders.get(name), 'תלמיד')} {LETTERS[used]}'"
             used += 1
     listed = "\n".join(f"- {a}" for a in alias_of.values())
-    reply = llm.invoke([SystemMessage(PROMPT),
-                        HumanMessage(f"<students>\n{listed}\n</students>\n<text>\n{text}\n</text>")],
-                       config={"callbacks": callbacks, "run_name": "roles-suggest"})
+    prompt, link = prompts.get("roles-suggest")
+    with link:
+        reply = llm.invoke([SystemMessage(prompt),
+                            HumanMessage(f"<students>\n{listed}\n</students>\n<text>\n{text}\n</text>")],
+                           config={"callbacks": callbacks, "run_name": "roles-suggest"})
     raw = text_of(reply.content)
     m = re.search(r"\{.*\}", raw, re.S)
     answer = json.loads(m.group(0)) if m else {}

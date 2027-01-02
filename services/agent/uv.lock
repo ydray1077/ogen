@@ -40,7 +40,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "langchain-aws", specifier = ">=0.2" },
     { name = "langchain-core", specifier = ">=0.3" },
-    { name = "langfuse", specifier = ">=2.50" },
+    { name = "langfuse", specifier = ">=5" },
     { name = "langgraph", specifier = ">=0.2" },
     { name = "onnxruntime", specifier = ">=1.20" },
     { name = "pydantic-settings", specifier = "~=2.6" },
